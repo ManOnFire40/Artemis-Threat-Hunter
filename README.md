@@ -1,4 +1,20 @@
-# Artemis Threat Hunter
+<p align="center">
+  <img src="artemis/ui/artemis.png" alt="Artemis Threat Hunter logo" width="128" height="128">
+</p>
+
+<h1 align="center">Artemis Threat Hunter</h1>
+
+<p align="center">
+  <b>ATT&amp;CK technique in, hunting query out.</b><br>
+  Kaspersky KATA/KEDR · QRadar · Splunk · Elastic · Sigma · YARA
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/platform-Windows-0078D6.svg" alt="Windows">
+  <img src="https://img.shields.io/badge/python-3.10--3.13-3776AB.svg" alt="Python 3.10 to 3.13">
+  <img src="https://img.shields.io/badge/MITRE-ATT%26CK-red.svg" alt="MITRE ATT&amp;CK">
+</p>
 
 Turns MITRE ATT&CK techniques into hunting queries for Kaspersky EDR (KATA) and
 for the SIEMs QRadar (AQL), Splunk (SPL) and Elastic (KQL, EQL and ES|QL). Pick
