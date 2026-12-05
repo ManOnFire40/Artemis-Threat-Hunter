@@ -1,0 +1,37 @@
+id: elastic_kql
+label: "Elastic SIEM (KQL)"
+order: 3
+group: siem
+inherits: elastic_ecs_fields
+dialect: elastic_kql
+status: docs-only
+supported: true
+unsupported_message: null
+query_template: "{event_filter} and {conditions}"
+event_filters:
+  process_start: 'event.category : "process" and event.type : "start"'
+  file_change: 'event.category : "file" and event.type : ("creation" or "change")'
+  registry: 'event.category : "registry"'
+  network: 'event.category : "network" and event.type : "start"'
+  dns: 'event.category : "network" and dns.question.name : *'
+  winlog: 'winlog.event_id : *'
+  process_access: 'event.code : "10"'
+  injection: 'event.code : "8"'
+  wmi: 'event.code : ("19" or "20" or "21")'
+  pipe: 'event.code : ("17" or "18")'
+  script_scan: 'event.code : "4104"'
+  console_input: null
+event_types: {}
+fields:
+  net.remote_port: destination.port
+caveats:
+  - "Elastic KQL matches case-sensitively. Values use typical Windows casing; widen with variants if your data differs."
+sources:
+  - https://www.elastic.co/docs/reference/query-languages/kql
+  - https://raw.githubusercontent.com/elastic/kibana/main/src/platform/packages/shared/kbn-es-query/src/kuery/grammar/grammar.peggy
+notes:
+  - "CONFIRMED (KQL docs): the characters \\():<>\"*{} must be backslash-escaped in unquoted values; quoted values only escape \" and \\ and treat * literally (so wildcard operators must stay unquoted); keyword fields match case-sensitively."
+  - "CONFIRMED (Kibana KQL grammar): the only whitespace escapes are \\t \\r \\n, so '\\ ' is NOT an escape and interior spaces are kept literally in an unquoted value; unquoted values are trimmed and end at a bare and/or/not. The renderer therefore emits spaces unescaped, backslash-escapes a whitespace-delimited and/or and any 'not' followed by whitespace (the grammar's EscapedKeyword form) instead of refusing them, and refuses only values with edge whitespace."
+  - "UNVERIFIED: event.type values for Sysmon file events ('creation','change') and network events ('start'); event.code '10', '8', '17', '18', '19-21', '4104' are the Sysmon / PowerShell event ids as strings."
+  - "winlog filter: winlog.event_id : * (any Windows event log document); the ECS docs fetched do not define a better module-level discriminator across winlogbeat and Elastic Agent."
+  - "net.remote_ip is unmapped: destination.ip is an ip field and KQL wildcards on ip fields fail. net.remote_port maps to the numeric destination.port (equality only)."

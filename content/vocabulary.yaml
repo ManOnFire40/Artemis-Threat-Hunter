@@ -1,0 +1,55 @@
+event_kinds:
+  - process_start
+  - file_change
+  - registry
+  - network
+  - dns
+  - winlog
+  - process_access
+  - injection
+  - wmi
+  - pipe
+  - console_input
+  - script_scan
+fields:
+  - host.name
+  - user.name
+  - process.name
+  # process.image on process_access/injection kinds (KEDR 8.0) = the SOURCE process (Splunk SourceImage precedent); actor.image is the same file
+  - process.image
+  - actor.image
+  - process.command_line
+  - parent.image
+  - parent.command_line
+  - file.name
+  - file.path
+  - file.full_name
+  # registry.key: key path WITHOUT the value name (KATA RegistryKey). Never match a value name with it.
+  - registry.key
+  # registry.path: full path INCLUDING the value name (Sysmon TargetObject, ECS registry.path). Unmapped on KATA/QRadar.
+  - registry.path
+  - registry.value_name
+  - registry.value
+  - net.remote_ip
+  - net.remote_port
+  - net.remote_host
+  - net.url
+  - dns.query
+  - winlog.event_id
+  - pipe.name
+  - wmi.query
+  - wmi.consumer_text
+  # access.target_command_line: a command line on KATA, but Sysmon TargetImage (an image path, not a command line) on the SIEMs.
+  - access.target_command_line
+  - access.rights
+  - injection.dll_name
+  - console.input
+  - script.content
+  - winlog.target_user
+  - winlog.subject_user
+  - winlog.logon_type
+  - winlog.service_name
+  - winlog.ticket_encryption
+  - winlog.status
+  - winlog.sub_status
+  - winlog.channel

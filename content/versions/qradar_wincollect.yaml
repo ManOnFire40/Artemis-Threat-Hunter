@@ -1,0 +1,67 @@
+id: qradar_aql
+label: "QRadar SIEM (AQL)"
+order: 1
+group: siem
+dialect: aql
+status: docs-only
+supported: true
+unsupported_message: null
+query_template: >-
+  SELECT DATEFORMAT(starttime,'yyyy-MM-dd HH:mm:ss') AS "Time", LOGSOURCENAME(logsourceid) AS "Log Source", username FROM events WHERE {event_filter} AND {conditions} LAST 7 DAYS
+event_filters:
+  process_start: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND \"Event ID\" = '1'"
+  file_change: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND \"Event ID\" = '11'"
+  registry: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND (\"Event ID\" = '12' OR \"Event ID\" = '13' OR \"Event ID\" = '14')"
+  network: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND \"Event ID\" = '3'"
+  dns: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND \"Event ID\" = '22'"
+  winlog: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log'"
+  process_access: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND \"Event ID\" = '10'"
+  injection: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND \"Event ID\" = '8'"
+  wmi: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND (\"Event ID\" = '19' OR \"Event ID\" = '20' OR \"Event ID\" = '21')"
+  pipe: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND (\"Event ID\" = '17' OR \"Event ID\" = '18')"
+  script_scan: null
+  console_input: null
+event_types: {}
+fields:
+  host.name: '"Hostname"'
+  user.name: username
+  process.name: '"Process Name"'
+  process.image: '"Process Path"'
+  actor.image: '"Process Path"'
+  process.command_line: '"Command"'
+  parent.image: '"Parent Process Path"'
+  parent.command_line: '"Parent Command"'
+  file.name: '"Filename"'
+  registry.key: '"Registry Key"'
+  registry.value_name: '"Registry Value Name"'
+  registry.value: '"Registry Value Data"'
+  net.remote_host: '"Destination Hostname"'
+  pipe.name: '"Pipe Name"'
+  winlog.event_id: '"Event ID"'
+  winlog.target_user: '"Target Username"'
+  winlog.subject_user: '"Initiator Username"'
+  winlog.logon_type: '"Logon Type"'
+  winlog.service_name: '"Service Name"'
+  winlog.ticket_encryption: '"Ticket Encryption Type"'
+field_overrides:
+  process_access:
+    access.target_command_line: '"Target Process Path"'
+  injection:
+    access.target_command_line: '"Target Process Path"'
+caveats:
+  - "QRadar property names unverified — check your DSM's custom properties (names follow the QRadar Custom Properties for Microsoft Windows and Sysmon content extensions; Sysmon events must reach QRadar through the Microsoft Windows Security Event Log DSM)."
+  - "Backslash handling in AQL ILIKE is unverified. If a path query returns nothing, test doubling the backslashes in your console."
+sources:
+  - https://www.ibm.com/docs/SS42VS_SHR/com.ibm.extensions.doc/r_microsoft_windows.html
+  - https://www.ibm.com/docs/SS42VS_SHR/com.ibm.extensions.doc/r_sysmon_ext.html
+  - https://www.ibm.com/docs/SS42VS_DSM/com.ibm.dsm.doc/c_dsm_guide_ms_sec_event_log_overview.html
+  - https://www.ibm.com/docs/en/SSKMKU/com.ibm.qradar.doc/r_aql_operators.html
+  - https://www.ibm.com/docs/en/SSKMKU/com.ibm.qradar.doc/r_aql_start_stop.html
+notes:
+  - "CONFIRMED (IBM docs): AQL supports ILIKE (case-insensitive, % wildcard) and LAST n DAYS (valid units MINUTES, HOURS, DAYS); DATEFORMAT(starttime,'yyyy-MM-dd ...') and LOGSOURCENAME(logsourceid) are documented AQL functions; custom properties with spaces are double-quoted."
+  - "CONFIRMED (IBM DSM overview): the Microsoft Windows Security Event Log DSM supports Sysmon events."
+  - "CONFIRMED (Custom Properties for Microsoft Windows extension >= 1.2.7/1.2.8): property EventID was renamed 'Event ID'; Image renamed 'Process Path'; 'Process CommandLine' renamed 'Command'; ParentCommandLine renamed 'Parent Command'; PipeName renamed 'Pipe Name'. Other current names listed there: Parent Process Path, Process Name, Filename, Registry Key, Registry Value Name, Registry Value Data, Logon Type, Target Username, Initiator Username, Service Name, Ticket Encryption Type, Destination Hostname. Older content-pack versions use the pre-rename names (e.g. \"EventID\", \"Process CommandLine\"); override them in content/versions if you are on an old pack."
+  - "CONFIRMED (Sysmon content extension 1.3.2): 'Target Process Path' (was TargetImage). SourceImage was removed in 1.2.0, so process_access/injection use 'Process Path' for the source process; unverified."
+  - "UNVERIFIED: AQL string-literal handling of backslashes (the renderer emits Windows paths unescaped, e.g. ILIKE '%\\schtasks.exe'); only the single quote is doubled. Values containing % are refused because ILIKE has no documented escape for it."
+  - "UNVERIFIED: that the Sysmon events populate these properties on your log source (properties are regex based on the event text)."
+  - "Unmapped on purpose: net.remote_ip / net.remote_port (destinationip and destinationport are typed fields; ILIKE on them is not valid), file.path / file.full_name (no documented full-path property), dns.query, wmi.*, access.rights, injection.dll_name, script.content, process.* console fields, winlog.status, winlog.sub_status, winlog.channel."

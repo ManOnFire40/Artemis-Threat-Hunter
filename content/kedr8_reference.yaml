@@ -1,0 +1,3058 @@
+source:
+  product: Kaspersky Endpoint Detection and Response Expert (on-premises)
+  version: '8.0'
+  language: English
+  help_base: https://support.kaspersky.com/kedr-expert-on-premise/8.0/
+  retrieved: '2026-12-05'
+  method: WebFetch of each help page at offset 100000 (field tables start ~100k chars into each page); direct HTTP
+    access is blocked in this environment. Field names and types are as returned by the fetch tool's extraction
+    (names and types copied from table rows; descriptions are short and may be paraphrased by the extractor, they
+    are NOT verbatim help text).
+  caveats:
+  - The Windows Event Log (319672) and Process (319639) tables are recorded as curated subsets.
+  - Common-field presence per type was checked only for the fields listed in common_fields_present.
+  - 'Descriptions are extractor paraphrases (description_source: paraphrase) except the fields Artemis maps, which
+    carry the verbatim 8.0 help text (description_source: verbatim; confirmed in the final review). For
+    WinTargetUserName, WinSubjectUserName, WinStatus, WinSubStatus and WinServiceName the help text is generic and the
+    mapping rests on the Windows event-data attribute name (UNVERIFIED, see mapping_note).'
+  - 'Cross-page type drift observed: NetProtocol is int on Port Listen but string on Connection and Connection Close;
+    CreatorProcessProperties is int on File Modify (319640) but string on Process (319639). ProcessUserType and
+    ParentProcessProperties were flagged for checking but not compared across pages. Treat field types as unconfirmed
+    where pages disagree.'
+event_model:
+  page: '314487'
+  statement: Endpoint Agents send information about the following events to OSMP. The page is a navigation list
+    of event types (display names below) and states NO EventType string values. It notes that enabling Connection
+    Close may significantly increase resource usage on protected devices.
+  event_types_listed:
+  - - Process
+    - '319639'
+  - - File Create
+    - '319587'
+  - - File Modify
+    - '319640'
+  - - File Rename
+    - '319641'
+  - - File Read
+    - '319642'
+  - - File Delete
+    - '319643'
+  - - File Attributes Modify
+    - '319644'
+  - - File Creation Time Modify
+    - '319645'
+  - - File Hardlink Created
+    - '319646'
+  - - File Symlink Created
+    - '319647'
+  - - Module
+    - '319648'
+  - - Registry Create
+    - '319649'
+  - - Registry Delete
+    - '319650'
+  - - Registry Modify
+    - '319651'
+  - - Registry Rename
+    - '319652'
+  - - Registry Query
+    - '319653'
+  - - Registry Save
+    - '319654'
+  - - Connection
+    - '319655'
+  - - Port Listen
+    - '319656'
+  - - AMSI Scan
+    - '319657'
+  - - Process Console Input
+    - '319658'
+  - - Driver
+    - '319659'
+  - - Process Interpreted File Run
+    - '319660'
+  - - DNS
+    - '319661'
+  - - Pipe Create
+    - '319662'
+  - - Pipe Connect
+    - '319663'
+  - - LDAP
+    - '319666'
+  - - WMI Activity
+    - '319664'
+  - - WMI Consumer Register
+    - '319665'
+  - - Code Injection
+    - '319667'
+  - - Process Access
+    - '319668'
+  - - Threat Detect
+    - '319669'
+  - - Threat Detect Processing Result
+    - '319670'
+  - - Linux Event Log
+    - '319671'
+  - - Windows Event Log
+    - '319672'
+  - - Blocked Document
+    - '319673'
+  - - Applock
+    - '319674'
+  - - Process Terminated
+    - '319675'
+  - - Device
+    - '319677'
+  - - File System Mount
+    - '319678'
+  - - File System Unmount
+    - '319679'
+  - - Bits Job Create
+    - '319680'
+  - - Bits Job Complete
+    - '319681'
+  - - Bits Job Start
+    - '319682'
+  - - Bits Job Stop
+    - '319683'
+  - - Bits Job Add File
+    - '319684'
+  - - Bits Job Error
+    - '319685'
+  - - Service Create
+    - '319686'
+  - - Service Modify
+    - '319687'
+  - - Service Delete
+    - '319689'
+  - - Scheduled Task Create
+    - '319690'
+  - - Scheduled Task Modify
+    - '319691'
+  - - Scheduled Task Delete
+    - '319693'
+  - - File Owner Change
+    - '319694'
+  - - File ACL Change
+    - '319695'
+  - - Registry Owner Change
+    - '319697'
+  - - Registry ACL Change
+    - '319698'
+  - - Executable Memory Mapped
+    - '319699'
+  - - Agent Start
+    - '319700'
+  - - Agent Stop
+    - '319701'
+  - - Agent Install
+    - '319702'
+  - - Agent Uninstall
+    - '319703'
+  - - Agent Action
+    - '319704'
+  - - System Startup
+    - '319705'
+  - - System Shutdown
+    - '319706'
+  - - Connection Close
+    - '322703'
+  event_type_values_stated: 'none: no page states an EventType string value. Every field table lists EventType as
+    `string` with the description ''Event type'' or ''Notification type''. The display names above are page titles,
+    NOT stated EventType values.'
+sql:
+  page: '264300'
+  builder_page: '264286'
+  statement_form: SELECT <fields|*|aggregates> FROM `events` [WHERE <conditions>] [GROUP BY ...] [ORDER BY <col>
+    ASC|DESC] [LIMIT n] [OFFSET n]
+  data_source: '`events` (backticked)'
+  where_operators:
+  - AND
+  - OR
+  - NOT
+  - '='
+  - '!='
+  - '>'
+  - '>='
+  - <
+  - <=
+  - IN
+  - BETWEEN
+  - LIKE
+  - ILIKE
+  - inSubnet
+  - match
+  select_aggregates:
+  - count
+  - avg
+  - max
+  - min
+  - sum
+  select_arithmetic:
+  - +
+  - '-'
+  - '*'
+  - /
+  - <
+  - '>'
+  - '='
+  - '!='
+  - '>='
+  - <=
+  default_limit: 250
+  default_limit_source: '264300 (LIMIT) and 264286 (builder LIMIT): default is 250'
+  match_operator: match uses RE2 regular expression syntax; special characters must be escaped with a backslash
+    (264300).
+  quoting_examples_verbatim:
+  - SELECT * FROM `events` WHERE Type IN ('Base', 'Audit') ORDER BY Timestamp DESC LIMIT 250
+  - SELECT * FROM `events` WHERE Message LIKE '%ssh:%' ORDER BY Timestamp DESC LIMIT 250
+  - SELECT max(BytesOut) / 1024 FROM `events`
+  - SELECT count(ID) AS "Count", SourcePort AS "Port" FROM `events` GROUP BY SourcePort ORDER BY Port ASC LIMIT
+    250
+  - SELECT * FROM `events` WHERE match(Message, 'ssh:\'connection.*') ORDER BY Timestamp DESC LIMIT 250
+  escaping_stated: To use a special character in a query, put a backslash (\) in front of it (264300; the match
+    example above escapes a single quote inside a single-quoted string as \').
+  escaping_not_stated:
+  - How % and _ are escaped inside LIKE/ILIKE patterns
+  - Whether a literal backslash must be doubled in plain string literals or in LIKE/ILIKE patterns
+  - Case sensitivity of LIKE versus ILIKE (ILIKE is listed as an operator; the page does not define it)
+  other_facts:
+  - Aliases must not contain spaces.
+  - String literals use single quotes in the examples; aliases use double quotes.
+  - Aggregation functions and GROUP BY disable table customisation, sorting, statistics and retrospective scan.
+  - No limit on the number of conditions is stated.
+  - The documented examples use fields (Type, Message, BytesOut, SourcePort, Timestamp, ID) that are not in the
+    8.0 per-type tables; the page does not show an EventType condition.
+common_fields:
+- name: EventType
+  type: string
+  vocabulary: null
+  note: Event type (help gives only the description 'Event type' / 'Notification type'; no value stated on any page)
+  description_source: paraphrase
+- name: HostName
+  type: string
+  vocabulary: host.name
+  note: Name of the host where the event was generated
+  description_source: paraphrase
+- name: ProcessCmdline
+  type: string
+  vocabulary: null
+  note: Command line of the process. Maps to process.command_line ONLY on the Process type; on other types it is
+    the actor process command line (no vocabulary field)
+  vocabulary_by_type:
+    Process: process.command_line
+  description_source: paraphrase
+- name: ProcessFileName
+  type: string
+  vocabulary: null
+  note: File name of the executed process (without the path). Maps to process.name on the Process type only
+  vocabulary_by_type:
+    Process: process.name
+  description_source: paraphrase
+- name: ProcessFileFullname
+  type: string
+  vocabulary: null
+  note: Full path to the process executable file. process.image on the Process type; actor.image on every other
+    type that carries it
+  vocabulary_by_type:
+    Process: process.image
+    Process Access: [actor.image, process.image]
+    Code Injection: [actor.image, process.image]
+    _other_types: actor.image
+  description_source: paraphrase
+- name: ProcessUserName
+  type: string
+  vocabulary: null
+  note: Domain and username of the user who executed the process. user.name on the Process type (the user who started
+    the process); on every other type it is the acting user (same convention as actor.image)
+  vocabulary_by_type:
+    Process: user.name
+    _other_types: user.name
+  description_source: paraphrase
+- name: ParentProcessCmdline
+  type: string
+  vocabulary: null
+  note: Command line of the parent process. Maps to parent.command_line on the Process type
+  vocabulary_by_type:
+    Process: parent.command_line
+  description_source: paraphrase
+- name: ParentProcessFileName
+  type: string
+  vocabulary: null
+  note: Name of the parent process executable file (without the path)
+  description_source: paraphrase
+- name: ParentProcessFileFullname
+  type: string
+  vocabulary: null
+  note: Full path to the parent process executable file. Maps to parent.image on the Process type
+  vocabulary_by_type:
+    Process: parent.image
+  description_source: paraphrase
+event_types:
+- name: Process
+  page: '319639'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319639
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux, macOS
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: ProcessUniqueid
+    type: int
+    vocabulary: null
+    note: null
+    description_source: paraphrase
+  - name: ProcessId
+    type: int
+    vocabulary: null
+    note: null
+    description_source: paraphrase
+  - name: ProcessCmdline
+    type: string
+    vocabulary: process.command_line
+    note: Command line of the process
+    description_source: paraphrase
+  - name: ProcessDirectory
+    type: string
+    vocabulary: null
+    note: Process initial directory
+    description_source: paraphrase
+  - name: ProcessFileName
+    type: string
+    vocabulary: process.name
+    note: File name of the executed process (without the path)
+    description_source: paraphrase
+  - name: ProcessFilePath
+    type: string
+    vocabulary: null
+    note: Full path to the process of executed file (without file name)
+    description_source: paraphrase
+  - name: ProcessFileFullname
+    type: string
+    vocabulary: process.image
+    note: Full path to the process executable file
+    description_source: paraphrase
+  - name: ProcessUserName
+    type: string
+    vocabulary: user.name
+    note: Domain and username of the user who executed the process
+    description_source: paraphrase
+  - name: ProcessLogonType
+    type: string
+    vocabulary: null
+    note: Type of logon session of the user who has executed the process
+    description_source: paraphrase
+  - name: ProcessFileOriginalname
+    type: string
+    vocabulary: null
+    note: Original file name from the VERSIONINFO resource
+    description_source: paraphrase
+  - name: ProcessFileLnkFullname
+    type: string
+    vocabulary: null
+    note: Full path to the LNK file that was executed
+    description_source: paraphrase
+  - name: ProcessFileMd5
+    type: string
+    vocabulary: null
+    note: null
+    description_source: paraphrase
+  - name: ProcessFileSha256
+    type: string
+    vocabulary: null
+    note: null
+    description_source: paraphrase
+  - name: ProcessIntegritylevel
+    type: int
+    vocabulary: null
+    note: null
+    description_source: paraphrase
+  - name: ParentProcessCmdline
+    type: string
+    vocabulary: parent.command_line
+    note: Command line of the parent process
+    description_source: paraphrase
+  - name: ParentProcessFileName
+    type: string
+    vocabulary: null
+    note: Name of the parent process executable file (without the path)
+    description_source: paraphrase
+  - name: ParentProcessFileFullname
+    type: string
+    vocabulary: parent.image
+    note: Full path to the parent process executable file
+    description_source: paraphrase
+  - name: ParentProcessUserName
+    type: string
+    vocabulary: null
+    note: Domain and username of the user who executed the parent process
+    description_source: paraphrase
+  - name: GrandParentProcessCmdline
+    type: string
+    vocabulary: null
+    note: null
+    description_source: paraphrase
+  - name: GrandParentProcessFileFullname
+    type: string
+    vocabulary: null
+    note: null
+    description_source: paraphrase
+  - name: CreatorProcessCmdline
+    type: string
+    vocabulary: null
+    note: Command line of the process that is real initiator of the current process
+    description_source: paraphrase
+  - name: CreatorProcessFileFullname
+    type: string
+    vocabulary: null
+    note: Full path to the executable file of the process that is real initiator of the current process
+    description_source: paraphrase
+  - name: ProcessUserRealname
+    type: string
+    vocabulary: null
+    note: Real username of the user who started the process. Specified for Linux and macOS
+    description_source: paraphrase
+  - name: ProcessUserEffectivename
+    type: string
+    vocabulary: null
+    note: Effective username of the user who started the process. Specified for Linux and macOS
+    description_source: paraphrase
+  note: Process page has ~160 rows (IoA*, Event*, Host*, Agent*, Process*, ParentProcess*, GrandParentProcess*,
+    Creator/DownloaderProcess*); only the rows relevant to Artemis are recorded here. Every name listed was seen
+    in the table (offsets 100000-200000, 162+ rows).
+  table_coverage: 'partial: curated subset of ~160 rows; all recorded names verified present'
+- name: File Create
+  page: '319587'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319587
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux, macOS
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: FileName
+    type: string
+    vocabulary: file.name
+    note: 'Name of the file (without the path)'
+    description_source: verbatim
+  - name: FilePath
+    type: string
+    vocabulary: file.path
+    note: 'Full path to the file (without file name)'
+    description_source: verbatim
+  - name: FileFullname
+    type: string
+    vocabulary: file.full_name
+    note: Full path to the file
+    description_source: paraphrase
+  - name: FileMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of file content
+    description_source: paraphrase
+  - name: FileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 hash of file content
+    description_source: paraphrase
+  - name: FileSize
+    type: int
+    vocabulary: null
+    note: File size in bytes
+    description_source: paraphrase
+  - name: FileCreationtime
+    type: int
+    vocabulary: null
+    note: File creation time
+    description_source: paraphrase
+  - name: FileModificationtime
+    type: int
+    vocabulary: null
+    note: Last file modification time
+    description_source: paraphrase
+  - name: FileOwnerUserId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerUserName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileType
+    type: string
+    vocabulary: null
+    note: Type of the file
+    description_source: paraphrase
+  - name: FileCapPermitted
+    type: string
+    vocabulary: null
+    note: Permitted file capabilities
+    description_source: paraphrase
+  - name: FileCapInheritable
+    type: string
+    vocabulary: null
+    note: Inheritable file capabilities
+    description_source: paraphrase
+  - name: FileCapEffective
+    type: string
+    vocabulary: null
+    note: Effective file capabilities
+    description_source: paraphrase
+  - name: FileOpenflags
+    type: string
+    vocabulary: null
+    note: Open flags for create, modify, or read operations
+    description_source: paraphrase
+  - name: FileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: Last file attribute modification time
+    description_source: paraphrase
+  - name: FileAttr
+    type: int
+    vocabulary: null
+    note: File system attributes
+    description_source: paraphrase
+  - name: FileZoneidentifier
+    type: int
+    vocabulary: null
+    note: Zone ID from Zone.Identifier stream
+    description_source: paraphrase
+  - name: FileProductname
+    type: string
+    vocabulary: null
+    note: Product name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileProductvendor
+    type: string
+    vocabulary: null
+    note: Company name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileDescription
+    type: string
+    vocabulary: null
+    note: Description from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileOriginalname
+    type: string
+    vocabulary: null
+    note: Original file name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileSignSubjectname
+    type: string
+    vocabulary: null
+    note: Organization that signed the file
+    description_source: paraphrase
+  - name: FileSignResult
+    type: string
+    vocabulary: null
+    note: Signature verification result, true or false
+    description_source: paraphrase
+  - name: FileSignTimestamp
+    type: int
+    vocabulary: null
+    note: Date and time the file was signed
+    description_source: paraphrase
+  - name: FileUrl
+    type: string
+    vocabulary: null
+    note: URL the file was downloaded from
+    description_source: paraphrase
+  - name: FileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: Sender address of file received as attachment
+    description_source: paraphrase
+  note: Page has the File* block above plus Process*/ParentProcess*/GrandParentProcess*/CreatorProcess* groups.
+- name: File Modify
+  page: '319640'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319640
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux, macOS
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: FileName
+    type: string
+    vocabulary: file.name
+    note: 'Name of the file (without the path)'
+    description_source: verbatim
+  - name: FilePath
+    type: string
+    vocabulary: file.path
+    note: 'Full path to the file (without file name)'
+    description_source: verbatim
+  - name: FileFullname
+    type: string
+    vocabulary: file.full_name
+    note: Full path to the file
+    description_source: paraphrase
+  - name: FileMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of file content
+    description_source: paraphrase
+  - name: FileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 hash of file content
+    description_source: paraphrase
+  - name: FileSize
+    type: int
+    vocabulary: null
+    note: File size in bytes
+    description_source: paraphrase
+  - name: FileCreationtime
+    type: int
+    vocabulary: null
+    note: File creation time
+    description_source: paraphrase
+  - name: FileModificationtime
+    type: int
+    vocabulary: null
+    note: Last file modification time
+    description_source: paraphrase
+  - name: FileOwnerUserId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerUserName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileType
+    type: string
+    vocabulary: null
+    note: Type of the file
+    description_source: paraphrase
+  - name: FileCapPermitted
+    type: string
+    vocabulary: null
+    note: Permitted file capabilities
+    description_source: paraphrase
+  - name: FileCapInheritable
+    type: string
+    vocabulary: null
+    note: Inheritable file capabilities
+    description_source: paraphrase
+  - name: FileCapEffective
+    type: string
+    vocabulary: null
+    note: Effective file capabilities
+    description_source: paraphrase
+  - name: FileOpenflags
+    type: string
+    vocabulary: null
+    note: Open flags for create, modify, or read operations
+    description_source: paraphrase
+  - name: FileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: Last file attribute modification time
+    description_source: paraphrase
+  - name: FileAttr
+    type: int
+    vocabulary: null
+    note: File system attributes
+    description_source: paraphrase
+  - name: FileZoneidentifier
+    type: int
+    vocabulary: null
+    note: Zone ID from Zone.Identifier stream
+    description_source: paraphrase
+  - name: FileProductname
+    type: string
+    vocabulary: null
+    note: Product name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileProductvendor
+    type: string
+    vocabulary: null
+    note: Company name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileDescription
+    type: string
+    vocabulary: null
+    note: Description from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileOriginalname
+    type: string
+    vocabulary: null
+    note: Original file name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileSignSubjectname
+    type: string
+    vocabulary: null
+    note: Organization that signed the file
+    description_source: paraphrase
+  - name: FileSignResult
+    type: string
+    vocabulary: null
+    note: Signature verification result, true or false
+    description_source: paraphrase
+  - name: FileSignTimestamp
+    type: int
+    vocabulary: null
+    note: Date and time the file was signed
+    description_source: paraphrase
+  - name: FileUrl
+    type: string
+    vocabulary: null
+    note: URL the file was downloaded from
+    description_source: paraphrase
+  - name: FileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: Sender address of file received as attachment
+    description_source: paraphrase
+- name: File Rename
+  page: '319641'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319641
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux, macOS
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: FileName
+    type: string
+    vocabulary: file.name
+    note: 'Name of the file (without the path)'
+    description_source: verbatim
+  - name: FilePath
+    type: string
+    vocabulary: file.path
+    note: 'Full path to the file (without file name)'
+    description_source: verbatim
+  - name: FileFullname
+    type: string
+    vocabulary: file.full_name
+    note: Full path to the file
+    description_source: paraphrase
+  - name: FileMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of file content
+    description_source: paraphrase
+  - name: FileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 hash of file content
+    description_source: paraphrase
+  - name: FileSize
+    type: int
+    vocabulary: null
+    note: File size in bytes
+    description_source: paraphrase
+  - name: FileCreationtime
+    type: int
+    vocabulary: null
+    note: File creation time
+    description_source: paraphrase
+  - name: FileModificationtime
+    type: int
+    vocabulary: null
+    note: Last file modification time
+    description_source: paraphrase
+  - name: FileOwnerUserId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerUserName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileType
+    type: string
+    vocabulary: null
+    note: Type of the file
+    description_source: paraphrase
+  - name: FileCapPermitted
+    type: string
+    vocabulary: null
+    note: Permitted file capabilities
+    description_source: paraphrase
+  - name: FileCapInheritable
+    type: string
+    vocabulary: null
+    note: Inheritable file capabilities
+    description_source: paraphrase
+  - name: FileCapEffective
+    type: string
+    vocabulary: null
+    note: Effective file capabilities
+    description_source: paraphrase
+  - name: FileOpenflags
+    type: string
+    vocabulary: null
+    note: Open flags for create, modify, or read operations
+    description_source: paraphrase
+  - name: FileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: Last file attribute modification time
+    description_source: paraphrase
+  - name: FileAttr
+    type: int
+    vocabulary: null
+    note: File system attributes
+    description_source: paraphrase
+  - name: FileZoneidentifier
+    type: int
+    vocabulary: null
+    note: Zone ID from Zone.Identifier stream
+    description_source: paraphrase
+  - name: FileProductname
+    type: string
+    vocabulary: null
+    note: Product name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileProductvendor
+    type: string
+    vocabulary: null
+    note: Company name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileDescription
+    type: string
+    vocabulary: null
+    note: Description from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileOriginalname
+    type: string
+    vocabulary: null
+    note: Original file name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileSignSubjectname
+    type: string
+    vocabulary: null
+    note: Organization that signed the file
+    description_source: paraphrase
+  - name: FileSignResult
+    type: string
+    vocabulary: null
+    note: Signature verification result, true or false
+    description_source: paraphrase
+  - name: FileSignTimestamp
+    type: int
+    vocabulary: null
+    note: Date and time the file was signed
+    description_source: paraphrase
+  - name: FileUrl
+    type: string
+    vocabulary: null
+    note: URL the file was downloaded from
+    description_source: paraphrase
+  - name: FileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: Sender address of file received as attachment
+    description_source: paraphrase
+  - name: FileOldName
+    type: string
+    vocabulary: null
+    note: Previous name of the file
+    description_source: paraphrase
+  - name: FileOldPath
+    type: string
+    vocabulary: null
+    note: Previous path of the file
+    description_source: paraphrase
+  - name: FileOldFullname
+    type: string
+    vocabulary: null
+    note: Previous full path to the file
+    description_source: paraphrase
+  note: file.name/file.path/file.full_name map to the NEW name/path (FileName/FilePath/FileFullname); FileOldName/FileOldPath/FileOldFullname
+    hold the previous values.
+- name: File Read
+  page: '319642'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319642
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux (Linux only for versions with eBPF integration)
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: FileName
+    type: string
+    vocabulary: file.name
+    note: Name of the file without path
+    description_source: paraphrase
+  - name: FilePath
+    type: string
+    vocabulary: file.path
+    note: File path without file name
+    description_source: paraphrase
+  - name: FileFullname
+    type: string
+    vocabulary: file.full_name
+    note: Full path to the file
+    description_source: paraphrase
+  - name: FileMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of file content
+    description_source: paraphrase
+  - name: FileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 hash of file content
+    description_source: paraphrase
+  - name: FileSize
+    type: int
+    vocabulary: null
+    note: File size in bytes
+    description_source: paraphrase
+  - name: FileCreationtime
+    type: int
+    vocabulary: null
+    note: File creation time
+    description_source: paraphrase
+  - name: FileModificationtime
+    type: int
+    vocabulary: null
+    note: Last file modification time
+    description_source: paraphrase
+  - name: FileOwnerUserId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerUserName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileType
+    type: string
+    vocabulary: null
+    note: Type of the file
+    description_source: paraphrase
+  - name: FileCapPermitted
+    type: string
+    vocabulary: null
+    note: Permitted file capabilities
+    description_source: paraphrase
+  - name: FileCapInheritable
+    type: string
+    vocabulary: null
+    note: Inheritable file capabilities
+    description_source: paraphrase
+  - name: FileCapEffective
+    type: string
+    vocabulary: null
+    note: Effective file capabilities
+    description_source: paraphrase
+  - name: FileOpenflags
+    type: string
+    vocabulary: null
+    note: Open flags for create, modify, or read operations
+    description_source: paraphrase
+  - name: FileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: Last file attribute modification time
+    description_source: paraphrase
+  - name: FileAttr
+    type: int
+    vocabulary: null
+    note: File system attributes
+    description_source: paraphrase
+  - name: FileZoneidentifier
+    type: int
+    vocabulary: null
+    note: Zone ID from Zone.Identifier stream
+    description_source: paraphrase
+  - name: FileProductname
+    type: string
+    vocabulary: null
+    note: Product name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileProductvendor
+    type: string
+    vocabulary: null
+    note: Company name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileDescription
+    type: string
+    vocabulary: null
+    note: Description from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileOriginalname
+    type: string
+    vocabulary: null
+    note: Original file name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileSignSubjectname
+    type: string
+    vocabulary: null
+    note: Organization that signed the file
+    description_source: paraphrase
+  - name: FileSignResult
+    type: string
+    vocabulary: null
+    note: Signature verification result, true or false
+    description_source: paraphrase
+  - name: FileSignTimestamp
+    type: int
+    vocabulary: null
+    note: Date and time the file was signed
+    description_source: paraphrase
+  - name: FileUrl
+    type: string
+    vocabulary: null
+    note: URL the file was downloaded from
+    description_source: paraphrase
+  - name: FileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: Sender address of file received as attachment
+    description_source: paraphrase
+- name: File Delete
+  page: '319643'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319643
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux, macOS
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: FileName
+    type: string
+    vocabulary: file.name
+    note: 'Name of the file (without the path)'
+    description_source: verbatim
+  - name: FilePath
+    type: string
+    vocabulary: file.path
+    note: 'Full path to the file (without file name)'
+    description_source: verbatim
+  - name: FileFullname
+    type: string
+    vocabulary: file.full_name
+    note: Full path to the file
+    description_source: paraphrase
+  - name: FileMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of file content
+    description_source: paraphrase
+  - name: FileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 hash of file content
+    description_source: paraphrase
+  - name: FileSize
+    type: int
+    vocabulary: null
+    note: File size in bytes
+    description_source: paraphrase
+  - name: FileCreationtime
+    type: int
+    vocabulary: null
+    note: File creation time
+    description_source: paraphrase
+  - name: FileModificationtime
+    type: int
+    vocabulary: null
+    note: Last file modification time
+    description_source: paraphrase
+  - name: FileOwnerUserId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerUserName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileType
+    type: string
+    vocabulary: null
+    note: Type of the file
+    description_source: paraphrase
+  - name: FileCapPermitted
+    type: string
+    vocabulary: null
+    note: Permitted file capabilities
+    description_source: paraphrase
+  - name: FileCapInheritable
+    type: string
+    vocabulary: null
+    note: Inheritable file capabilities
+    description_source: paraphrase
+  - name: FileCapEffective
+    type: string
+    vocabulary: null
+    note: Effective file capabilities
+    description_source: paraphrase
+  - name: FileOpenflags
+    type: string
+    vocabulary: null
+    note: Open flags for create, modify, or read operations
+    description_source: paraphrase
+  - name: FileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: Last file attribute modification time
+    description_source: paraphrase
+  - name: FileAttr
+    type: int
+    vocabulary: null
+    note: File system attributes
+    description_source: paraphrase
+  - name: FileZoneidentifier
+    type: int
+    vocabulary: null
+    note: Zone ID from Zone.Identifier stream
+    description_source: paraphrase
+  - name: FileProductname
+    type: string
+    vocabulary: null
+    note: Product name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileProductvendor
+    type: string
+    vocabulary: null
+    note: Company name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileDescription
+    type: string
+    vocabulary: null
+    note: Description from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileOriginalname
+    type: string
+    vocabulary: null
+    note: Original file name from VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileSignSubjectname
+    type: string
+    vocabulary: null
+    note: Organization that signed the file
+    description_source: paraphrase
+  - name: FileSignResult
+    type: string
+    vocabulary: null
+    note: Signature verification result, true or false
+    description_source: paraphrase
+  - name: FileSignTimestamp
+    type: int
+    vocabulary: null
+    note: Date and time the file was signed
+    description_source: paraphrase
+  - name: FileUrl
+    type: string
+    vocabulary: null
+    note: URL the file was downloaded from
+    description_source: paraphrase
+  - name: FileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: Sender address of file received as attachment
+    description_source: paraphrase
+  - name: FileDelafterreboot
+    type: string
+    vocabulary: null
+    note: Whether the file is deleted after reboot; Windows only
+    description_source: paraphrase
+- name: Module
+  page: '319648'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319648
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: FileName
+    type: string
+    vocabulary: null
+    note: Name of the file, without the path
+    description_source: paraphrase
+  - name: FilePath
+    type: string
+    vocabulary: null
+    note: Full path to the file, without file name
+    description_source: paraphrase
+  - name: FileFullname
+    type: string
+    vocabulary: null
+    note: Full path to the file
+    description_source: paraphrase
+  - name: FileSize
+    type: int
+    vocabulary: null
+    note: Size of the file in bytes
+    description_source: paraphrase
+  - name: FileCreationtime
+    type: int
+    vocabulary: null
+    note: Creation time of the file
+    description_source: paraphrase
+  - name: FileModificationtime
+    type: int
+    vocabulary: null
+    note: Last time the file was modified
+    description_source: paraphrase
+  - name: FileMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of the file content
+    description_source: paraphrase
+  - name: FileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 hash of the file content
+    description_source: paraphrase
+  - name: FileAttr
+    type: int
+    vocabulary: null
+    note: File system attributes
+    description_source: paraphrase
+  - name: FileProductname
+    type: string
+    vocabulary: null
+    note: Product name from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileProductvendor
+    type: string
+    vocabulary: null
+    note: Company name from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileDescription
+    type: string
+    vocabulary: null
+    note: Description from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileOriginalname
+    type: string
+    vocabulary: null
+    note: Original file name from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileSignResult
+    type: string
+    vocabulary: null
+    note: Signature verification result
+    description_source: paraphrase
+  - name: FileSignTimestamp
+    type: int
+    vocabulary: null
+    note: Date and time when the file was signed
+    description_source: paraphrase
+  - name: FileSignSubjectname
+    type: string
+    vocabulary: null
+    note: Information about the organization that signed the file
+    description_source: paraphrase
+  - name: FileZoneidentifier
+    type: int
+    vocabulary: null
+    note: Zone ID from the file's Zone.Identifier alternative stream
+    description_source: paraphrase
+  - name: FileType
+    type: string
+    vocabulary: null
+    note: Type of the file
+    description_source: paraphrase
+  - name: FileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: Last time the file attributes were modified
+    description_source: paraphrase
+  - name: FileUrl
+    type: string
+    vocabulary: null
+    note: URL from where the file was downloaded
+    description_source: paraphrase
+  - name: FileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: Sender's address if the file arrived as an attachment
+    description_source: paraphrase
+  - name: FileHijackingpath
+    type: string
+    vocabulary: null
+    note: Path to original DLL
+    description_source: paraphrase
+  - name: DotnetFileAssemblyName
+    type: string
+    vocabulary: null
+    note: Fully qualified assembly name, including certificate hash for filtering
+    description_source: paraphrase
+  - name: DotnetFileAssemblyFlags
+    type: int
+    vocabulary: null
+    note: .NET assembly flags
+    description_source: paraphrase
+  - name: DotnetFileModuleFlags
+    type: int
+    vocabulary: null
+    note: .NET assembly module flags
+    description_source: paraphrase
+  note: EventType described as 'Notification type'. Host group has 9 rows (HostName present). File* fields describe
+    the loaded module, and Artemis has no module event kind, so file.* vocabulary is null on this type.
+- name: Registry Create
+  page: '319649'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319649
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: RegKeyName
+    type: string
+    vocabulary: registry.key
+    note: 'Full path and name of the registry key which has been affected by the operation'
+    description_source: verbatim
+  - name: RegValueName
+    type: string
+    vocabulary: registry.value_name
+    note: Name of registry value
+    description_source: paraphrase
+  - name: RegValueType
+    type: string
+    vocabulary: null
+    note: Type of registry value
+    description_source: paraphrase
+  - name: RegValueData
+    type: string
+    vocabulary: registry.value
+    note: Data in the registry value
+    description_source: paraphrase
+  note: registry.key / RegKeyName is the NEW key; RegOldKeyName is the previous key.
+- name: Registry Delete
+  page: '319650'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319650
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: RegKeyName
+    type: string
+    vocabulary: registry.key
+    note: 'Full path and name of the registry key which has been affected by the operation'
+    description_source: verbatim
+  - name: RegValueName
+    type: string
+    vocabulary: registry.value_name
+    note: Name of the affected registry value
+    description_source: paraphrase
+- name: Registry Modify
+  page: '319651'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319651
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: RegKeyName
+    type: string
+    vocabulary: registry.key
+    note: 'Full path and name of the registry key which has been affected by the operation'
+    description_source: verbatim
+  - name: RegValueName
+    type: string
+    vocabulary: registry.value_name
+    note: Name of registry value
+    description_source: paraphrase
+  - name: RegValueType
+    type: string
+    vocabulary: null
+    note: Type of registry value
+    description_source: paraphrase
+  - name: RegValueData
+    type: string
+    vocabulary: registry.value
+    note: Data in the registry value
+    description_source: paraphrase
+  - name: RegOldValueData
+    type: string
+    vocabulary: null
+    note: Previous data in the registry value
+    description_source: paraphrase
+  - name: RegOldValueMd5
+    type: string
+    vocabulary: null
+    note: The previous MD5 hash value of the file from the RegValueData field
+    description_source: paraphrase
+- name: Registry Rename
+  page: '319652'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319652
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: RegKeyName
+    type: string
+    vocabulary: registry.key
+    note: 'Full path and name of the registry key which has been affected by the operation'
+    description_source: verbatim
+  - name: RegValueName
+    type: string
+    vocabulary: registry.value_name
+    note: Name of the registry value
+    description_source: paraphrase
+  - name: RegValueType
+    type: string
+    vocabulary: null
+    note: Type of the registry value
+    description_source: paraphrase
+  - name: RegValueData
+    type: string
+    vocabulary: registry.value
+    note: Data stored in the registry value
+    description_source: paraphrase
+  - name: RegOldKeyName
+    type: string
+    vocabulary: null
+    note: Previous name of the registry key
+    description_source: paraphrase
+- name: Connection
+  page: '319655'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319655
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux, macOS
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: NetSrcIp
+    type: string
+    vocabulary: null
+    note: Source IPv4 or IPv6 address of the connection
+    description_source: paraphrase
+  - name: NetSrcPort
+    type: int
+    vocabulary: null
+    note: Source port number
+    description_source: paraphrase
+  - name: NetDstIp
+    type: string
+    vocabulary: null
+    note: Destination IPv4 or IPv6 address
+    description_source: paraphrase
+  - name: NetDstPort
+    type: int
+    vocabulary: null
+    note: Destination port number
+    description_source: paraphrase
+  - name: NetUrlHostname
+    type: string
+    vocabulary: net.remote_host
+    note: 'Remote host name'
+    description_source: verbatim
+  - name: NetUrlPort
+    type: int
+    vocabulary: net.remote_port
+    note: 'Remote host port'
+    description_source: verbatim
+  - name: NetUri
+    type: string
+    vocabulary: net.url
+    note: 'Destination URI for HTTP'
+    description_source: verbatim
+  - name: NetHttpMethod
+    type: string
+    vocabulary: null
+    note: HTTP request method used
+    description_source: paraphrase
+  - name: NetHttpUseragent
+    type: string
+    vocabulary: null
+    note: Identifier of the client program making the request
+    description_source: paraphrase
+  - name: NetHttpReferrer
+    type: string
+    vocabulary: null
+    note: URI from which the target URI was obtained
+    description_source: paraphrase
+  - name: NetProtocol
+    type: string
+    vocabulary: null
+    note: IP protocol in use
+    description_source: paraphrase
+  - name: NetDirection
+    type: string
+    vocabulary: null
+    note: Connection direction, inbound or outbound
+    description_source: paraphrase
+  - name: NetHttpHeaderName
+    type: string
+    vocabulary: null
+    note: Name of an HTTP header
+    description_source: paraphrase
+  - name: NetHttpHeaderValue
+    type: string
+    vocabulary: null
+    note: Value of an HTTP header
+    description_source: paraphrase
+  - name: NetRaw
+    type: string
+    vocabulary: null
+    note: Whether a raw socket was used
+    description_source: paraphrase
+  - name: NetTlsVersion
+    type: string
+    vocabulary: null
+    note: TLS protocol version
+    description_source: paraphrase
+  - name: NetTlsSni
+    type: string
+    vocabulary: null
+    note: TLS Server Name Indication value
+    description_source: paraphrase
+  - name: NetTlsSniEncrypted
+    type: string
+    vocabulary: null
+    note: Encrypted TLS Server Name Indication value
+    description_source: paraphrase
+  - name: NetTlsCertificateMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of the TLS certificate
+    description_source: paraphrase
+  - name: NetTlsCertificateSha1
+    type: string
+    vocabulary: null
+    note: SHA1 hash of the TLS certificate
+    description_source: paraphrase
+  - name: NetTlsCertificateSubjectname
+    type: string
+    vocabulary: null
+    note: Subject alternative name of the TLS certificate
+    description_source: paraphrase
+  - name: NetTlsCertificateIssuername
+    type: string
+    vocabulary: null
+    note: Issuer name of the TLS certificate
+    description_source: paraphrase
+  - name: NetTlsCertificateSerialnumber
+    type: string
+    vocabulary: null
+    note: Serial number of the TLS certificate
+    description_source: paraphrase
+  - name: NetTlsCertificateCheckresult
+    type: string
+    vocabulary: null
+    note: Outcome of TLS certificate verification
+    description_source: paraphrase
+  - name: NetTlsCertificateValidfrom
+    type: int
+    vocabulary: null
+    note: Start-of-validity date of the TLS certificate
+    description_source: paraphrase
+  - name: NetTlsCertificateValidto
+    type: int
+    vocabulary: null
+    note: End-of-validity date of the TLS certificate
+    description_source: paraphrase
+  - name: NetTlsCiphersuite
+    type: int
+    vocabulary: null
+    note: Algorithms supported in the TLS exchange
+    description_source: paraphrase
+  - name: NetTlsJa3
+    type: string
+    vocabulary: null
+    note: JA3 fingerprint of the TLS client
+    description_source: paraphrase
+  - name: NetTlsJa3s
+    type: string
+    vocabulary: null
+    note: JA3S fingerprint of the TLS server
+    description_source: paraphrase
+  - name: NetTlsJa3Md5
+    type: string
+    vocabulary: null
+    note: MD5 hash of the JA3 fingerprint
+    description_source: paraphrase
+  - name: NetTlsJa3sMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of the JA3S fingerprint
+    description_source: paraphrase
+  note: 'Controller ruling K3 (review of 03d2900): NetUrlHostname (''Remote host name'') -> net.remote_host and
+    NetUrlPort (''Remote host port'') -> net.remote_port. NetUri (''Destination URI used for HTTP'') -> net.url:
+    vocabulary net.url is the HTTP URL (KATA ''URl''), decision recorded here. NetDstIp/NetDstPort stay unmapped:
+    help says only ''Destination''; NetDirection (inbound/outbound) is the direction flag, so a destination is the
+    remote endpoint only for outbound. Cross-page type drift: NetProtocol is int on Port Listen but string on Connection
+    and Connection Close.'
+- name: Port Listen
+  page: '319656'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319656
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: NetDstIp
+    type: string
+    vocabulary: null
+    note: Described on the page as 'Source ipv4/ipv6 address' despite the name
+    description_source: paraphrase
+  - name: NetDstPort
+    type: int
+    vocabulary: null
+    note: Described on the page as 'Source port number' despite the name
+    description_source: paraphrase
+  - name: NetProtocol
+    type: int
+    vocabulary: null
+    note: IP protocol
+    description_source: paraphrase
+- name: Connection Close
+  page: '322703'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/322703
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  fields:
+  - name: NetSrcIp
+    type: string
+    vocabulary: null
+    note: Source IPv4 or IPv6 address
+    description_source: paraphrase
+  - name: NetSrcPort
+    type: int
+    vocabulary: null
+    note: Source port number
+    description_source: paraphrase
+  - name: NetDstIp
+    type: string
+    vocabulary: null
+    note: Destination IPv4 or IPv6 address
+    description_source: paraphrase
+  - name: NetDstPort
+    type: int
+    vocabulary: null
+    note: Destination port number
+    description_source: paraphrase
+  - name: NetProtocol
+    type: string
+    vocabulary: null
+    note: IP protocol
+    description_source: paraphrase
+  - name: NetDirection
+    type: string
+    vocabulary: null
+    note: Direction of the network connection (inbound or outbound)
+    description_source: paraphrase
+  - name: NetCreationtime
+    type: int
+    vocabulary: null
+    note: Creation time of the connection
+    description_source: paraphrase
+  - name: NetBytessent
+    type: int
+    vocabulary: null
+    note: Number of bytes sent during the connection
+    description_source: paraphrase
+  - name: NetBytesreceived
+    type: int
+    vocabulary: null
+    note: Number of bytes received during the connection
+    description_source: paraphrase
+  - name: NetDuration
+    type: int
+    vocabulary: null
+    note: Connection duration in seconds
+    description_source: paraphrase
+  note: 'Event model page 314487: enabling Connection Close may significantly increase resource usage on protected
+    devices. Table was cut off at offset 200000 (CreatorProcessFilePath); the Net* rows come before Process groups,
+    later rows not seen.'
+  table_coverage: net rows complete; trailing CreatorProcess* rows not read
+- name: DNS
+  page: '319661'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319661
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux (Linux only for external connections)
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: DnsServerIp
+    type: string
+    vocabulary: null
+    note: DNS server being queried
+    description_source: paraphrase
+  - name: DnsQueryOptions
+    type: string
+    vocabulary: null
+    note: Options of the performed DNS query
+    description_source: paraphrase
+  - name: DnsQueryStatus
+    type: int
+    vocabulary: null
+    note: Error code for an operation
+    description_source: paraphrase
+  - name: DnsResourceName
+    type: string
+    vocabulary: dns.query
+    note: 'URL being queried'
+    description_source: verbatim
+  - name: DnsResourceType
+    type: string
+    vocabulary: null
+    note: Type of performed DNS query
+    description_source: paraphrase
+  - name: DnsAnswer
+    type: string
+    vocabulary: null
+    note: DNS query result
+    description_source: paraphrase
+- name: AMSI Scan
+  page: '319657'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319657
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: AmsiContentType
+    type: string
+    vocabulary: null
+    note: Type of object that was sent to AMSI scan
+    description_source: paraphrase
+  - name: AmsiContentData
+    type: string
+    vocabulary: script.content
+    note: 'Content of the detected object.'
+    description_source: verbatim
+  - name: AmsiContentName
+    type: string
+    vocabulary: null
+    note: Name of the object that was sent to AMSI scan
+    description_source: paraphrase
+  - name: AmsiContentMd5
+    type: string
+    vocabulary: null
+    note: null
+    description_source: paraphrase
+  - name: AmsiContentSha256
+    type: string
+    vocabulary: null
+    note: null
+    description_source: paraphrase
+- name: Process Console Input
+  page: '319658'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319658
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: InputText
+    type: string
+    vocabulary: console.input
+    note: 'Interactive input text'
+    description_source: verbatim
+  - name: InputType
+    type: string
+    vocabulary: null
+    note: Category of the input object
+    description_source: paraphrase
+- name: Process Interpreted File Run
+  page: '319660'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319660
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: FileName
+    type: string
+    vocabulary: null
+    note: Name of the file without its path, that the interpreter runs
+    description_source: paraphrase
+  - name: FilePath
+    type: string
+    vocabulary: null
+    note: Path to the file's folder, excluding its name, run by the interpreter
+    description_source: paraphrase
+  - name: FileFullname
+    type: string
+    vocabulary: null
+    note: Full path to the file that the interpreter executes
+    description_source: paraphrase
+  - name: FileSize
+    type: int
+    vocabulary: null
+    note: Size of the executed file in bytes
+    description_source: paraphrase
+  - name: FileCreationtime
+    type: int
+    vocabulary: null
+    note: Creation time of the executed file
+    description_source: paraphrase
+  - name: FileModificationtime
+    type: int
+    vocabulary: null
+    note: Time of the executed file's last modification
+    description_source: paraphrase
+  - name: FileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: Time of the last change to the file's attributes
+    description_source: paraphrase
+  - name: FileMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of the executed file
+    description_source: paraphrase
+  - name: FileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 hash of the executed file
+    description_source: paraphrase
+  - name: FileAttr
+    type: int
+    vocabulary: null
+    note: List of file system attributes of the executed file
+    description_source: paraphrase
+  - name: FileType
+    type: string
+    vocabulary: null
+    note: Type of the executed file
+    description_source: paraphrase
+  - name: FileZoneidentifier
+    type: int
+    vocabulary: null
+    note: Zone ID from the file's Zone.Identifier alternate stream
+    description_source: paraphrase
+  - name: FileProductname
+    type: string
+    vocabulary: null
+    note: Application name from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileProductvendor
+    type: string
+    vocabulary: null
+    note: Company name from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileDescription
+    type: string
+    vocabulary: null
+    note: Description from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileOriginalname
+    type: string
+    vocabulary: null
+    note: Original file name from the VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileSignSubjectname
+    type: string
+    vocabulary: null
+    note: Subject name of the certificate used to sign the file
+    description_source: paraphrase
+  - name: FileSignResult
+    type: string
+    vocabulary: null
+    note: Signature check result
+    description_source: paraphrase
+  - name: FileSignTimestamp
+    type: int
+    vocabulary: null
+    note: Date and time when the file was signed
+    description_source: paraphrase
+  - name: FileUrl
+    type: string
+    vocabulary: null
+    note: URL the executed file was downloaded from
+    description_source: paraphrase
+  - name: FileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: Sender address of the email attachment carrying the file
+    description_source: paraphrase
+  - name: FileOwnerUserId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerUserName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupId
+    type: int
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileOwnerGroupName
+    type: string
+    vocabulary: null
+    note: Linux and macOS only
+    description_source: paraphrase
+  - name: FileCapPermitted
+    type: string
+    vocabulary: null
+    note: Permitted capabilities of the file
+    description_source: paraphrase
+  - name: FileCapInheritable
+    type: string
+    vocabulary: null
+    note: Inheritable capabilities of the file
+    description_source: paraphrase
+  - name: FileCapEffective
+    type: string
+    vocabulary: null
+    note: Effective capabilities of the file
+    description_source: paraphrase
+  note: Its File* fields describe the interpreted (script) file, not the interpreter process. file.* vocabulary
+    mapping is therefore suppressed (set to null) on this type.
+- name: Pipe Create
+  page: '319662'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319662
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: PipeName
+    type: string
+    vocabulary: pipe.name
+    note: Name of the named pipe which created or connection have been established
+    description_source: paraphrase
+- name: Pipe Connect
+  page: '319663'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319663
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: PipeName
+    type: string
+    vocabulary: pipe.name
+    note: Name of the named pipe created or connected to
+    description_source: paraphrase
+- name: WMI Activity
+  page: '319664'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319664
+  event_type: null
+  event_type_source: null
+  supported_os: Windows except Windows XP
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: WmiRemote
+    type: string
+    vocabulary: null
+    note: Flag of remote WMI operation
+    description_source: paraphrase
+  - name: WmiHostName
+    type: string
+    vocabulary: null
+    note: Name of the source host of WMI activity
+    description_source: paraphrase
+  - name: WmiUserName
+    type: string
+    vocabulary: null
+    note: Name of the user account that performed the WMI operation
+    description_source: paraphrase
+  - name: WmiNamespacename
+    type: string
+    vocabulary: null
+    note: WMI namespace that was queried
+    description_source: paraphrase
+  - name: WmiQuery
+    type: string
+    vocabulary: wmi.query
+    note: 'WMI query'
+    description_source: verbatim
+- name: WMI Consumer Register
+  page: '319665'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319665
+  event_type: null
+  event_type_source: null
+  supported_os: Windows except Windows XP
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  fields:
+  - name: WmiNamespacename
+    type: string
+    vocabulary: null
+    note: Namespace queried via WMI
+    description_source: paraphrase
+  - name: WmiFiltername
+    type: string
+    vocabulary: null
+    note: Filter used by the event consumer
+    description_source: paraphrase
+  - name: WmiConsumerName
+    type: string
+    vocabulary: null
+    note: Name of the created event consumer
+    description_source: paraphrase
+  - name: WmiConsumerText
+    type: string
+    vocabulary: wmi.consumer_text
+    note: 'MOF code of the event consumer'
+    description_source: verbatim
+  note: Fetched with a narrower prompt (first prompt was refused by the fetch summariser); WMI* row list taken from
+    that answer.
+- name: Code Injection
+  page: '319667'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319667
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: SyscallArgs
+    type: string
+    vocabulary: null
+    note: System call arguments, specified for Linux
+    description_source: paraphrase
+  - name: InjectMethod
+    type: string
+    vocabulary: null
+    note: Method used to perform the injection
+    description_source: paraphrase
+  - name: InjectAddress
+    type: string
+    vocabulary: null
+    note: Address where execution starts after injection
+    description_source: paraphrase
+  - name: InjectImageFileName
+    type: string
+    vocabulary: null
+    note: Injected image file name, only for SET_WINDOWS_HOOK
+    description_source: paraphrase
+  - name: InjectImageFileFullname
+    type: string
+    vocabulary: null
+    note: Injected image full path, only for SET_WINDOWS_HOOK
+    description_source: paraphrase
+  - name: TargetProcessUniqueid
+    type: int
+    vocabulary: null
+    note: Unique identifier of the target process
+    description_source: paraphrase
+  - name: TargetProcessId
+    type: int
+    vocabulary: null
+    note: Process identifier (PID) of the target process
+    description_source: paraphrase
+  - name: TargetProcessCmdline
+    type: string
+    vocabulary: access.target_command_line
+    note: Command line arguments passed into the target process
+    description_source: paraphrase
+  - name: TargetProcessFileName
+    type: string
+    vocabulary: null
+    note: Executable file name of the target process
+    description_source: paraphrase
+  - name: TargetProcessFilePath
+    type: string
+    vocabulary: null
+    note: Directory path of the target process executable, without file name
+    description_source: paraphrase
+  - name: TargetProcessFileFullname
+    type: string
+    vocabulary: null
+    note: Full path to the target process executable file
+    description_source: paraphrase
+  - name: TargetProcessFileMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of the target process executable
+    description_source: paraphrase
+  - name: TargetProcessFileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 hash of the target process executable
+    description_source: paraphrase
+  - name: TargetProcessIntegritylevel
+    type: int
+    vocabulary: null
+    note: Integrity level of the target process
+    description_source: paraphrase
+  - name: TargetProcessFileUrl
+    type: string
+    vocabulary: null
+    note: URL from which the target executable was downloaded
+    description_source: paraphrase
+  - name: TargetProcessFileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: Sender address of the email attachment holding the target executable
+    description_source: paraphrase
+  - name: TargetProcessFileAttr
+    type: int
+    vocabulary: null
+    note: File system attributes of the target process executable
+    description_source: paraphrase
+  note: 'injection.dll_name NOT mapped: InjectImageFileName is the injected image only for SET_WINDOWS_HOOK; no
+    field is documented as a general injected DLL name.'
+- name: Process Access
+  page: '319668'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319668
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  - ParentProcessFileName
+  - ParentProcessFileFullname
+  fields:
+  - name: AccessOperationtype
+    type: string
+    vocabulary: null
+    note: Type of access operation performed on a process handle
+    description_source: paraphrase
+  - name: AccessRights
+    type: string
+    vocabulary: access.rights
+    note: Desired access rights to the process object
+    description_source: paraphrase
+  - name: TargetProcessFileName
+    type: string
+    vocabulary: null
+    note: Name of the target process executable file
+    description_source: paraphrase
+  - name: TargetProcessFilePath
+    type: string
+    vocabulary: null
+    note: Path without file name of the target process executable
+    description_source: paraphrase
+  - name: TargetProcessFileFullname
+    type: string
+    vocabulary: null
+    note: Full path to the target process executable file
+    description_source: paraphrase
+  - name: TargetProcessFileCategory
+    type: string
+    vocabulary: null
+    note: Categories of the target process executable file
+    description_source: paraphrase
+  - name: TargetProcessFileMd5
+    type: string
+    vocabulary: null
+    note: MD5 of the target process executable file
+    description_source: paraphrase
+  - name: TargetProcessFileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 of the target process executable file
+    description_source: paraphrase
+  - name: TargetProcessFileCreationtime
+    type: int
+    vocabulary: null
+    note: Creation time of the target process executable file
+    description_source: paraphrase
+  - name: TargetProcessFileModificationtime
+    type: int
+    vocabulary: null
+    note: Last modification time of the target process executable file
+    description_source: paraphrase
+  - name: TargetProcessFileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: Last attribute modification time of target executable; Linux and macOS
+    description_source: paraphrase
+  - name: TargetProcessFileSize
+    type: int
+    vocabulary: null
+    note: Size of the target process executable file in bytes
+    description_source: paraphrase
+  - name: TargetProcessUniqueid
+    type: int
+    vocabulary: null
+    note: Unique ID of the target process
+    description_source: paraphrase
+  - name: TargetProcessId
+    type: int
+    vocabulary: null
+    note: Process identifier (PID) of the target process
+    description_source: paraphrase
+  - name: TargetProcessCmdline
+    type: string
+    vocabulary: access.target_command_line
+    note: Command line arguments passed into the target process
+    description_source: paraphrase
+  - name: TargetProcessFileUrl
+    type: string
+    vocabulary: null
+    note: URL from which the target executable was downloaded
+    description_source: paraphrase
+  - name: TargetProcessFileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: Sender address of the email attachment containing the target executable
+    description_source: paraphrase
+  - name: TargetProcessFileAttr
+    type: int
+    vocabulary: null
+    note: File system attributes of the target process executable
+    description_source: paraphrase
+  - name: HandleProcessSrcFileName
+    type: string
+    vocabulary: null
+    note: 'Handle source process: Name of the process'
+    description_source: paraphrase
+  - name: HandleProcessSrcFilePath
+    type: string
+    vocabulary: null
+    note: 'Handle source process: Path without file name'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileFullname
+    type: string
+    vocabulary: null
+    note: 'Handle source process: Full path'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileCategory
+    type: string
+    vocabulary: null
+    note: 'Handle source process: Categories'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileMd5
+    type: string
+    vocabulary: null
+    note: 'Handle source process: MD5'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileSha256
+    type: string
+    vocabulary: null
+    note: 'Handle source process: SHA256'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileCreationtime
+    type: int
+    vocabulary: null
+    note: 'Handle source process: Creation time'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileModificationtime
+    type: int
+    vocabulary: null
+    note: 'Handle source process: Last modification time'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileAttr
+    type: int
+    vocabulary: null
+    note: 'Handle source process: File system attributes'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: 'Handle source process: Last modification time of attributes'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileSize
+    type: int
+    vocabulary: null
+    note: 'Handle source process: Size of executable file'
+    description_source: paraphrase
+  - name: HandleProcessSrcUniqueid
+    type: int
+    vocabulary: null
+    note: 'Handle source process: Unique ID'
+    description_source: paraphrase
+  - name: HandleProcessSrcId
+    type: int
+    vocabulary: null
+    note: 'Handle source process: Process identifier (PID)'
+    description_source: paraphrase
+  - name: HandleProcessSrcIntegritylevel
+    type: int
+    vocabulary: null
+    note: 'Handle source process: Integrity level'
+    description_source: paraphrase
+  - name: HandleProcessSrcCmdline
+    type: string
+    vocabulary: null
+    note: 'Handle source process: Command line options'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileUrl
+    type: string
+    vocabulary: null
+    note: 'Handle source process: URL from which downloaded'
+    description_source: paraphrase
+  - name: HandleProcessSrcFileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: 'Handle source process: Sender address of the attachment'
+    description_source: paraphrase
+  - name: HandleProcessDstFileName
+    type: string
+    vocabulary: null
+    note: 'Handle destination process: Name of the process'
+    description_source: paraphrase
+  - name: HandleProcessDstFilePath
+    type: string
+    vocabulary: null
+    note: 'Handle destination process: Path without file name'
+    description_source: paraphrase
+  - name: HandleProcessDstFileFullname
+    type: string
+    vocabulary: null
+    note: 'Handle destination process: Full path'
+    description_source: paraphrase
+  - name: HandleProcessDstFileCategory
+    type: string
+    vocabulary: null
+    note: 'Handle destination process: Categories'
+    description_source: paraphrase
+  - name: HandleProcessDstFileMd5
+    type: string
+    vocabulary: null
+    note: 'Handle destination process: MD5'
+    description_source: paraphrase
+  - name: HandleProcessDstFileSha256
+    type: string
+    vocabulary: null
+    note: 'Handle destination process: SHA256'
+    description_source: paraphrase
+  - name: HandleProcessDstFileCreationtime
+    type: int
+    vocabulary: null
+    note: 'Handle destination process: Creation time'
+    description_source: paraphrase
+  - name: HandleProcessDstFileModificationtime
+    type: int
+    vocabulary: null
+    note: 'Handle destination process: Last modification time'
+    description_source: paraphrase
+  - name: HandleProcessDstFileAttr
+    type: int
+    vocabulary: null
+    note: 'Handle destination process: File system attributes'
+    description_source: paraphrase
+  - name: HandleProcessDstFileAttrModificationtime
+    type: int
+    vocabulary: null
+    note: 'Handle destination process: Last modification time of attributes'
+    description_source: paraphrase
+  - name: HandleProcessDstFileSize
+    type: int
+    vocabulary: null
+    note: 'Handle destination process: Size of executable file'
+    description_source: paraphrase
+  - name: HandleProcessDstUniqueid
+    type: int
+    vocabulary: null
+    note: 'Handle destination process: Unique ID'
+    description_source: paraphrase
+  - name: HandleProcessDstId
+    type: int
+    vocabulary: null
+    note: 'Handle destination process: Process identifier (PID)'
+    description_source: paraphrase
+  - name: HandleProcessDstIntegritylevel
+    type: int
+    vocabulary: null
+    note: 'Handle destination process: Integrity level'
+    description_source: paraphrase
+  - name: HandleProcessDstCmdline
+    type: string
+    vocabulary: null
+    note: 'Handle destination process: Command line options'
+    description_source: paraphrase
+  - name: HandleProcessDstFileUrl
+    type: string
+    vocabulary: null
+    note: 'Handle destination process: URL from which downloaded'
+    description_source: paraphrase
+  - name: HandleProcessDstFileEmailSrcAddress
+    type: string
+    vocabulary: null
+    note: 'Handle destination process: Sender address of the attachment'
+    description_source: paraphrase
+  note: Process.* fields describe the accessing process; Target* the accessed process; HandleProcessSrc*/Dst* the
+    handle source/destination processes. Table was cut off at offset 200000 (GrandParentProcess rows).
+- name: Windows Event Log
+  page: '319672'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319672
+  event_type: null
+  event_type_source: null
+  supported_os: Windows
+  common_fields_present:
+  - EventType
+  - HostName
+  fields:
+  - name: SystemLogEventXml
+    type: string
+    vocabulary: null
+    note: XML from the System Event Log
+    description_source: paraphrase
+  - name: SystemLogEventId
+    type: int
+    vocabulary: winlog.event_id
+    note: Event ID in the system log
+    description_source: paraphrase
+  - name: SystemLogChannelName
+    type: string
+    vocabulary: winlog.channel
+    note: Channel name in the system log
+    description_source: paraphrase
+  - name: SystemLogProviderName
+    type: string
+    vocabulary: null
+    note: Provider name in the system log
+    description_source: paraphrase
+  - name: WinEventId
+    type: string
+    vocabulary: null
+    note: Event identifier
+    description_source: paraphrase
+  - name: WinSystemEventID
+    type: string
+    vocabulary: null
+    note: Event identifier defining the type of event
+    description_source: paraphrase
+  - name: WinSystemChannel
+    type: string
+    vocabulary: null
+    note: Windows Event Log channel from which the event was recorded
+    description_source: paraphrase
+  - name: WinSystemProviderName
+    type: string
+    vocabulary: null
+    note: Name of the event provider
+    description_source: paraphrase
+  - name: WinSystemComputer
+    type: string
+    vocabulary: null
+    note: Name of the computer that generated the event
+    description_source: paraphrase
+  - name: WinTargetUserName
+    type: string
+    vocabulary: winlog.target_user
+    note: 'Id of the account under which the controlled process was started'
+    description_source: verbatim
+    mapping_note: Help text is generic; the mapping rests on the Windows event-data attribute name (UNVERIFIED)
+  - name: WinSubjectUserName
+    type: string
+    vocabulary: winlog.subject_user
+    note: 'Id of the account under which the controlled process was started'
+    description_source: verbatim
+    mapping_note: Help text is generic; the mapping rests on the Windows event-data attribute name (UNVERIFIED)
+  - name: WinTargetDomainName
+    type: string
+    vocabulary: null
+    note: Domain used to authenticate the logon session owner
+    description_source: paraphrase
+  - name: WinSubjectDomainName
+    type: string
+    vocabulary: null
+    note: Domain used to authenticate the logon session owner
+    description_source: paraphrase
+  - name: WinTargetUserSid
+    type: string
+    vocabulary: null
+    note: User account security identifier (SID)
+    description_source: paraphrase
+  - name: WinSubjectUserSid
+    type: string
+    vocabulary: null
+    note: User account security identifier (SID)
+    description_source: paraphrase
+  - name: WinLogonType
+    type: string
+    vocabulary: winlog.logon_type
+    note: 'Logon session type'
+    description_source: verbatim
+  - name: WinLogonProcessName
+    type: string
+    vocabulary: null
+    note: Object name derived from the Windows event log
+    description_source: paraphrase
+  - name: WinAuthenticationPackageName
+    type: string
+    vocabulary: null
+    note: Name of the processed object
+    description_source: paraphrase
+  - name: WinServiceName
+    type: string
+    vocabulary: winlog.service_name
+    note: 'Object name derived from the windows event log'
+    description_source: verbatim
+    mapping_note: Help text is generic; the mapping rests on the Windows event-data attribute name (UNVERIFIED)
+  - name: WinServiceFileName
+    type: string
+    vocabulary: null
+    note: Name of the object being processed
+    description_source: paraphrase
+  - name: WinTicketEncryptionType
+    type: string
+    vocabulary: winlog.ticket_encryption
+    note: 'Encryption type used for Kerberos ticket'
+    description_source: verbatim
+  - name: WinStatus
+    type: string
+    vocabulary: winlog.status
+    note: 'Description of an object being processed as defined in the object properties'
+    description_source: verbatim
+    mapping_note: Help text is generic; the mapping rests on the Windows event-data attribute name (UNVERIFIED)
+  - name: WinSubStatus
+    type: string
+    vocabulary: winlog.sub_status
+    note: 'Operations parameters from windows event log events'
+    description_source: verbatim
+    mapping_note: Help text is generic; the mapping rests on the Windows event-data attribute name (UNVERIFIED)
+  - name: WinIpAddress
+    type: string
+    vocabulary: null
+    note: Local IP address
+    description_source: paraphrase
+  - name: WinIpPort
+    type: string
+    vocabulary: null
+    note: Source and destination ports of the network connection
+    description_source: paraphrase
+  - name: WinWorkstationName
+    type: string
+    vocabulary: null
+    note: User device name
+    description_source: paraphrase
+  - name: WinTargetServerName
+    type: string
+    vocabulary: null
+    note: User device name
+    description_source: paraphrase
+  - name: WinProcessName
+    type: string
+    vocabulary: null
+    note: Name of the processed object
+    description_source: paraphrase
+  - name: WinNewProcessName
+    type: string
+    vocabulary: null
+    note: New process name
+    description_source: paraphrase
+  - name: WinCommandLine
+    type: string
+    vocabulary: null
+    note: Command line of the launched process
+    description_source: paraphrase
+  - name: WinObjectName
+    type: string
+    vocabulary: null
+    note: Object name derived from the event log
+    description_source: paraphrase
+  - name: WinImagePath
+    type: string
+    vocabulary: null
+    note: Path to the processed object
+    description_source: paraphrase
+  - name: WinTaskName
+    type: string
+    vocabulary: null
+    note: Name of the object being processed
+    description_source: paraphrase
+  - name: WinTaskContent
+    type: string
+    vocabulary: null
+    note: Original content of scheduled task associated with event
+    description_source: paraphrase
+  - name: WinShareName
+    type: string
+    vocabulary: null
+    note: ID of account under which controlled process started (generic help text)
+    description_source: paraphrase
+  - name: WinScriptBlockText
+    type: string
+    vocabulary: null
+    note: User sessions parameters from Windows event log events
+    description_source: paraphrase
+  - name: WinData
+    type: string
+    vocabulary: null
+    note: Main data of the event log event
+    description_source: paraphrase
+  note: 'Page has 600+ Win* rows (all type string, plus SystemLog* rows); only a curated subset is recorded (every
+    name listed was seen in the table, offsets 100000-252761). Process*/ParentProcess* fields are ABSENT on this
+    type. winlog.* vocabulary mappings are by Windows event-data attribute NAME; the help descriptions of WinTargetUserName,
+    WinSubjectUserName, WinTicketEncryptionType, WinStatus, WinSubStatus are generic or unrelated, so the meaning
+    is not confirmed by the help text. winlog.event_id: three candidates (SystemLogEventId int ''Event ID in the
+    system log'', WinSystemEventID, WinEventId); SystemLogEventId chosen, unconfirmed. winlog.channel: SystemLogChannelName
+    chosen; WinSystemChannel is a second candidate.'
+  table_coverage: 'partial: curated subset of 600+ rows'
+- name: Service Create
+  page: '319686'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319686
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  - ParentProcessCmdline
+  fields:
+  - name: FileName
+    type: string
+    vocabulary: null
+    note: Name of the file without path
+    description_source: paraphrase
+  - name: FilePath
+    type: string
+    vocabulary: null
+    note: Full path to the file without file name
+    description_source: paraphrase
+  - name: FileFullname
+    type: string
+    vocabulary: null
+    note: Full path to the file
+    description_source: paraphrase
+  - name: FileMd5
+    type: string
+    vocabulary: null
+    note: MD5 hash of the file content
+    description_source: paraphrase
+  - name: FileSha256
+    type: string
+    vocabulary: null
+    note: SHA256 hash of the file content
+    description_source: paraphrase
+  - name: FileSize
+    type: int
+    vocabulary: null
+    note: File size in bytes
+    description_source: paraphrase
+  - name: FileCreationtime
+    type: int
+    vocabulary: null
+    note: Creation time of the file
+    description_source: paraphrase
+  - name: FileModificationtime
+    type: int
+    vocabulary: null
+    note: Last time the file was modified
+    description_source: paraphrase
+  - name: FileType
+    type: string
+    vocabulary: null
+    note: Type of the file
+    description_source: paraphrase
+  - name: FileAttr
+    type: int
+    vocabulary: null
+    note: File system attributes
+    description_source: paraphrase
+  - name: FileProductname
+    type: string
+    vocabulary: null
+    note: Product name from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileProductvendor
+    type: string
+    vocabulary: null
+    note: Company name from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileDescription
+    type: string
+    vocabulary: null
+    note: Description from the file's VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileOriginalname
+    type: string
+    vocabulary: null
+    note: Original file name from the VERSIONINFO resource
+    description_source: paraphrase
+  - name: FileSignSubjectname
+    type: string
+    vocabulary: null
+    note: Organization that signed the file
+    description_source: paraphrase
+  - name: FileSignResult
+    type: string
+    vocabulary: null
+    note: Signature verification result
+    description_source: paraphrase
+  - name: ServiceTitle
+    type: string
+    vocabulary: null
+    note: Service name, unique identifier of service
+    description_source: paraphrase
+  - name: ServiceType
+    type: string
+    vocabulary: null
+    note: Service type
+    description_source: paraphrase
+  - name: ServiceStarttype
+    type: string
+    vocabulary: null
+    note: Type of service start
+    description_source: paraphrase
+  - name: ServiceCmdline
+    type: string
+    vocabulary: null
+    note: Command line of started service
+    description_source: paraphrase
+  - name: ServiceLoadordergroup
+    type: string
+    vocabulary: null
+    note: Load order group name of this service
+    description_source: paraphrase
+  - name: ServiceTagid
+    type: int
+    vocabulary: null
+    note: Unique tag value within the load order group
+    description_source: paraphrase
+  - name: ServiceDependencies
+    type: string
+    vocabulary: null
+    note: Load order groups or services that must start first
+    description_source: paraphrase
+  - name: ServiceStartname
+    type: string
+    vocabulary: null
+    note: Account name the service launches under
+    description_source: paraphrase
+  - name: ServiceDisplayname
+    type: string
+    vocabulary: null
+    note: Displayed name of service
+    description_source: paraphrase
+  - name: ServiceDeletedelayed
+    type: int
+    vocabulary: null
+    note: Delayed deletion flag
+    description_source: paraphrase
+  note: File* fields here describe the service executable file, so file.* vocabulary mapping is suppressed (null)
+    on this type.
+- name: Scheduled Task Create
+  page: '319690'
+  url: https://support.kaspersky.com/kedr-expert-on-premise/8.0/319690
+  event_type: null
+  event_type_source: null
+  supported_os: Windows, Linux
+  common_fields_present:
+  - EventType
+  - HostName
+  - ProcessCmdline
+  - ProcessFileName
+  - ProcessFileFullname
+  - ProcessUserName
+  fields:
+  - name: TaskName
+    type: string
+    vocabulary: null
+    note: Unique task name that identifies the service
+    description_source: paraphrase
+  - name: TaskAuthorName
+    type: string
+    vocabulary: null
+    note: Username of the task's author
+    description_source: paraphrase
+  - name: TaskUserName
+    type: string
+    vocabulary: null
+    note: Username that the service runs as
+    description_source: paraphrase
+  - name: TaskUserId
+    type: int
+    vocabulary: null
+    note: User ID the service runs as (Linux/macOS only)
+    description_source: paraphrase
+  - name: TaskUserSid
+    type: string
+    vocabulary: null
+    note: User SID the service runs as (Windows only)
+    description_source: paraphrase
+  - name: TaskRunlevel
+    type: string
+    vocabulary: null
+    note: Privilege level the task runs with
+    description_source: paraphrase
+  - name: TaskCreationtime
+    type: int
+    vocabulary: null
+    note: When the task was created
+    description_source: paraphrase
+  - name: TaskCmdline
+    type: string
+    vocabulary: null
+    note: Actions the task performs
+    description_source: paraphrase
+  - name: TaskEnabled
+    type: string
+    vocabulary: null
+    note: Whether the task is enabled
+    description_source: paraphrase
+  - name: TaskHidden
+    type: string
+    vocabulary: null
+    note: Whether the task is hidden
+    description_source: paraphrase
+  - name: TaskLocation
+    type: string
+    vocabulary: null
+    note: Path to the task object in the operating system
+    description_source: paraphrase
+  - name: TaskSchedule
+    type: string
+    vocabulary: null
+    note: When the task runs
+    description_source: paraphrase
+  - name: TaskSource
+    type: string
+    vocabulary: null
+    note: Where the task originated
+    description_source: paraphrase
+  note: Fetched with a narrower prompt (first prompt was refused by the fetch summariser).

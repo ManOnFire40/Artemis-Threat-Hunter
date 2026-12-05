@@ -1,0 +1,45 @@
+id: kata_6_1
+label: "KATA 6.1"
+order: 3
+group: kaspersky
+dialect: kata_legacy
+status: docs-only
+supported: true
+unsupported_message: null
+event_types:
+  process_start: null
+  file_change: filechange
+  registry: null
+  network: null
+  dns: null
+  winlog: null
+  process_access: null
+  injection: null
+  wmi: null
+  pipe: null
+  console_input: null
+  script_scan: null
+fields:
+  host.name: Host
+  user.name: UserName
+  process.name: FileName
+  process.image: FileFullName
+  process.command_line: StartupParameters
+  parent.image: ParentFileFullName
+  parent.command_line: ParentStartupParameters
+  file.name: FileName
+  file.path: FilePath
+  file.full_name: FileFullName
+  registry.key: RegistryKey
+  registry.value_name: RegistryValueName
+  registry.value: RegistryValue
+  net.remote_ip: RemoteIP
+  net.remote_port: RemotePort
+  net.remote_host: RemoteHostName
+  net.url: URl
+  winlog.event_id: WinLogEventID
+  console.input: InteractiveInputText
+  script.content: ObjectContent
+sources:
+  - https://support.kaspersky.com/KATA/6.1/en-US/249034.htm
+notes: 6.1 criteria page has no DNS, pipe, WMI, process-access or injection criteria. Dialect defaulted to kata_legacy (not verified from a 6.1 example). EventType values unverified except file_change (from 7.1 docs).

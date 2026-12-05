@@ -1,0 +1,77 @@
+id: splunk_spl
+label: "Splunk SIEM (SPL)"
+order: 2
+group: siem
+dialect: spl
+status: docs-only
+supported: true
+unsupported_message: null
+query_template: >-
+  index=* {event_filter} {conditions} | table _time host User Image CommandLine ParentImage TargetFilename TargetObject DestinationIp QueryName
+event_filters:
+  process_start: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1'
+  file_change: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=11'
+  registry: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" (EventCode=12 OR EventCode=13 OR EventCode=14)'
+  network: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=3'
+  dns: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=22'
+  winlog: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:*"'
+  process_access: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=10'
+  injection: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=8'
+  wmi: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" (EventCode=19 OR EventCode=20 OR EventCode=21)'
+  pipe: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" (EventCode=17 OR EventCode=18)'
+  script_scan: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-PowerShell/Operational" EventCode=4104'
+  console_input: null
+event_types: {}
+fields:
+  host.name: host
+  user.name: User
+  process.image: Image
+  actor.image: Image
+  process.command_line: CommandLine
+  parent.image: ParentImage
+  parent.command_line: ParentCommandLine
+  file.path: TargetFilename
+  file.full_name: TargetFilename
+  registry.key: TargetObject
+  registry.path: TargetObject
+  registry.value: Details
+  net.remote_ip: DestinationIp
+  net.remote_port: DestinationPort
+  net.remote_host: DestinationHostname
+  dns.query: QueryName
+  pipe.name: PipeName
+  wmi.query: Query
+  script.content: ScriptBlockText
+  winlog.event_id: EventCode
+  winlog.target_user: TargetUserName
+  winlog.subject_user: SubjectUserName
+  winlog.logon_type: LogonType
+  winlog.service_name: ServiceName
+  winlog.ticket_encryption: TicketEncryptionType
+  winlog.status: Status
+  winlog.sub_status: SubStatus
+  winlog.channel: Channel
+field_overrides:
+  process_access:
+    process.image: SourceImage
+    actor.image: SourceImage
+    access.target_command_line: TargetImage
+    access.rights: GrantedAccess
+  injection:
+    process.image: SourceImage
+    actor.image: SourceImage
+    access.target_command_line: TargetImage
+caveats:
+  - "Splunk field names come from the Sysmon XML (Image, CommandLine, TargetObject ...) as extracted by the Splunk Add-on for Sysmon; verify them in your deployment."
+sources:
+  - https://docs.splunk.com/Documentation/AddOns/latest/MSSysmon/Sourcetypes
+  - https://docs.splunk.com/Documentation/AddOns/latest/MSSysmon/Releasehistory
+  - https://apps.splunk.com/app/1914/
+  - https://www.splunk.com/en_us/blog/tips-and-tricks/monitoring-network-traffic-with-sysmon-and-splunk.html
+notes:
+  - "CONFIRMED: the Add-on's sourcetype is XmlWinEventLog (Sourcetypes page) and, since Splunk_TA_windows v5, searches should filter on source=XmlWinEventLog:Microsoft-Windows-Sysmon/Operational rather than the old sourcetype=XmlWinEventLog:Microsoft-Windows-Sysmon/Operational (app 1914 notes). The filters use both."
+  - "CONFIRMED (Splunk blog): EventCode, Image, CommandLine, ParentImage, ParentCommandLine, User, DestinationIp, DestinationHostname, DestinationPort and Protocol are extracted from Sysmon XML."
+  - "UNVERIFIED: the add-on docs pages fetched do not list every field; TargetFilename, TargetObject, Details, QueryName, PipeName, SourceImage, TargetImage, GrantedAccess, Query and ScriptBlockText follow the Sysmon event schema (EventData names) and the standard Windows TA extractions, not a vendor field table."
+  - "Unmapped on purpose: process.name, file.name, registry.value_name, access.target_command_line (outside process_access/injection), injection.dll_name, wmi.consumer_text, net.url, console.input, script path fields. Detections that need them show 'not collected'."
+  - "winlog filter assumes the Splunk Add-on for Microsoft Windows XML format (source=XmlWinEventLog:*); with classic WinEventLog format change the source in a content/versions override."
+  - "Sysmon EventCodes used: 1 process create, 3 network, 8 CreateRemoteThread, 10 ProcessAccess, 11 FileCreate, 12/13/14 registry, 17/18 pipe, 19/20/21 WMI, 22 DNS. PowerShell 4104 script block."

@@ -1,0 +1,122 @@
+id: kedr_8_0
+label: "KEDR Expert 8.0 (on-prem)"
+order: 7
+group: kaspersky
+dialect: kedr8
+status: docs-only
+supported: true
+unsupported_message: null
+# Statement (help 264300 "Manually creating SQL queries"): SELECT ... FROM `events` WHERE ...; the console adds its
+# own time filter and default LIMIT 250 (264300, 264286), so no ORDER BY / LIMIT here (spec 9.3).
+query_template: "SELECT * FROM `events` WHERE {event_filter} AND {conditions}"
+# Single-quoted on purpose: the backslashes are literal.
+unmapped_reason: 'not collected on KEDR Expert 8.0: event type value not documented — add it in content\versions\kedr_8_0.yaml beside the exe'
+# EventType values per Artemis event kind. Every 8.0 field table lists `EventType | string | Event type` but NO
+# page states a value (event model 314487 and every per-type page; see content/kedr8_reference.yaml), so every
+# kind ships unmapped (null) and its cards say "not collected". To enable a kind, put a file
+# content\versions\kedr_8_0.yaml beside Artemis.exe holding only `id: kedr_8_0` and `event_types:` with the
+# values your console shows (it is merged onto this file), e.g. from
+#   SELECT EventType, count(ID) FROM `events` GROUP BY EventType
+# A kind takes one value (EventType = '...') or a list (EventType IN ('...', '...')).
+event_types:
+  process_start: null    # Process (319639)
+  file_change: null      # File Create (319587), File Modify (319640), File Rename (319641), File Delete (319643)
+  registry: null         # Registry Create (319649), Registry Delete (319650), Registry Modify (319651), Registry Rename (319652)
+  network: null          # Connection (319655)
+  dns: null              # DNS (319661)
+  winlog: null           # Windows Event Log (319672)
+  process_access: null   # Process Access (319668)
+  injection: null        # Code Injection (319667)
+  wmi: null              # WMI Activity (319664), WMI Consumer Register (319665)
+  pipe: null             # Pipe Create (319662), Pipe Connect (319663)
+  console_input: null    # Process Console Input (319658)
+  script_scan: null      # AMSI Scan (319657)
+# Field names only from content/kedr8_reference.yaml (help page ids in comments). Exact-meaning matches only
+# (spec 9.4). On every type other than Process, the Process* fields describe the ACTING process, so they map to
+# actor.* there, never to process.* / parent.* (no actor.command_line / actor.name exist in the vocabulary, so
+# ProcessCmdline / ProcessFileName stay unmapped off Process). ProcessUserName is the process user on Process and
+# the ACTING process's user elsewhere; the vocabulary has no actor user field, so it maps to user.name everywhere.
+fields:
+  host.name: HostName                         # common field, every type (314487 types; 319672 lists HostName)
+field_overrides:
+  process_start:                              # Process 319639
+    user.name: ProcessUserName
+    process.name: ProcessFileName
+    process.image: ProcessFileFullname
+    process.command_line: ProcessCmdline
+    parent.image: ParentProcessFileFullname
+    parent.command_line: ParentProcessCmdline
+  file_change:                                # File Create/Modify/Rename/Delete 319587/319640/319641/319643
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    file.name: FileName
+    file.path: FilePath
+    file.full_name: FileFullname
+  registry:                                   # Registry Create/Delete/Modify/Rename 319649-319652
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    registry.key: RegKeyName
+    registry.value_name: RegValueName
+    registry.value: RegValueData              # not on Registry Delete (319650): those events simply don't match
+  network:                                    # Connection 319655 (ruling K3)
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    net.remote_host: NetUrlHostname           # "Name of the remote host contacted"
+    net.remote_port: toString(NetUrlPort)     # "Port number of the remote host"; int, so ClickHouse toString() for ILIKE
+    net.url: NetUri                           # "Destination URI used for HTTP"
+    # net.remote_ip unmapped: NetDstIp / NetDstPort are destination, and which end is remote depends on NetDirection
+  dns:                                        # DNS 319661
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    dns.query: DnsResourceName
+  winlog:                                     # Windows Event Log 319672 (no Process* / ParentProcess* fields)
+    winlog.event_id: toString(SystemLogEventId)   # int, so ClickHouse toString() for ILIKE
+    winlog.channel: SystemLogChannelName
+    winlog.target_user: WinTargetUserName
+    winlog.subject_user: WinSubjectUserName
+    winlog.logon_type: WinLogonType
+    winlog.service_name: WinServiceName
+    winlog.ticket_encryption: WinTicketEncryptionType
+    winlog.status: WinStatus
+    winlog.sub_status: WinSubStatus
+  process_access:                             # Process Access 319668 (acting process = Process*, target = TargetProcess*)
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    process.image: ProcessFileFullname        # on access/injection kinds process.image = the SOURCE process (Splunk SourceImage precedent; T1003.001/T1055)
+    access.rights: AccessRights
+    access.target_command_line: TargetProcessCmdline
+  injection:                                  # Code Injection 319667 (injection.dll_name unmapped: InjectImageFileName is SET_WINDOWS_HOOK only)
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    process.image: ProcessFileFullname        # SOURCE process, as for process_access
+    access.target_command_line: TargetProcessCmdline   # Code Injection 319667
+  wmi:                                        # WMI Activity 319664, WMI Consumer Register 319665
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    wmi.query: WmiQuery                       # WMI Activity 319664
+    wmi.consumer_text: WmiConsumerText        # WMI Consumer Register 319665
+  pipe:                                       # Pipe Create 319662, Pipe Connect 319663
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    pipe.name: PipeName
+  console_input:                              # Process Console Input 319658
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    console.input: InputText
+  script_scan:                                # AMSI Scan 319657
+    user.name: ProcessUserName
+    actor.image: ProcessFileFullname
+    script.content: AmsiContentData
+caveats:
+  - "Escaping follows ClickHouse SQL rules (KEDR Expert 8.0 runs on OSMP/KUMA); check one query in your console."
+sources:
+  - https://support.kaspersky.com/kedr-expert-on-premise/8.0/264300
+  - https://support.kaspersky.com/kedr-expert-on-premise/8.0/314487
+  - https://support.kaspersky.com/kedr-expert-on-premise/8.0/319639
+  - https://support.kaspersky.com/kedr-expert-on-premise/8.0/319672
+notes:
+  - "UNVERIFIED: no EventType value is stated in the 8.0 help; every kind is unmapped until filled in from a real console."
+  - "UNVERIFIED: the 8.0 help (264300) only says to put a backslash before a special character; %/_/\\ escaping in ILIKE follows ClickHouse rules."
+  - "UNVERIFIED: toString() (net.remote_port, winlog.event_id) is standard ClickHouse SQL but not shown in the 8.0 help; NetUrlPort and SystemLogEventId are int and ILIKE needs a string."
+  - "user.name on non-Process types is the acting process's user (ProcessUserName); no actor user field exists in the vocabulary."
+  - "UNVERIFIED: winlog.* fields are matched by Windows event-data attribute name (319672); SystemLogEventId / SystemLogChannelName chosen over WinSystemEventID / WinSystemChannel."

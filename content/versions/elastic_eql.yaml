@@ -1,0 +1,35 @@
+id: elastic_eql
+label: "Elastic SIEM (EQL)"
+order: 4
+group: siem
+inherits: elastic_ecs_fields
+dialect: eql
+status: docs-only
+supported: true
+unsupported_message: null
+query_template: "{event_filter} and {conditions}"
+event_filters:
+  process_start: 'process where event.type == "start"'
+  file_change: 'file where event.type in ("creation", "change")'
+  registry: 'registry where true'
+  network: 'network where event.type == "start"'
+  dns: 'network where dns.question.name != null'
+  winlog: 'any where winlog.event_id != null'
+  process_access: 'any where event.code == "10"'
+  injection: 'any where event.code == "8"'
+  wmi: 'any where event.code in ("19", "20", "21")'
+  pipe: 'any where event.code in ("17", "18")'
+  script_scan: 'any where event.code == "4104"'
+  console_input: null
+event_types: {}
+fields:
+  net.remote_ip: string(destination.ip)
+  net.remote_port: string(destination.port)
+caveats: []
+sources:
+  - https://www.elastic.co/docs/reference/query-languages/eql/eql-syntax
+notes:
+  - "CONFIRMED (EQL syntax docs): ':' is case-insensitive string equality (same as like~), supports * and ? wildcards and only works on strings; strings escape \\\\ and \\\" ; 'category where condition' selects events by event.category; 'any' matches every category."
+  - "CONFIRMED: because ':' is case-insensitive, EQL needs no case widening (unlike KQL)."
+  - "UNVERIFIED: 'registry where true' relies on the template ending '... and (conditions)', so the filter is written as a boolean literal that ANDs cleanly; string(destination.ip/port) uses EQL's string() function so ':' (strings only) can match numeric and ip fields; verify on your stack version."
+  - "UNVERIFIED: event.type values for Sysmon file events ('creation','change') and network events ('start')."

@@ -1,0 +1,39 @@
+id: elastic_esql
+label: "Elastic SIEM (ES|QL)"
+order: 5
+group: siem
+inherits: elastic_ecs_fields
+dialect: esql
+status: docs-only
+supported: true
+unsupported_message: null
+query_template: "FROM logs-* | WHERE {event_filter} AND {conditions} | KEEP @timestamp, host.name, user.name, process.executable, process.command_line | LIMIT 1000"
+event_filters:
+  process_start: '(event.code == "1" OR (event.category == "process" AND event.action == "start"))'
+  file_change: 'event.code == "11"'
+  registry: 'event.code IN ("12", "13", "14")'
+  network: 'event.code == "3"'
+  dns: 'event.code == "22"'
+  winlog: 'winlog.event_id IS NOT NULL'
+  process_access: 'event.code == "10"'
+  injection: 'event.code == "8"'
+  wmi: 'event.code IN ("19", "20", "21")'
+  pipe: 'event.code IN ("17", "18")'
+  script_scan: 'event.code == "4104"'
+  console_input: null
+event_types: {}
+fields:
+  net.remote_ip: TO_STRING(destination.ip)
+  net.remote_port: TO_STRING(destination.port)
+caveats:
+  - "ES|QL comparisons on multi-valued fields return null (no match). event.type is multi-valued in Winlogbeat Sysmon data and is avoided; Sysmon kinds filter on the single-valued event.code. registry.data.strings is also multi-valued, so registry value matches may miss."
+  - "ES|QL queries read logs-*; if your Windows data is in winlogbeat-* or another index, change the FROM line in a content/versions override."
+sources:
+  - https://www.elastic.co/docs/reference/query-languages/esql/functions-operators/operators
+  - https://www.elastic.co/docs/reference/query-languages/esql/esql-syntax
+notes:
+  - "process_start filter: event.code == \"1\" (Sysmon) OR event.category == \"process\" AND event.action == \"start\" (non-Sysmon ECS sources); event.type is deliberately not used because it is multi-valued in Winlogbeat Sysmon data (UNVERIFIED for event.action values)."
+  - "CONFIRMED (ES|QL operators docs): LIKE wildcards are * and ?; a literal backslash in the DATA is written \\\\ in the pattern; triple-quoted strings avoid doubling again. The docs' own example is ROW path = \"\"\"C:\\Windows\\System32\\foo.txt\"\"\" | WHERE path LIKE \"\"\"C:\\\\Windows*\"\"\", so the renderer's \"\"\"*\\\\powershell.exe\"\"\" form is correct (no renderer change needed)."
+  - "CONFIRMED (ES|QL syntax docs): triple quotes also let a string contain plain double quotes; \\r \\n \\t are the control escapes."
+  - "UNVERIFIED: TO_LOWER / TO_STRING on your field types (keyword/wildcard fields only for TO_LOWER; ip and numeric fields are wrapped in TO_STRING)."
+  - "CONFIRMED (Elastic unmapped-fields docs): KEEP lists only fields present in every process-capable Elastic data stream; an explicitly kept column that is mapped in no searched index fails the whole ES|QL query (Unknown column), so add file/registry/DNS columns in a content/versions override only if your indices map them."

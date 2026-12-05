@@ -1,0 +1,87 @@
+# Sigma -> Artemis mapping. Field maps are per logsource category (`common` applies to all).
+# Process-actor fields (process_actor_fields) map only where a category lists them. `Image` maps to actor.image on
+# file/registry/network/dns/pipe events (the process performing the action); other actor fields stay skipped there.
+common: {}
+process_actor_fields: [Image, CommandLine, ParentImage, ParentCommandLine, User]
+# Fields whose Sigma (Sysmon) values only line up with KATA values under a substring match.
+# TargetObject is no longer listed: it maps to registry.path (the full path incl. value name, unmapped on KATA and
+# QRadar), so the KATA RegistryKey mismatch no longer applies and prefix/suffix matches are valid on the SIEMs.
+contains_only: [PipeName]
+# Fields whose values are numbers: generated Sigma writes an exact-match value of these as a YAML int
+# (0 or 1-10 digits, no leading zero); every other value stays a string.
+numeric_fields: [EventID, LogonType, DestinationPort]
+# Values that cannot match KATA data: field -> regex + skip reason.
+value_rejects:
+  Details:
+    pattern: '^(DWORD|QWORD) \('
+    reason: Sysmon registry value format
+categories:
+  process_creation:
+    event: process_start
+    fields:
+      Image: process.image
+      CommandLine: process.command_line
+      ParentImage: parent.image
+      ParentCommandLine: parent.command_line
+      User: user.name
+  file_event:
+    event: file_change
+    fields:
+      Image: actor.image
+      TargetFilename: file.full_name
+  registry_set: &registry
+    event: registry
+    fields:
+      Image: actor.image
+      TargetObject: registry.path
+      Details: registry.value
+  registry_event: *registry
+  registry_add: *registry
+  network_connection:
+    event: network
+    fields:
+      Image: actor.image
+      DestinationIp: net.remote_ip
+      DestinationPort: net.remote_port
+      DestinationHostname: net.remote_host
+  dns_query:
+    event: dns
+    fields:
+      Image: actor.image
+      QueryName: dns.query
+  process_access:
+    event: process_access
+    fields:
+      SourceImage: process.image
+      GrantedAccess: access.rights
+  create_remote_thread:
+    event: injection
+    fields:
+      SourceImage: process.image
+  pipe_created:
+    event: pipe
+    fields:
+      Image: actor.image
+      PipeName: pipe.name
+  wmi_event:
+    event: wmi
+    fields: {}
+  ps_script:
+    event: script_scan
+    fields:
+      ScriptBlockText: script.content
+# Windows Event Log logsources (no category): `service` -> event + field map.
+services:
+  security:
+    event: winlog
+    fields:
+      EventID: winlog.event_id
+      TargetUserName: winlog.target_user
+      SubjectUserName: winlog.subject_user
+      LogonType: winlog.logon_type
+      ServiceName: winlog.service_name
+  system:
+    event: winlog
+    fields:
+      EventID: winlog.event_id
+      ServiceName: winlog.service_name

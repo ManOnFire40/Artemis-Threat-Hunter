@@ -1,0 +1,46 @@
+# Shared ECS field map for the three Elastic targets (no `id`: base file only, used through `inherits`).
+group: siem
+fields:
+  host.name: host.name
+  user.name: user.name
+  process.name: process.name
+  process.image: process.executable
+  actor.image: process.executable
+  process.command_line: process.command_line
+  parent.image: process.parent.executable
+  parent.command_line: process.parent.command_line
+  file.name: file.name
+  file.path: file.path
+  file.full_name: file.path
+  registry.key: registry.path
+  registry.path: registry.path
+  registry.value_name: registry.value
+  registry.value: registry.data.strings
+  dns.query: dns.question.name
+  pipe.name: winlog.event_data.PipeName
+  wmi.query: winlog.event_data.Query
+  script.content: powershell.file.script_block_text
+  winlog.event_id: winlog.event_id
+  winlog.target_user: winlog.event_data.TargetUserName
+  winlog.subject_user: winlog.event_data.SubjectUserName
+  winlog.logon_type: winlog.event_data.LogonType
+  winlog.service_name: winlog.event_data.ServiceName
+  winlog.ticket_encryption: winlog.event_data.TicketEncryptionType
+  winlog.status: winlog.event_data.Status
+  winlog.sub_status: winlog.event_data.SubStatus
+  winlog.channel: winlog.channel
+field_overrides:
+  process_access:
+    access.target_command_line: winlog.event_data.TargetImage
+    access.rights: winlog.event_data.GrantedAccess
+  injection:
+    access.target_command_line: winlog.event_data.TargetImage
+sources:
+  - https://www.elastic.co/docs/reference/integrations/windows
+  - https://library.humio.com/integrations/integrations-microsoft-sysmon-parsers.html
+notes:
+  - "CONFIRMED (Elastic Windows integration docs): process.executable, process.command_line, file.path, winlog.event_id, winlog.channel, winlog.event_data.* (e.g. TargetUserName, LogonType, ScriptBlockText), event.code and powershell.file.script_block_text (PowerShell/Operational) exist; dns.question.name appears in the Sysmon example document."
+  - "CONFIRMED (third-party Sysmon-to-ECS mapping, humio parser docs): destination.ip, destination.port, dns.question.name, process.executable (from Image/SourceImage), process.parent.executable, process.parent.command_line."
+  - "ECS definitions (not re-fetched): registry.path is the full path incl. value name, registry.value the value NAME and registry.data.strings the value DATA, which is why registry.value_name maps to registry.value."
+  - "UNVERIFIED: winlog.event_data.PipeName, Query, TargetImage, GrantedAccess, SubjectUserName, ServiceName, TicketEncryptionType and Status are the raw event_data names the integrations keep; check Discover for your data."
+  - "Unmapped on purpose: wmi.consumer_text, injection.dll_name, net.url, net.remote_host, console.input. net.remote_ip / net.remote_port are mapped per query language because destination.ip (ip) and destination.port (number) cannot take string wildcard matches everywhere."

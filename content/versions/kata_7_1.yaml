@@ -1,0 +1,51 @@
+id: kata_7_1
+label: "KATA 7.1"
+order: 1
+group: kaspersky
+dialect: kata7
+status: docs-only
+supported: true
+unsupported_message: null
+event_types:
+  process_start: null
+  file_change: filechange
+  registry: null
+  network: null
+  dns: null
+  winlog: null
+  process_access: null
+  injection: null
+  wmi: null
+  pipe: null
+  console_input: null
+  script_scan: null
+fields:
+  host.name: Host
+  user.name: UserName
+  process.name: FileName
+  process.image: FileFullName
+  process.command_line: StartupParameters
+  parent.image: ParentFileFullName
+  parent.command_line: ParentStartupParameters
+  file.name: FileName
+  file.path: FilePath
+  file.full_name: FileFullName
+  registry.key: RegistryKey
+  registry.value_name: RegistryValueName
+  registry.value: RegistryValue
+  net.remote_ip: RemoteIP
+  net.remote_port: RemotePort
+  net.remote_host: RemoteHostName
+  net.url: URl
+  dns.query: DnsQueryDomainName
+  winlog.event_id: WinLogEventID
+  pipe.name: PipeName
+  wmi.query: WmiQuery
+  wmi.consumer_text: WmiConsumerText
+  access.target_command_line: TargetStartupParameters
+  access.rights: ProccessAccessRights
+  injection.dll_name: InjectedDllName
+  console.input: InteractiveInputText
+  script.content: ObjectContent
+sources:
+  - https://support.kaspersky.com/KATA/7.1/en-US/249034.htm

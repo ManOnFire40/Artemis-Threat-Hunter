@@ -1,0 +1,30 @@
+# Behaviour-only techniques: nothing to match in a file or in memory. Format: id: reason.
+T1016: network configuration discovery runs built-in tools and leaves no artifact
+T1018: remote system discovery runs built-in tools and leaves no artifact
+T1033: user discovery runs built-in tools and leaves no artifact
+T1049: network connection discovery runs built-in tools and leaves no artifact
+T1069.002: domain group discovery is directory queries, not a file
+T1087.002: domain account discovery is directory queries, not a file
+T1135: share discovery runs built-in tools and leaves no artifact
+T1201: password policy discovery runs built-in tools and leaves no artifact
+T1482: domain trust discovery runs built-in tools and leaves no artifact
+T1518.001: security software discovery runs built-in tools and leaves no artifact
+T1529: shutdown or reboot is a command, not a payload
+T1531: account access removal is account changes, not a payload
+T1489: service stop is a command, not a payload
+T1110.003: password spraying is authentication traffic, not a file
+T1021.001: RDP use is a logon, not a file
+T1021.002: SMB admin share use is a logon, not a file
+T1021.006: WinRM use is a logon, not a file
+T1550.002: pass-the-hash is authentication behaviour, not a file
+T1558.003: Kerberoasting is ticket requests on the wire, not a file
+T1003.006: DCSync is replication traffic, not a file
+T1070.001: log clearing is an API or command call, not a payload
+T1562.004: firewall changes are command or registry edits, not a payload
+T1562.002: audit-policy changes are command or registry edits, not a payload
+T1112: registry modification is a configuration change, not a payload
+T1484.001: group policy modification is a directory change, not a payload
+T1098: account manipulation is a directory change, not a payload
+T1136.001: local account creation is a command, not a payload
+T1136.002: domain account creation is a directory change, not a payload
+T1078: valid account use is a logon, not a file

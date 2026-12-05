@@ -1,0 +1,8 @@
+# Techniques where a Sigma rule doesn't apply. Format: technique id: reason.
+# The technique shows "Sigma doesn't apply: <reason>" instead of "No Sigma rules yet".
+#
+# Every Reconnaissance (TA0043) and Resource Development (TA0042) technique is already covered by a code rule
+# (artemis.sigma_rules.sigma_empty_reason) with the reason "happens outside your environment's logs", so the
+# full ATT&CK catalog (built at build time, not in the repo) needs no entries here. None of the curated
+# techniques in content/techniques/ belongs to those tactics. List other techniques here with a stated reason.
+{}
