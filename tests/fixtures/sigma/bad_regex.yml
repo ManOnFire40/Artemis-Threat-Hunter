@@ -1,0 +1,11 @@
+title: Regex Rule
+id: 33333333-3333-4333-8333-333333333333
+tags:
+    - attack.execution
+    - attack.t1059.001
+logsource:
+    category: process_creation
+detection:
+    selection:
+        CommandLine|re: 'powershell.*-enc'
+    condition: selection

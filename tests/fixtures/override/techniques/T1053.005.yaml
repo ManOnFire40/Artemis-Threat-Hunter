@@ -1,0 +1,42 @@
+id: T1053.005
+name: Scheduled task (override)
+tactic: Persistence
+detections:
+  - title: schtasks creating a task that runs a script or user-writable binary
+    description: Hunts schtasks.exe creating tasks whose action points at script engines, LOLBins or user-writable paths. Adversaries use this for persistence and for remote execution.
+    false_positives: Software installers and updaters (Google Update, Adobe, Teams) create tasks, though normally from Program Files; focus on tasks with scripts, Temp or AppData targets.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\schtasks.exe'
+      create:
+        process.command_line|contains: '/create'
+      action:
+        process.command_line|contains:
+          - 'powershell'
+          - 'cmd /c'
+          - 'cmd.exe /c'
+          - 'wscript'
+          - 'mshta'
+          - 'rundll32'
+          - 'regsvr32'
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      condition: img and create and action
+  - title: schtasks creating a task on a remote system or as SYSTEM
+    description: Hunts schtasks.exe with remote target or SYSTEM run-as options. This pattern is used for lateral movement and privilege escalation.
+    false_positives: Patching and configuration management jobs create SYSTEM tasks on servers; confirm with change records.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\schtasks.exe'
+      create:
+        process.command_line|contains: '/create'
+      opt:
+        process.command_line|contains:
+          - '/s '
+          - '/ru system'
+          - '/ru SYSTEM'
+      condition: img and create and opt

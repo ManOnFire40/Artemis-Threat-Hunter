@@ -1,0 +1,78 @@
+Artemis Threat Hunter - third-party notices
+
+Artemis Threat Hunter itself is released under the MIT License,
+Copyright (c) 2026 Mohamed Ehab Osman (see LICENSE). The notices below
+cover third-party content, which keeps its own terms.
+
+MITRE ATT&CK(R)
+  The technique catalog is generated at build time from MITRE ATT&CK(R)
+  Enterprise data.
+  (c) The MITRE Corporation. Used under the ATT&CK Terms of Use:
+  https://attack.mitre.org/resources/terms-of-use/
+  MITRE ATT&CK(R) is a registered trademark of The MITRE Corporation.
+
+SigmaHQ rules
+  The bundled detections are converted at build time from the SigmaHQ rule
+  repository: https://github.com/SigmaHQ/sigma
+  Licensed under the Detection Rule License (DRL) 1.1:
+  https://github.com/SigmaHQ/Detection-Rule-License
+  The authors of each rule are credited per rule in the app.
+
+YARA Forge
+  The optional bundled YARA rules are converted at build time from the YARA
+  Forge core rule set: https://github.com/YARAHQ/yara-forge
+  YARA Forge collects rules from many upstream projects. Each rule keeps its
+  own author and licence (shown on the rule card); some are Elastic License
+  2.0 (Elastic rules) and others are GPL, DRL or similar. Artemis uses the
+  rules locally, to display them and to help you run them in your own
+  environment; it does not redistribute them as a separate rule feed.
+  Please check each rule's licence before reusing or redistributing it.
+
+Generated Sigma rules
+  Artemis writes a Sigma rule for each curated detection it ships. These rules
+  are derived from Artemis curated content and are released under the Detection
+  Rule License (DRL) 1.1: https://github.com/SigmaHQ/Detection-Rule-License
+  They are marked "generated" and are experimental; review them before use.
+  Sigma generated from your own hunts is your work: Artemis adds no licence to
+  it and none is shown on it.
+
+SigmaHQ rule text
+  When an export is made with --with-sigmahq-text (and in the desktop app), the
+  SigmaHQ rule text is shown and can be downloaded as it was published, under
+  the Detection Rule License (DRL) 1.1 with attribution: each rule keeps its
+  author and licence, which the app shows and which a downloaded zip lists in
+  LICENSES.txt.
+
+openpyxl and et_xmlfile
+  The spreadsheet import reads and writes .xlsx files with openpyxl
+  (https://openpyxl.readthedocs.io), which uses et_xmlfile. Both are
+  licensed under the MIT licence, and both are bundled into Artemis.exe.
+
+  openpyxl
+  Copyright (c) 2010 openpyxl
+
+  et_xmlfile
+  Copyright (c) 2010 openpyxl
+  (et_xmlfile also includes code from the Python standard library,
+  Copyright (c) 2001-present Python Software Foundation; All Rights Reserved,
+  under the Python Software Foundation License Version 2.)
+  The full PSF License Version 2 text is in licenses/et_xmlfile-LICENCE.python.txt.
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to
+  the following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+  OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

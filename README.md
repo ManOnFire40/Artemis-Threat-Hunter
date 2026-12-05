@@ -1,2 +1,435 @@
-# Artemis-Threat-Hunter
-Turn MITRE ATT&amp;CK techniques into ready-to-run hunting queries for Kaspersky KATA/KEDR, QRadar, Splunk and Elastic. Includes mapped Sigma and YARA rules, your own hunts, and an offline HTML export.
+# Artemis Threat Hunter
+
+Turns MITRE ATT&CK techniques into hunting queries for Kaspersky EDR (KATA) and
+for the SIEMs QRadar (AQL), Splunk (SPL) and Elastic (KQL, EQL and ES|QL). Pick
+a technique and a platform; Artemis shows ready-to-paste queries in the right
+dialect, with notes on false positives and what is not available.
+
+## What's new
+
+- **KEDR Expert 8.0 (on-prem).** Now a supported `docs-only` platform with SQL
+  queries for the 8.0 event model. The 8.0 help names no `EventType` values, so
+  until you add them (see "KEDR Expert 8.0" below) its cards say
+  `not collected on KEDR Expert 8.0` instead of guessing.
+- **SIEM platforms.** Besides Kaspersky KATA/KEDR, Artemis now renders hunting
+  queries for QRadar (AQL), Splunk (SPL) and Elastic (KQL, EQL and ES|QL).
+  Targets are grouped in the dropdown; every new SIEM target ships `docs-only`.
+- **Full ATT&CK catalog.** The technique list covers all Enterprise ATT&CK
+  techniques (deprecated and revoked ones are dropped). Techniques without a
+  hand-written detection show their coverage honestly instead of empty cards.
+- **Bundled SigmaHQ.** Windows rules from SigmaHQ are converted at build time
+  and appear as `auto` cards with the Sigma status, level, author and rule id.
+  Hand-written cards are labelled `curated`.
+- **My hunts.** Add your own hunts (paste a query or build one from fields),
+  keep them next to the built-in cards and share them as one file.
+- **Sigma per technique.** Every technique can show Sigma rules from three
+  sources, with a conversion strip for all 12 platforms, plus Add/Edit Sigma
+  for your own.
+- **Rules tab.** One list of every YARA and Sigma rule, with filters and
+  multi-select download.
+- **Bulk import.** Many hunts and rules at once from a spreadsheet, a folder,
+  pasted text or Artemis files.
+- **Responsive window.** Resizes, remembers its place, and zooms 80-150 %.
+- **YARA.** Each technique can show YARA rules: curated ones, YARA Forge rules
+  and your own, with the reason each rule was mapped to the technique.
+
+### Assumed data per SIEM
+
+| Target | Assumed data source |
+|---|---|
+| Splunk (SPL) | Sysmon through the Splunk Add-on for Sysmon |
+| Elastic (KQL, EQL, ES\|QL) | Elastic Agent or Winlogbeat, ECS fields |
+| QRadar (AQL) | Sysmon through WinCollect with the Microsoft Windows Security Event Log DSM |
+
+If your data differs, copy the shipped target file under the same name into
+`content\versions\` beside `Artemis.exe` and edit it; overrides match by file
+name. The files are `splunk_sysmon.yaml`, `qradar_wincollect.yaml`,
+`elastic_kql.yaml`, `elastic_eql.yaml`, `elastic_esql.yaml`, the shared Elastic
+field map `elastic_ecs_fields.yaml` and `kata_7_1.yaml` (also `kata_7_0`, `kata_6_1`, `kata_6_0`, `kata_5_1`,
+`kata_5_0`, `kedr_8_0`). Typical edits:
+
+- narrow `index=*` in the Splunk target to your Sysmon index,
+- fix the QRadar property names to match your log source mapping,
+- set `status: verified` once you have run the queries on your platform.
+
+A broken override file (bad YAML, missing keys, unknown dialect, bad template)
+does not stop the app: the shipped file with the same name is used instead and
+the problem is listed in the error banner.
+
+### Notes on dialects
+
+- **Elastic KQL** matches case-sensitively. Values use typical Windows casing;
+  widen with variants if your data differs.
+- **EQL** cards are single-event queries only (no sequences).
+- **ES|QL** lowercases both sides of comparisons (`TO_LOWER`), so matching is
+  case-insensitive; patterns containing wildcard characters are rejected rather
+  than guessed.
+
+## My hunts
+
+Use **Add hunt** on a technique to write your own. A hunt is one of two kinds:
+
+- **Raw:** you paste the query for a platform and Artemis stores and shows it
+  byte for byte. It is never rewritten or checked: the card says
+  `Your query — not checked by Artemis`, so test it on your platform yourself.
+- **Build once:** you describe the detection with the same fields the curated
+  cards use and Artemis compiles it for every platform, with the same
+  refusals (an unmapped field, `%` on AQL, more than 25 conditions on KATA).
+  A hunt that cannot run on a platform still saves; that platform shows why.
+
+Your hunts are green `mine` cards with Edit, Duplicate and Delete.
+
+**Where they are stored:** `%LOCALAPPDATA%\ArtemisThreatHunter` (one YAML file
+per technique in `my-hunts\`, one `.yar` file per technique in `my-yara\`, your
+Sigma rules in `my-sigma\`, and `window.json` and `settings.json` for the window
+and zoom).
+Set the environment variable `ARTEMIS_DATA_DIR` to use another folder. The
+settings (gear) menu has **Open data folder**.
+
+**Sharing:** **Export my hunts** writes `.artemis-hunts.yaml`; a teammate uses
+**Import hunts…**. When an id already exists you choose keep both, replace or
+skip, and nothing is overwritten silently. A broken file does not stop the app;
+the problems are listed and the other hunts still load. The exported HTML
+shows your hunts read-only.
+
+## YARA
+
+Technique cards can carry a YARA section. Every rule shows where it came from:
+
+- `curated`: written for Artemis (`content\yara\curated\*.yar`).
+- `yara-forge`: from YARA Forge's core rule set, converted at build time.
+- `mine`: rules you added yourself.
+
+**How a rule got on a technique** is shown on the card, so you can judge it:
+`ATT&CK id in rule` (the rule's own metadata names the technique), `keyword
+'<k>'` (a keyword in the rule matched `content\yara_attack_map.yaml`) or
+`curated` (mapped by hand). Keyword mapping is a guess; review before relying
+on it. Licence and author are shown per rule. YARA Forge rules keep their own
+licences, which include the Elastic License 2.0 for Elastic rules; see `NOTICE`.
+
+**Where to run a rule:** a KATA YARA scan task, the `yara` CLI, Velociraptor or
+THOR. Artemis does not run rules; it gives you the text to copy.
+
+**YARA doesn't apply to everything.** Techniques that leave no file or memory
+artifact to match (for example network or user discovery with built-in tools)
+say so instead of showing an empty list; the list is
+`content\yara_not_applicable.yaml`. Other techniques without rules show
+`No YARA rules yet`.
+
+## Sigma
+
+Technique pages have a Sigma section under YARA. Each rule shows its source:
+
+- `sigmahq`: converted at build time from SigmaHQ's Windows rules (Detection
+  Rule License 1.1; author and licence are shown per rule).
+- `generated`: written by Artemis from its own curated detections. **Experimental:
+  review before deploying.** They are tied to the hunting query they came from
+  (the rule says which curated detection it was generated from).
+- `mine`: rules you added, and rules Artemis generated from the hunts you
+  built with "Build once". Sigma generated from your own hunts carries no
+  licence.
+
+Each card shows level, status, author, licence and how it was mapped to the
+technique, the highlighted rule text with Copy and Download .yml (bytes exactly
+as stored), and a strip of 12 dots, one per platform (Kaspersky versions and
+SIEMs). A dot says whether the rule converts to a query there; hover or read the
+reason when it does not.
+
+**Empty states.** A technique without a Sigma rule says why: `Sigma doesn't
+apply: <reason>` (for example Reconnaissance), `No Windows Sigma rule — Linux,
+macOS and cloud rules come with later phases`, or `No Sigma rules yet`.
+
+**Add / Edit Sigma.** `Add Sigma` on a technique (or in the Rules tab) opens an
+editor: paste the rule, pick the techniques, and a live preview shows parse
+errors with line numbers, any technique id that is not in the ATT&CK catalog,
+and the conversion for all 12 platforms plus the query for the platform in the
+header. **The technique list you choose is authoritative:** it is what the rule
+is filed under, whatever its `attack.t...` tags say (the tags only pre-fill the
+list). If the rule id is already yours you choose Replace, Keep both or Cancel.
+Text pasted into the editor is stored with LF line endings (the browser text box
+normalises them); rules imported from a file or folder keep their line endings,
+CRLF included, exactly.
+If you save a copy of a SigmaHQ rule it is stored as yours (`mine`). Mine rules
+also have Edit, Duplicate and Delete.
+
+**Try a Sigma folder (this session only)** in the gear menu converts a folder of
+Sigma rules for this session. Nothing is saved; use Import (below) to keep them.
+
+## Rules tab
+
+The **Techniques | Rules** switch in the header (or `g t` / `g r`) opens a
+library of every YARA and Sigma rule, whichever technique it is on.
+
+- **Tabs:** `YARA (n)` and `Sigma (n)`, with the source and counts.
+- **Search** (`/`) covers name, id, techniques, tags, author and the rule text.
+- **Filters:** source, tactic, technique (sub-techniques included), and for
+  Sigma level, status and "Converts on <platform>"; for YARA compiled yes/no/unknown.
+  **Reset** clears them. **Sort:** name, technique, source, level, or yours
+  changed most recently.
+- **Selection:** checkboxes, Ctrl-click, Shift-click ranges, Space, and
+  `Select all N`. **Download .yar** (YARA, one file with a credits header and
+  shared helper rules once) or **Download .zip** (Sigma, one `.yml` per rule plus
+  `LICENSES.txt`). A rule whose name clashes with a different rule is left out of
+  the `.yar` and listed in its header.
+- **Detail:** the rule, where it is mapped and why, and for Sigma the 12-platform
+  conversion, each with an `Open` button that jumps to the technique on that
+  platform.
+- Mine rules have Add / Edit / Duplicate / Delete. The exported HTML has the
+  same list, read-only.
+
+If a rule does not convert on a platform the reason is shown rather than an empty
+query. An empty list says what filter to widen.
+
+## Import (many hunts and rules)
+
+The gear menu has **Import…** and the Rules tab has an **Import** button. It reads from four sources
+and shows a preview table before anything is written:
+
+- **Spreadsheet:** `.csv` or `.xlsx` (sheet `hunts`, else the first sheet).
+  Columns: `technique_id`, `platform`, `title`, `query` are required;
+  `description`, `false_positives`, `author` are optional. Unknown columns are
+  ignored and listed. The `platform` is a target id (`splunk_spl`, `kata_7_1`)
+  or its label as shown in the dropdown. Rows with the same technique and title
+  join into one hunt with a query per platform. `Download template` gives a CSV
+  or XLSX to start from. Cells are never evaluated.
+- **Folder:** every `.yml/.yaml` Sigma rule and `.yar/.yara` YARA file below it.
+  Other files are counted and skipped.
+- **Paste many:** text split by marker lines. `### T1059.001 | splunk_spl | Encoded PowerShell`
+  starts a hunting query, `### T1059.001 | sigma` a Sigma rule and
+  `### T1059.001 | yara` a YARA rule. Text before the first marker is rejected.
+- **Artemis files:** `.artemis-hunts.yaml` exports from a teammate.
+
+Rules with no technique are listed as `Need a technique`: assign one (or one for
+all of them) in the preview. Sigma `attack.t...` tags are used when present.
+
+**Duplicates** are checked per kind and you choose per row, or for all at once:
+a hunt with the same technique and title, a Sigma rule with the same id (or the
+same text when it has no id), and a YARA rule with the same name. Hunts and Sigma
+offer Skip / Replace / Keep both; YARA offers Skip / Replace; a rule already
+bundled from SigmaHQ offers Skip / Import anyway. The default is Skip, so
+nothing is overwritten silently.
+
+**Limits.** At most **5,000** items per import (pick a sub-folder or split the
+file). A CSV that is not UTF-8 is read as Windows-1252, which is Excel's default
+CSV encoding, with a warning to check non-English characters; if it is neither
+the import says so (save as CSV UTF-8). The delimiter is detected (comma, semicolon or tab) and a
+UTF-8 byte-order mark is accepted.
+
+**While it runs.** A progress bar counts items; a large import can take a while.
+The window cannot be closed, and editing hunts or rules anywhere else in Artemis
+is paused, until it finishes. The result lists what was imported, skipped,
+rejected and failed; **Save report** writes `import-report.txt`.
+
+## Run
+
+Python 3.10 - 3.13 is required for building (pywebview and PyInstaller wheels lag the newest releases).
+
+    py -m pip install -r requirements.txt
+    py -m artemis                              # desktop window (pywebview)
+    py -m artemis --export-html artemis.html   # standalone offline HTML to share
+
+The exported HTML works in any browser (it includes the Rules tab and Sigma
+section); adding, editing, importing and native "save file" dialogs need the
+desktop window.
+
+The window opens at 90 % of the screen's work area, remembers its size,
+position and maximised state, and works down to 1024 x 640 (under 1100 px the
+technique list becomes a drawer). **Ctrl +**, **Ctrl -**, **Ctrl 0** and
+**Ctrl + mouse wheel** zoom the interface from 80 % to 150 %; it is remembered,
+and also in the gear menu.
+
+By default the export holds the curated cards plus your own hunts, YARA and
+Sigma rules (from the data folder), the generated Sigma rules and the curated
+YARA rules (a few MB). Add `--with-sigma` to include the bundled SigmaHQ
+detections:
+
+    py -m artemis --export-html artemis-full.html --with-sigma
+
+SigmaHQ rule text is left out by default (the rows keep their metadata); add
+`--with-sigmahq-text` (which implies `--with-sigma`) to include it, so those rules can be read and downloaded
+from the exported page:
+
+    py -m artemis --export-html artemis-full.html --with-sigma --with-sigmahq-text
+
+YARA Forge rule text is left out by default (each rule carries its own
+licence, and the set is large); add `--with-yara-forge` to include it:
+
+    py -m artemis --export-html artemis-full.html --with-sigma --with-yara-forge
+
+The export never includes the path of your local data folder.
+
+With a full bundle (built by `build_windows.bat`) that file can be large
+(the curated-only export measured about 3.6 MB; Sigma adds every converted rule for
+every platform), so it opens more slowly.
+
+## Query dialects
+
+- KATA 7.x: `==` comparisons with `*` wildcards (e.g. `FileFullName == '*\cmd.exe'`).
+- KATA 5.0 - 6.1: `CONTAINS`, `STARTS`, `ENDS` operators instead of wildcards.
+- KEDR Expert 8.0: SQL, ``SELECT * FROM `events` WHERE <event filter> AND (<conditions>)``,
+  case-insensitive `ILIKE` with `%` wildcards. Escaping follows ClickHouse rules
+  (KEDR Expert 8.0 runs on OSMP/KUMA): a backslash in a value is written `\\\\`,
+  `%` as `\\%`, `_` as `\\_` and `'` as `\'`. Check one query in your console.
+
+### Version support
+
+| Platform | Status | Notes |
+|---|---|---|
+| KATA 7.1, 7.0, 6.1, 6.0, 5.1, 5.0 | docs-only | Some `EventType` values unverified (cards say so) |
+| KEDR Expert 8.0 (on-prem) | docs-only | No `EventType` value in the 8.0 help: every event kind is "not collected" until you add the values |
+| QRadar, Splunk, Elastic (KQL, EQL, ES\|QL) | docs-only | See "Assumed data per SIEM" |
+
+### KEDR Expert 8.0: add the event type values
+
+The KEDR Expert 8.0 help lists the event types (Process, File Create, ...) but
+never the `EventType` strings stored in `events`. To find yours, run in the
+KEDR console:
+
+```sql
+SELECT EventType, count(ID) FROM `events` GROUP BY EventType
+```
+
+Then create `content\versions\kedr_8_0.yaml` beside `Artemis.exe` holding only
+the id and the values you found: one value per event kind, or a list when a
+kind covers several 8.0 types (rendered as `EventType IN (...)`), e.g.
+
+```yaml
+id: kedr_8_0
+event_types:
+  process_start: <value for Process>
+  file_change: [<File Create>, <File Modify>, <File Rename>, <File Delete>]
+```
+
+Such a file (only `id`, `event_types` and optionally `caveats`) is merged onto
+the shipped target, so field mappings still come from new releases. A full copy
+of the shipped file also works, but then freezes every other mapping. The
+comments in the shipped file say which 8.0 event types (and help page ids) belong
+to each kind. Restart Artemis; kinds with values get queries.
+
+Pick the version that matches your console; Artemis emits the matching syntax.
+
+## Verify a version
+
+Every version ships as `docs-only`: queries are built from the documentation,
+not tested on a live console. To promote one:
+
+1. Run its queries in your KATA/KEDR console and confirm they parse and return sensible results.
+2. Edit that version's file in `content\versions\` (e.g. `kata_7_1.yaml`) and set `status: verified`.
+3. Restart Artemis. When running the exe, put the edited file in `content\versions\` beside it (see "Assumed data per SIEM"), or rebuild.
+
+## Add or override a technique
+
+Drop a YAML file into `content\techniques\` next to `Artemis.exe` (or into the
+repo's `content\techniques\` when running from source). A file with an existing
+technique ID overrides it; a new ID adds one. Invalid files are listed in the
+error banner instead of crashing the app.
+
+## Try a Sigma folder (this session only)
+
+Gear menu, **Try a Sigma folder (this session only)**: choose a folder of Sigma
+rules. Rules tagged `attack.tNNNN` whose fields map through
+`content\sigma_taxonomy.yaml` are converted and merged into the technique list;
+the rest are listed with a reason. It lasts for the session and saves nothing;
+to keep rules, use Import or Add Sigma.
+
+## Build the Windows exe
+
+Double-click `build_windows.bat` (or run it from Command Prompt). It:
+
+1. finds Python 3.10–3.13 through the `py` launcher,
+2. creates an isolated build environment in `.venv-build\`,
+3. installs PyYAML, pywebview, openpyxl (spreadsheet import; bundled into the exe) and PyInstaller (internet needed the first time),
+4. downloads MITRE ATT&CK Enterprise and builds `content\attack_catalog.json`,
+5. downloads SigmaHQ,
+6. downloads the YARA Forge core rules,
+7. builds `content\yara_bundle.json` from them (installs `yara-python` to compile every curated and Forge rule; the dropped-rules list is saved to `build\yara_bundle_dropped.json`),
+8. converts the SigmaHQ Windows rules into `content\sigma_bundle.json`, keeping each rule's text (prints converted and skipped counts; the skipped-rules list is saved to `build\sigma_bundle_skipped.json`),
+9. self-tests the app by rendering it offline with the generated data,
+10. packages it and checks the exe exists.
+
+The generated files are git-ignored and bundled into the exe. The downloads are
+the only network use, and only at build time. The finished app never touches
+the network.
+
+**Offline or failed download:** the script prints a `WARNING` and carries on.
+Without the ATT&CK download the app uses its built-in technique list; without
+the SigmaHQ download it is built without the bundled Sigma detections (curated
+cards and the folder import still work); without the YARA Forge download only
+the curated YARA rules ship. If `yara-python` cannot be installed (it needs a
+wheel for your Python version), the script warns that validation is skipped and
+carries on; any curated rule that fails to compile is named in a `WARNING`. The system proxy is used, with your Windows credentials if it asks for them; if the proxy needs other credentials, the download fails and the script falls back.
+
+Output: `dist\Artemis.exe` (one file, no console window, Artemis bow-and-arrow icon from `artemis\ui\artemis.ico`). Put a `content\`
+folder beside it to add or override techniques.
+
+`--onefile` unpacks itself into `%TEMP%` on every start. AppLocker policies and
+EDR products (Kaspersky included) may block or flag that. If so, build a folder
+version instead:
+
+    build_windows.bat onedir
+
+Output: `dist\Artemis\Artemis.exe` (copy the whole `dist\Artemis\` folder).
+
+### ATT&CK download options
+
+The catalog step downloads MITRE's `enterprise-attack.json` (about 45 MB) with
+`curl.exe` (progress is shown; it falls back to PowerShell and the Windows proxy
+if curl fails, with a 15-minute limit), then builds the catalog (about 30 seconds).
+
+- Skip it entirely: `build_windows.bat noattack` (built-in technique list).
+- Build offline or behind a strict proxy: download
+  `https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json`
+  in a browser, save it next to `build_windows.bat`, and run the script.
+
+### SigmaHQ download options
+
+The SigmaHQ step downloads about 30–60 MB with `curl.exe` (progress is shown;
+it falls back to PowerShell and the Windows proxy if curl fails) and unpacks only
+the Windows rule folders with Windows' built-in `tar.exe`.
+
+- Skip it entirely: `build_windows.bat nosigma` (curated queries only).
+- Build offline or behind a strict proxy: download
+  `https://github.com/SigmaHQ/sigma/archive/refs/heads/master.zip` in a browser,
+  save it as `sigma-master.zip` next to `build_windows.bat`, and run the script.
+- Options combine: `build_windows.bat onedir nosigma`.
+
+### YARA Forge download options
+
+The YARA step downloads the core rule set (a few MB) from
+`https://github.com/YARAHQ/yara-forge/releases/latest/download/yara-forge-rules-core.zip`
+the same way as SigmaHQ (`curl.exe`, then PowerShell and the Windows proxy).
+
+- Skip it entirely: `build_windows.bat noyara` (curated YARA rules only).
+- Build offline or behind a strict proxy: download
+  `yara-forge-rules-core.zip` from the YARA Forge releases page, save it next
+  to `build_windows.bat`, and run the script.
+- Options combine: `build_windows.bat onedir noattack nosigma noyara`.
+
+## Licence
+
+Artemis Threat Hunter is released under the MIT License, Copyright (c) 2026
+Mohamed Ehab Osman; see `LICENSE`. The MIT licence covers the Artemis code and
+its curated content. Third-party content keeps its own terms (below).
+
+## Credits
+
+See `NOTICE`: MITRE ATT&CK(R) (used under the ATT&CK Terms of Use), SigmaHQ
+rules and the Sigma rules generated from curated content (Detection Rule
+License 1.1), YARA Forge (per-rule licences) and openpyxl / et_xmlfile (MIT). The
+About panel credits MITRE, SigmaHQ and YARA Forge (openpyxl / et_xmlfile are
+credited in `NOTICE`).
+
+## Known limitations
+
+- KEDR Expert 8.0 produces no queries until you add its `EventType` values
+  (the 8.0 help does not state them); its LIKE escaping follows ClickHouse rules
+  rather than the 8.0 help, which does not define it.
+- Some EventType values are unverified (docs-only); check them against your console. Cards for those say "EventType filter omitted" and may match other event types.
+- Queries are starting points for hunting, not tuned detections. Expect to adjust for your environment.
+- Windows Security and System Sigma rules share one event model, so a converted
+  System-log EventID hunt may also match the same EventID in other channels.
+- KATA cannot express a literal `*` or `?` in a value; such values are refused
+  there (other platforms are unaffected).
+- Importing 300 or more hunts for a single technique is slow (about 43 s for
+  300), because that technique's file is rewritten for each hunt.
+- Generated Sigma rules are experimental: review them before deploying.

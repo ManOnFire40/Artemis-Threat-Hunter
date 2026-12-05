@@ -1,0 +1,7691 @@
+/* Artemis Threat Hunter UI. Vanilla JS, no frameworks, no network.
+   Every payload string reaches the DOM through textContent, never innerHTML:
+   imported Sigma rule titles are untrusted input. */
+(function () {
+  "use strict";
+
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var ICONS = {
+    copy: "M5 5V3.5A1.5 1.5 0 0 1 6.5 2h6A1.5 1.5 0 0 1 14 3.5v6a1.5 1.5 0 0 1-1.5 1.5H11M3.5 5h6A1.5 1.5 0 0 1 11 6.5v6A1.5 1.5 0 0 1 9.5 14h-6A1.5 1.5 0 0 1 2 12.5v-6A1.5 1.5 0 0 1 3.5 5z",
+    check: "M3 8.5l3.2 3L13 4.5",
+    download: "M8 2.5v8m0 0L4.8 7.3M8 10.5l3.2-3.2M3 13.5h10",
+    folder: "M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.5 1.5h4.7A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z",
+    close: "M4 4l8 8M12 4l-8 8",
+    chevron: "M6 4l4 4-4 4",
+    info: "M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5zM8 7.4v3.6M8 5v.1",
+    alert: "M8 2.5l6 10.5H2zM8 6.5v3M8 11.2v.1",
+    target: "M8 1.8v2.4M8 11.8v2.4M1.8 8h2.4M11.8 8h2.4M8 4.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z",
+    block: "M3.8 3.8l8.4 8.4M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z",
+    retry: "M13 3.5v3.2H9.8M12.6 6.4A5 5 0 1 0 13 9.5",
+    plus: "M8 3.2v9.6M3.2 8h9.6",
+    minus: "M3.2 8h9.6",
+    zoom: "M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.3 10.3L14 14M5 7h4M7 5v4",
+    more: "M3 8a1 1 0 1 0 2 0a1 1 0 1 0-2 0M7 8a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 8a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+    edit: "M10.4 2.6l3 3L6 13H3v-3zM8.9 4.1l3 3",
+    trash: "M3 4.5h10M6.4 4.5V2.8h3.2v1.7M4.6 4.5l.6 8.7h5.6l.6-8.7",
+    upload: "M8 12.5V3.5m0 0L4.8 6.7M8 3.5l3.2 3.2M3 13.5h10",
+    file: "M4 1.8h5l3 3v9.4H4zM9 1.8v3h3",
+    filter: "M2.5 3.5h11l-4.3 5.1v4.1l-2.4 1.3V8.6z",
+    scan: "M2 5V3.5A1.5 1.5 0 0 1 3.5 2H5M11 2h1.5A1.5 1.5 0 0 1 14 3.5V5M14 11v1.5a1.5 1.5 0 0 1-1.5 1.5H11M5 14H3.5A1.5 1.5 0 0 1 2 12.5V11M4.5 8h7"
+  };
+
+  var TACTIC_ORDER = ["Reconnaissance", "Resource Development", "Initial Access", "Execution", "Persistence",
+    "Privilege Escalation", "Defense Evasion", "Credential Access", "Discovery", "Lateral Movement",
+    "Collection", "Command and Control", "Exfiltration", "Impact"];
+  var GROUPS = [{ id: "kaspersky", label: "Kaspersky EDR" }, { id: "siem", label: "SIEM" }];
+  var FILTERS = [
+    { id: "all", label: "All" },
+    { id: "has", label: "Has queries" },
+    { id: "curated", label: "Curated" },
+    { id: "mine", label: "Mine" },
+    { id: "yara", label: "Has YARA" },
+    { id: "sigma", label: "Has Sigma" },
+    { id: "none", label: "No queries" }
+  ];
+  // The platform menu's Rules group: views that show one rule kind under each technique instead of queries.
+  // They are not query targets: state.versionId stays the last real platform for everything else.
+  var RULES_GROUP = { id: "rules", label: "Rules" };
+  var RULE_VIEWS = {
+    sigma: { id: "sigma", label: "Sigma", badge: "SIGMA", sub: " with Sigma rules", noun: "Sigma rule",
+             filters: [{ id: "all", label: "All" }, { id: "has", label: "Has Sigma", dot: "rule" },
+                       { id: "sigmahq", label: "SigmaHQ", dot: "rule-src" }, { id: "generated", label: "Generated", dot: "rule-src" },
+                       { id: "mine", label: "Mine", dot: "mine" }, { id: "none", label: "No Sigma", dot: "none" }] },
+    yara: { id: "yara", label: "YARA", badge: "YARA", sub: " with YARA rules", noun: "YARA rule",
+            filters: [{ id: "all", label: "All" }, { id: "has", label: "Has YARA", dot: "rule" },
+                      { id: "curated", label: "Curated", dot: "rule-src" }, { id: "yara-forge", label: "YARA Forge", dot: "rule-src" },
+                      { id: "mine", label: "Mine", dot: "mine" }, { id: "none", label: "No YARA", dot: "none" }] }
+  };
+  var VIEW_STORAGE_KEY = "artemis.view";   // exported page: remembered per browser (desktop: settings.json)
+  var RAW_NOTE = "Your query — not checked by Artemis";
+  var YARA_RUN_WITH = "Run with: KATA YARA scan task · yara CLI · Velociraptor · THOR";
+  var YARA_NA_TEXT = "YARA doesn't apply: this technique leaves no file or memory artifact to match";
+  var YARA_EMPTY_TEXT = "No YARA rules yet";
+  var YARA_SOURCES = { curated: "curated", "yara-forge": "yara-forge", mine: "mine" };
+  var SIGMA_SOURCES = { sigmahq: "sigmahq", generated: "generated", mine: "mine" };
+  var SIGMA_RANK = { mine: 0, sigmahq: 1, generated: 2 };
+  var SIGMA_EMPTY_TEXT = "No Sigma rules yet";
+  var SIGMA_NO_WINDOWS_TEXT = "No Windows Sigma rule \u2014 Linux, macOS and cloud rules come with later phases";
+  var SIGMA_NA_PREFIX = "Sigma doesn't apply: ";
+  var SIGMA_TEXT_MISSING = "Rule text not included in this export";
+  var SIGMA_PICK_TECHNIQUE = "Pick at least one technique: add its ID here, or tag the rule with attack.tNNNN.";
+  var SESSION_IMPORT_LABEL = "Try a Sigma folder (this session only)";
+  var TECHNIQUE_ID = /^T\d{4}(?:\.\d{3})?$/;
+  var CATALOG_FALLBACK_TEXT = "Full ATT&CK catalog not bundled — showing techniques that have queries";
+  var NO_BUNDLE_TEXT = "SigmaHQ rules not bundled — curated queries only";
+  var ATTACK_URL = "https://attack.mitre.org/techniques/";
+  // Zoom multiplies the CSS scale unit (--zoom in style.css): 80-150 % in 10 % steps.
+  var ZOOM_MIN = 0.8, ZOOM_MAX = 1.5, ZOOM_STEP = 0.1;
+  var ZOOM_STORAGE_KEY = "artemis.zoom";   // exported page: remembered per browser
+  // Layout breakpoints in zoom-adjusted CSS px (window width / zoom): html.narrow and html.stack.
+  var NARROW_BELOW = 1100, STACK_BELOW = 900;
+
+  var BOOL_WORDS = { and: 1, or: 1, not: 1 };
+  var KEYWORDS = {
+    select: 1, from: 1, where: 1, as: 1, ilike: 1, like: 1, "in": 1, keep: 1, limit: 1, table: 1, is: 1,
+    "null": 1, "true": 1, "false": 1, any: 1, process: 1, registry: 1, file: 1, network: 1, library: 1,
+    sequence: 1, by: 1, contains: 1, ends: 1, starts: 1, matches: 1, equals: 1
+  };
+  var LEVELS = { critical: 1, high: 1, medium: 1, low: 1, informational: 1 };
+  var OPERATOR_AHEAD = /^\s*(?:==|!=|<=|>=|=|:|<|>|(?:i?like|in|contains)\b)/i;
+
+  var state = {
+    payload: null,
+    api: null,
+    versionId: null,
+    techniqueId: null,
+    cursor: null,
+    query: "",
+    filter: "all",
+    collapsed: {},
+    errorsDismissed: false,
+    bundleDismissed: false,
+    importReport: null,
+    cache: {},
+    generation: 0,
+    detailToken: 0,
+    menuIndex: -1,
+    lastRenderMs: 0,
+    yaraCache: {},
+    sigmaCache: {},
+    importing: false,
+    zoom: 1,
+    zoomReady: false,
+    ruleView: null,          // null (queries for state.versionId) | "sigma" | "yara": the platform menu's Rules views
+    ruleViewReady: false,
+    drawerOpen: false,
+    view: "techniques",
+    gAt: 0
+  };
+
+  var els = {};
+  var list = { rows: [], sections: [], byId: {} };
+
+  /* ---------- DOM helpers ---------- */
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function icon(name) {
+    var svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "icon icon-" + name);
+    var path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", ICONS[name]);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.5");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function setButtonContent(btn, iconName, label) {
+    btn.textContent = "";
+    btn.appendChild(icon(iconName));
+    btn.appendChild(el("span", "button-label", label));
+  }
+
+  function button(cls, iconName, label, onClick) {
+    var btn = el("button", "button" + (cls ? " " + cls : ""));
+    btn.type = "button";
+    setButtonContent(btn, iconName, label);
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+
+  function iconButton(iconName, label, onClick) {
+    var btn = el("button", "icon-button");
+    btn.type = "button";
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    btn.appendChild(icon(iconName));
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+
+  function plural(n, word, many) { return n + " " + (n === 1 ? word : (many || word + "s")); }
+
+  /* ---------- Data access ---------- */
+
+  function versions() { return (state.payload && state.payload.versions) || []; }
+  function techniques() { return list.all || (state.payload && state.payload.techniques) || []; }
+
+  function withStubs(payload) {
+    // Coverage ids missing from payload.techniques still get a row, so no query is unreachable.
+    var base = (payload && payload.techniques) || [];
+    var known = {}, out = base.slice();
+    base.forEach(function (t) { if (t && t.id) known[t.id] = 1; });
+    var cov = (payload && payload.coverage) || {};
+    Object.keys(cov).forEach(function (target) {
+      Object.keys(cov[target] || {}).forEach(function (id) {
+        if (known[id]) return;
+        known[id] = 1;
+        var sub = id.indexOf(".") !== -1;
+        out.push({ id: id, name: id, tactics: ["Other"], platforms: [], is_subtechnique: sub,
+                   parent_id: sub ? id.split(".")[0] : null, stub: true });
+      });
+    });
+    return out;
+  }
+
+  function findVersion(id) {
+    var vs = versions();
+    for (var i = 0; i < vs.length; i++) if (vs[i].id === id) return vs[i];
+    return null;
+  }
+
+  function currentVersion() { return findVersion(state.versionId); }
+
+  function findTechnique(id) { return (id && list.byId[id]) || null; }
+
+  function groupOf(v) { return v && v.group === "siem" ? "siem" : "kaspersky"; }
+
+  function langOf(v) {
+    if (!v) return "";
+    if (groupOf(v) === "siem") {
+      var m = /\(([^()]+)\)\s*$/.exec(v.label || "");
+      if (m) return m[1];
+      var id = v.id || "";
+      if (id.indexOf("qradar") === 0) return "AQL";
+      if (id.indexOf("splunk") === 0) return "SPL";
+      return "SIEM";
+    }
+    return (v.id || "").indexOf("kedr") === 0 ? "KEDR" : "KATA";
+  }
+
+  function coverageOf(versionId, techniqueId) {
+    var per = (state.payload && state.payload.coverage && state.payload.coverage[versionId]) || {};
+    var c = per[techniqueId];
+    // "mine" is omitted from the payload when 0.
+    return { curated: (c && c.curated) || 0, auto: (c && c.auto) || 0, mine: (c && c.mine) || 0 };
+  }
+
+  function coverageTotal(c) { return c.curated + c.auto + c.mine; }
+
+  // Dot colour: curated (blue) beats mine (green) beats Sigma (amber).
+  function coverageKind(c) { return c.curated > 0 ? "curated" : c.mine > 0 ? "mine" : c.auto > 0 ? "auto" : "none"; }
+
+  function yaraCount(techniqueId) {
+    var yc = (state.payload && state.payload.yara_coverage) || {};
+    return yc[techniqueId] || 0;
+  }
+
+  function sigmaCount(techniqueId) {
+    var sc = (state.payload && state.payload.sigma_coverage) || {};
+    return sc[techniqueId] || 0;
+  }
+
+  function ruleCount(kind, techniqueId) { return kind === "yara" ? yaraCount(techniqueId) : sigmaCount(techniqueId); }
+
+  // {source: n} for one technique; the sources add up to ruleCount (payload sigma_sources / yara_sources).
+  function ruleSources(kind, techniqueId) {
+    var per = (state.payload && state.payload[kind + "_sources"]) || {};
+    return per[techniqueId] || {};
+  }
+
+  function ruleCoveredCount(kind) {
+    var n = 0;
+    for (var tid in list.byId) if (Object.prototype.hasOwnProperty.call(list.byId, tid) && ruleCount(kind, tid)) n++;
+    return n;
+  }
+
+  function hasApi(name) { return !!(state.api && typeof state.api[name] === "function"); }
+
+  function versionCoveredCount(versionId) {
+    var per = (state.payload && state.payload.coverage && state.payload.coverage[versionId]) || {};
+    var n = 0;
+    for (var tid in per) {
+      if (Object.prototype.hasOwnProperty.call(per, tid) && list.byId[tid]) {
+        var c = per[tid];
+        if (((c && c.curated) || 0) + ((c && c.auto) || 0) + ((c && c.mine) || 0) > 0) n++;
+      }
+    }
+    return n;
+  }
+
+  /* Cards: from the desktop API (a Promise in pywebview) or the export's payload.cards. */
+  function loadCards(versionId, techniqueId) {
+    var key = versionId + "\u0000" + techniqueId;
+    var generation = state.generation;
+    if (Object.prototype.hasOwnProperty.call(state.cache, key)) return Promise.resolve(state.cache[key]);
+    var p;
+    if (state.api && typeof state.api.get_cards === "function") {
+      p = Promise.resolve().then(function () { return state.api.get_cards(versionId, techniqueId); })
+        .then(function (res) {
+          if (res && !Array.isArray(res) && res.error) throw new Error(res.error);
+          if (!Array.isArray(res)) throw new Error("get_cards returned no list");
+          return res;
+        });
+    } else if (!state.payload || !state.payload.cards) {
+      // Desktop window before pywebview injects its API: keep "Loading" until re-init.
+      return new Promise(function () {});
+    } else {
+      var byVersion = state.payload.cards[versionId] || {};
+      p = Promise.resolve(Array.isArray(byVersion[techniqueId]) ? byVersion[techniqueId] : []);
+    }
+    // A rejection propagates and is never cached, so Retry calls the API again.
+    // A result that arrives after setPayload (e.g. a Sigma import) belongs to the old payload: not cached.
+    return p.then(function (cards) {
+      if (generation === state.generation) state.cache[key] = cards;
+      return cards;
+    });
+  }
+
+  function attackUrl(id) { return ATTACK_URL + String(id).replace(".", "/") + "/"; }
+
+  function isNotCollected(card) {
+    return /not collected/i.test((card && card.unavailable_reason) || "");
+  }
+
+  function allNotCollected(cards) { return cards.every(isNotCollected); }
+
+  function noneReason(version, technique, cards) {
+    if (cards.length) {
+      return allNotCollected(cards) ? "Not collected by " + version.label : "No runnable query on " + version.label;
+    }
+    var platforms = technique.platforms || [];
+    if (groupOf(version) === "kaspersky" && platforms.indexOf("Windows") === -1) {
+      return "Not collected by " + version.label + " (platforms: " + (platforms.length ? platforms.join(", ") : "none listed") + ")";
+    }
+    return "No queries yet";
+  }
+
+  /* ---------- Clipboard and saving ---------- */
+
+  function copyText(text) {
+    function fallback() {
+      return new Promise(function (resolve, reject) {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        document.body.removeChild(area);
+        if (ok) resolve(); else reject(new Error("copy failed"));
+      });
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(fallback);
+    }
+    return fallback();
+  }
+
+  function copyWithFeedback(btn, text, iconName, label) {
+    copyText(text).then(function () { flash(true); }, function () { flash(false); });
+    function flash(ok) {
+      clearTimeout(btn._flashTimer);
+      btn.classList.remove("is-done", "is-failed");
+      btn.classList.add(ok ? "is-done" : "is-failed");
+      setButtonContent(btn, ok ? "check" : iconName, ok ? "Copied" : "Copy failed");
+      btn._flashTimer = setTimeout(function () {
+        btn.classList.remove("is-done", "is-failed");
+        setButtonContent(btn, iconName, label);
+      }, 1200);
+    }
+  }
+
+  function showToast(message, isError) {
+    var toast = els.toast;
+    toast.textContent = message;
+    toast.classList.toggle("is-error", !!isError);
+    toast.hidden = false;
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(function () { toast.hidden = true; }, isError ? 5000 : 2600);
+  }
+
+  function downloadText(name, text, mime) {
+    var blob = new Blob([text], { type: (mime || "text/markdown") + ";charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  /* ---------- Hunt sheet ---------- */
+
+  function fence(text) {
+    var longest = 2;
+    var runs = text.match(/`+/g) || [];
+    runs.forEach(function (r) { if (r.length > longest) longest = r.length; });
+    return new Array(longest + 2).join("`");
+  }
+
+  function cardSourceLine(card) {
+    if (card.source === "auto") {
+      return "auto (Sigma " + (card.sigma_id || "unknown id") + ", " + (card.status || "unknown status") +
+        ", level " + (card.level || "unknown") + ", by " + (card.author || "unknown") + ")";
+    }
+    if (card.source === "mine") {
+      if (card.mode === "sigma") return "mine (" + (card.note || "from your Sigma rule") + ")";
+      return card.mode === "raw" ? "mine (pasted query, not checked by Artemis)" : "mine (built by Artemis)";
+    }
+    return "curated";
+  }
+
+  function huntSheet(version, technique, cards, yaraRules, sigmaRules) {
+    var lines = ["# " + technique.id + " " + technique.name, "",
+                 "Tactic: " + ((technique.tactics || []).join(", ") || "none") + "  ",
+                 "Platform: " + version.label + "  ", "Status: " + version.status + "  ",
+                 "ATT&CK: " + attackUrl(technique.id), ""];
+    cards.forEach(function (card) {
+      lines.push("## " + card.title, "");
+      if (card.query) {
+        var f = fence(card.query);
+        lines.push(f, card.query, f, "");     // the full query, template wrapper included
+      } else {
+        lines.push("Not available: " + (card.unavailable_reason || "no query"), "");
+      }
+      lines.push("Source: " + cardSourceLine(card) + "  ");
+      (card.notes || []).forEach(function (n) { lines.push("Note: " + n + "  "); });
+      if (card.false_positives) lines.push("FP: " + card.false_positives);
+      lines.push("");
+    });
+    var mine = cards.filter(function (c) { return c.source === "mine"; }).length;
+    if (mine) lines.push("My hunts in this sheet: " + mine, "");
+    yaraSheet(lines, technique, yaraRules);
+    sigmaSheet(lines, technique, sigmaRules);
+    return lines.join("\n");
+  }
+
+  // Sigma or YARA view: the technique and that one section, with no platform or query in it.
+  function ruleSheet(kind, technique, rules) {
+    var lines = ["# " + technique.id + " " + technique.name, "",
+                 "Tactic: " + ((technique.tactics || []).join(", ") || "none") + "  ",
+                 "Rules: " + RULE_VIEWS[kind].label + "  ",
+                 "ATT&CK: " + attackUrl(technique.id), ""];
+    if (kind === "yara") yaraSheet(lines, technique, rules); else sigmaSheet(lines, technique, rules);
+    return lines.join("\n");
+  }
+
+  function yaraSheet(lines, technique, yaraRules) {
+    lines.push("## YARA", "");
+    if (yaraRules && yaraRules.length) {
+      lines.push(YARA_RUN_WITH, "");
+      yaraRules.forEach(function (r) {
+        lines.push("### " + r.name, "",
+          "Source: " + (YARA_SOURCES[r.source] || r.source) + "  ",
+          "Licence: " + (r.license || "unknown") + "  ",
+          "Author: " + (r.author || "unknown") + "  ",
+          "Mapping: " + (r.mapping || "unknown") + "  ");
+        if (r.reference) lines.push("Reference: " + r.reference + "  ");
+        var f = fence(r.text || "");
+        lines.push("", f + "yara", r.text || "", f, "");
+      });
+    } else if (yaraRules === null) {
+      lines.push("YARA rules couldn't be loaded for this sheet.", "");
+    } else {
+      lines.push(yaraNotApplicable(technique.id) !== null ? YARA_NA_TEXT : YARA_EMPTY_TEXT, "");
+    }
+  }
+
+  function sigmaSheet(lines, technique, sigmaRules) {
+    lines.push("## Sigma", "");
+    if (sigmaRules && sigmaRules.length) {
+      sigmaRules.forEach(function (r) {
+        lines.push("### " + (r.title || r.rule_id), "",
+          "Source: " + (SIGMA_SOURCES[r.source] || r.source) + "  ",
+          "Level: " + (r.level || "not stated") + "  ",
+          "Status: " + (r.status || "not stated") + "  ",
+          "Author: " + (r.author || "not stated") + "  ",
+          "Licence: " + (r.license || "not stated") + "  ",
+          "Mapping: " + (sigmaMapping(r, technique.id) || "unknown") + "  ",
+          "ID: " + (r.rule_id || "none") + "  ");
+        if (r.reference) lines.push("Reference: " + r.reference + "  ");
+        if (r.convert_error) lines.push("Conversion: no query conversion: " + r.convert_error + "  ");
+        if (typeof r.text === "string") {
+          var f = fence(r.text);
+          lines.push("", f + "yaml", r.text, f, "");
+        } else {
+          lines.push("", SIGMA_TEXT_MISSING, "");
+        }
+      });
+    } else if (sigmaRules === null) {
+      lines.push("Sigma rules couldn't be loaded for this sheet.", "");
+    } else {
+      lines.push(sigmaEmptyText(technique), "");
+    }
+    var reasons = sigmaReasons(technique.id);
+    if (reasons.length) {
+      lines.push("Not written as Sigma:", "");
+      reasons.forEach(function (r) { lines.push("- " + r); });
+      lines.push("");
+    }
+  }
+
+  function saveHuntSheet(name, text) {
+    if (state.api && state.api.save_text) {
+      Promise.resolve(state.api.save_text(name, text)).then(function (res) {
+        if (res && res.cancelled) return;
+        if (res && res.error) { showToast("Couldn't save the hunt sheet: " + res.error, true); return; }
+        showToast("Hunt sheet saved" + (res && res.path ? " to " + res.path : ""));
+      }, function (err) {
+        showToast("Couldn't save the hunt sheet: " + (err && err.message ? err.message : err), true);
+      });
+    } else {
+      downloadText(name, text);
+    }
+  }
+
+  function exportHuntSheet() {
+    var version = currentVersion();
+    var technique = findTechnique(state.techniqueId);
+    var kind = state.ruleView;
+    if (kind && technique) {
+      (kind === "yara" ? loadYara(technique.id) : loadSigma(technique.id)).then(function (rules) {
+        saveHuntSheet("hunt-" + technique.id + "-" + kind + ".md", ruleSheet(kind, technique, rules));
+      }, function () { showToast("Couldn't load " + RULE_VIEWS[kind].label + " rules for the hunt sheet. Try again.", true); });
+      return;
+    }
+    if (!version || !technique) return;
+    Promise.all([loadCards(version.id, technique.id),
+                 loadYara(technique.id).then(null, function () { return null; }),
+                 loadSigma(technique.id).then(null, function () { return null; })]).then(function (got) {
+      var cards = got[0];
+      var text = huntSheet(version, technique, cards, got[1], got[2]);
+      saveHuntSheet("hunt-" + technique.id + "-" + version.id + ".md", text);
+    }, function () { showToast("Couldn't load queries for the hunt sheet. Try again.", true); });
+  }
+
+  /* ---------- Sigma import ---------- */
+
+  /* Session-only: converted rules show as cards until Artemis closes; nothing is saved. */
+  function importSigma() {
+    if (!hasApi("import_sigma") || state.importing) return;
+    state.importing = true;
+    Promise.resolve(state.api.import_sigma()).then(function (res) {
+      state.importing = false;
+      if (!res || res.cancelled) return;
+      if (res.error) { showToast("Sigma import failed: " + res.error, true); return; }
+      state.importReport = res.sigma || { converted: 0, skipped: [] };
+      setPayload(res);
+    }, function (err) {
+      state.importing = false;
+      showToast("Sigma import failed: " + (err && err.message ? err.message : err), true);
+    });
+  }
+
+  /* ---------- Header: platform picker ---------- */
+
+  function groupedVersions() {
+    var out = GROUPS.map(function (g) { return { id: g.id, label: g.label, items: [] }; });
+    versions().forEach(function (v) { out[groupOf(v) === "siem" ? 1 : 0].items.push(v); });
+    return out.filter(function (g) { return g.items.length; });
+  }
+
+  function renderVersions() {
+    var select = els.version;
+    select.textContent = "";
+    groupedVersions().forEach(function (g) {
+      var og = document.createElement("optgroup");
+      og.label = g.label;
+      g.items.forEach(function (v) {
+        var opt = el("option", null, v.label);
+        opt.value = v.id;
+        og.appendChild(opt);
+      });
+      select.appendChild(og);
+    });
+    if (state.versionId) select.value = state.versionId;
+    renderPlatformButton();
+    renderStatus();
+  }
+
+  function renderPlatformButton() {
+    var v = currentVersion();
+    var rv = RULE_VIEWS[state.ruleView] || null;
+    els.platformLang.className = "lang-badge" + (rv ? " rule-badge rule-badge-" + rv.id : "");
+    els.platformLang.textContent = rv ? rv.badge : langOf(v);
+    els.platformLang.hidden = !rv && !v;
+    els.platformName.textContent = rv ? rv.label : v ? v.label : "No platforms";
+    els.platformButton.classList.toggle("is-rule-view", !!rv);
+    els.platformButton.title = rv ? rv.label + " rules under each technique. Queries, the hunt editor and the Rules " +
+      "library keep using " + (v ? v.label : "the platform you picked last") + "." : "";
+    els.platformButton.disabled = !versions().length;
+  }
+
+  function menuOptions() { return Array.prototype.slice.call(els.platformMenu.querySelectorAll("[role=option]")); }
+
+  function buildMenu() {
+    var menu = els.platformMenu;
+    menu.textContent = "";
+    groupedVersions().forEach(function (g) {
+      var group = el("div", "menu-group");
+      group.setAttribute("role", "group");
+      var head = el("div", "menu-group-label", g.label);
+      head.id = "platform-group-" + g.id;
+      group.setAttribute("aria-labelledby", head.id);
+      group.appendChild(head);
+      g.items.forEach(function (v) {
+        var opt = el("div", "menu-option");
+        opt.id = "platform-opt-" + v.id;
+        opt.setAttribute("role", "option");
+        opt.setAttribute("aria-selected", v.id === state.versionId && !state.ruleView ? "true" : "false");
+        opt.dataset.id = v.id;
+        opt.appendChild(el("span", "lang-badge", langOf(v)));
+        var text = el("span", "menu-option-text");
+        text.appendChild(el("span", "menu-option-label", v.label));
+        var sub = el("span", "menu-option-sub");
+        if (v.supported) {
+          var n = versionCoveredCount(v.id);
+          sub.textContent = plural(n, "technique") + " with queries";
+        } else {
+          sub.textContent = "No queries in this version";
+          opt.classList.add("is-unsupported");
+        }
+        text.appendChild(sub);
+        opt.appendChild(text);
+        var st = el("span", "menu-status status-" + statusKey(v), statusText(v));
+        opt.appendChild(st);
+        var tick = icon("check");
+        tick.setAttribute("class", "icon menu-check");
+        opt.appendChild(tick);
+        group.appendChild(opt);
+      });
+      menu.appendChild(group);
+    });
+    menu.appendChild(rulesMenuGroup());
+  }
+
+  function rulesMenuGroup() {
+    var group = el("div", "menu-group menu-group-rules");
+    group.setAttribute("role", "group");
+    var head = el("div", "menu-group-label", RULES_GROUP.label);
+    head.id = "platform-group-" + RULES_GROUP.id;
+    group.setAttribute("aria-labelledby", head.id);
+    group.appendChild(head);
+    ["sigma", "yara"].forEach(function (id) {
+      var rv = RULE_VIEWS[id];
+      var opt = el("div", "menu-option menu-option-rule");
+      opt.id = "platform-opt-view-" + id;
+      opt.setAttribute("role", "option");
+      opt.setAttribute("aria-selected", state.ruleView === id ? "true" : "false");
+      opt.dataset.view = id;
+      opt.appendChild(el("span", "lang-badge rule-badge rule-badge-" + id, rv.badge));
+      var text = el("span", "menu-option-text");
+      text.appendChild(el("span", "menu-option-label", rv.label));
+      text.appendChild(el("span", "menu-option-sub", plural(ruleCoveredCount(id), "technique") + rv.sub));
+      opt.appendChild(text);
+      opt.appendChild(el("span", "menu-status-blank"));
+      var tick = icon("check");
+      tick.setAttribute("class", "icon menu-check");
+      opt.appendChild(tick);
+      group.appendChild(opt);
+    });
+    return group;
+  }
+
+  function setMenuActive(i) {
+    var opts = menuOptions();
+    if (!opts.length) return;
+    state.menuIndex = Math.max(0, Math.min(opts.length - 1, i));
+    opts.forEach(function (o, k) { o.classList.toggle("is-active", k === state.menuIndex); });
+    var active = opts[state.menuIndex];
+    els.platformMenu.setAttribute("aria-activedescendant", active.id);
+    active.scrollIntoView({ block: "nearest" });
+  }
+
+  function openMenu() {
+    if (!versions().length) return;
+    buildMenu();
+    els.platformMenu.hidden = false;
+    els.platformButton.setAttribute("aria-expanded", "true");
+    var opts = menuOptions();
+    var idx = 0;
+    opts.forEach(function (o, k) {
+      if (state.ruleView ? o.dataset.view === state.ruleView : o.dataset.id === state.versionId) idx = k;
+    });
+    els.platformMenu.focus();
+    setMenuActive(idx);
+  }
+
+  function closeMenu(refocus) {
+    if (els.platformMenu.hidden) return;
+    els.platformMenu.hidden = true;
+    els.platformButton.setAttribute("aria-expanded", "false");
+    els.platformMenu.removeAttribute("aria-activedescendant");
+    if (refocus) els.platformButton.focus();
+  }
+
+  function chooseOption(opt) {
+    if (opt.dataset.view) chooseRuleView(opt.dataset.view); else chooseVersion(opt.dataset.id);
+  }
+
+  function chooseVersion(id) {
+    closeMenu(true);
+    if (!findVersion(id)) return;
+    if (id === state.versionId) {
+      if (state.ruleView) setVersion(id);   // the same platform, picked from a Rules view: back to its queries
+      return;
+    }
+    els.version.value = id;
+    els.version.dispatchEvent(new Event("change"));
+  }
+
+  function chooseRuleView(view) {
+    closeMenu(true);
+    if (!RULE_VIEWS[view] || view === state.ruleView) return;
+    enterRuleView(view);
+    renderPlatformButton();
+    renderStatus();
+    applyCoverage();
+    syncSelection(false);
+    renderDetail();
+  }
+
+  // Switches the view state only (callers re-render). Chips differ per view, so the filter goes back to All.
+  function enterRuleView(view) {
+    view = RULE_VIEWS[view] ? view : null;
+    if (view === state.ruleView) return;
+    state.ruleView = view;
+    state.filter = "all";
+    syncRuleViewClass();
+    saveRuleView();
+  }
+
+  function syncRuleViewClass() {
+    var root = document.documentElement;
+    if (state.ruleView) root.dataset.ruleView = state.ruleView; else delete root.dataset.ruleView;
+  }
+
+  function storedRuleView(payload) {
+    // Desktop: settings.json, sent in the payload. Exported page: this browser's localStorage.
+    var v = null;
+    if (payload && payload.settings && typeof payload.settings === "object") v = payload.settings.view;
+    else {
+      try { v = window.localStorage ? window.localStorage.getItem(VIEW_STORAGE_KEY) : null; } catch (e) { v = null; }
+    }
+    return typeof v === "string" && Object.prototype.hasOwnProperty.call(RULE_VIEWS, v) ? v : null;
+  }
+
+  function saveRuleView() {
+    var v = state.ruleView || "platform";
+    if (hasApi("save_setting")) {
+      Promise.resolve().then(function () { return state.api.save_setting("view", v); }).then(function (res) {
+        if (res && res.error) showToast("Couldn't remember the view: " + res.error, true);
+      }, function () { showToast("Couldn't remember the view", true); });
+      return;
+    }
+    try { if (window.localStorage) window.localStorage.setItem(VIEW_STORAGE_KEY, v); } catch (e) { /* private mode */ }
+  }
+
+  function statusKey(v) { return !v.supported ? "unsupported" : v.status === "verified" ? "verified" : "docs-only"; }
+
+  function statusText(v) { return v.supported ? v.status : "not supported"; }
+
+  function renderStatus() {
+    var v = currentVersion();
+    var pill = els.status;
+    // A Rules view isn't a platform: no verified / docs-only state to show (the last platform's would mislead).
+    if (!v || state.ruleView) { pill.hidden = true; return; }
+    pill.hidden = false;
+    pill.className = "pill pill-" + statusKey(v);
+    pill.textContent = statusText(v);
+    pill.title = !v.supported ? (v.unsupported_message || v.label + " isn't supported yet.")
+      : v.status === "verified"
+      ? "Queries on this platform have been checked in a real console."
+      : "Queries follow the vendor documentation and haven't been checked in a real console yet.";
+  }
+
+  /* ---------- Banners ---------- */
+
+  function bannerRow(kind, title, items, onDismiss) {
+    var row = el("div", "banner banner-" + kind);
+    row.setAttribute("role", kind === "error" ? "alert" : "status");
+    row.appendChild(icon(kind === "error" ? "alert" : "info"));
+    var body = el("div", "banner-body");
+    body.appendChild(el("p", "banner-title", title));
+    if (items && items.length) {
+      var ul = el("ul");
+      items.forEach(function (e) { ul.appendChild(el("li", null, e)); });
+      body.appendChild(ul);
+    }
+    row.appendChild(body);
+    if (onDismiss) row.appendChild(iconButton("close", "Dismiss", onDismiss));
+    return row;
+  }
+
+  function renderBanner() {
+    var host = els.banner;
+    host.textContent = "";
+    var p = state.payload;
+    if (!p) return;
+    var errors = p.errors || [];
+    if (errors.length && !state.errorsDismissed) {
+      host.appendChild(bannerRow("error",
+        errors.length === 1 ? "1 content file couldn't be loaded" : errors.length + " content files couldn't be loaded",
+        errors, function () { state.errorsDismissed = true; renderBanner(); }));
+    }
+    if (p.catalog_source === "fallback") host.appendChild(bannerRow("info", CATALOG_FALLBACK_TEXT));
+    if (p.bundle === null && !state.bundleDismissed) {
+      host.appendChild(bannerRow("muted", NO_BUNDLE_TEXT, null,
+        function () { state.bundleDismissed = true; renderBanner(); }));
+    }
+  }
+
+  /* ---------- About ---------- */
+
+  function aboutRow(dl, term, value) {
+    var row = el("div", "about-row");
+    row.appendChild(el("dt", null, term));
+    var dd = el("dd");
+    if (typeof value === "string") dd.textContent = value; else dd.appendChild(value);
+    row.appendChild(dd);
+    dl.appendChild(row);
+  }
+
+  function renderAbout() {
+    var d = els.about;
+    d.textContent = "";
+    var p = state.payload || {};
+    var app = p.app || {};
+    var head = el("div", "about-head");
+    var brand = els.brandMark.cloneNode(true);
+    brand.setAttribute("class", "about-mark");
+    head.appendChild(brand);
+    var titles = el("div", "about-titles");
+    titles.appendChild(el("h2", "about-title", app.name || "Artemis Threat Hunter")).id = "about-title";
+    titles.appendChild(el("p", "about-version", app.version ? "Version " + app.version : "Version unknown"));
+    head.appendChild(titles);
+    head.appendChild(iconButton("close", "Close", closeAbout));
+    d.appendChild(head);
+
+    d.appendChild(el("p", "about-lede",
+      "Turns MITRE ATT&CK techniques into hunting queries for Kaspersky EDR and SIEM platforms. Works offline."));
+
+    var dl = el("dl", "about-list");
+    var src = p.catalog_source || "unknown";
+    aboutRow(dl, "MITRE ATT&CK®", src === "fallback"
+      ? "Not bundled; techniques that have queries only" : "Enterprise catalog, " + src);
+    var b = p.bundle;
+    aboutRow(dl, "SigmaHQ rules", b
+      ? "DRL 1.1, " + plural(b.rule_count, "rule") + ", generated " + String(b.generated).slice(0, 10)
+      : "DRL 1.1, not bundled in this build");
+    var yb = p.yara_bundle;
+    aboutRow(dl, "YARA Forge", yb
+      ? (yb.rule_count || 0).toLocaleString("en-US") + (yb.rule_count === 1 ? " rule" : " rules") + " (" + (yb.mapped_count || 0).toLocaleString("en-US") +
+        " mapped to ATT&CK), generated " + String(yb.generated).slice(0, 10) + ", licences per rule"
+      : "Not bundled in this build; curated YARA rules only");
+    d.appendChild(dl);
+
+    d.appendChild(el("h3", "about-subtitle", "Platforms"));
+    var table = el("div", "about-targets");
+    versions().forEach(function (v) {
+      var row = el("div", "about-target");
+      row.appendChild(el("span", "lang-badge", langOf(v)));
+      row.appendChild(el("span", "about-target-name", v.label));
+      row.appendChild(el("span", "about-target-group", groupOf(v) === "siem" ? "SIEM" : "Kaspersky EDR"));
+      row.appendChild(el("span", "menu-status status-" + statusKey(v), statusText(v)));
+      table.appendChild(row);
+    });
+    d.appendChild(table);
+
+    d.appendChild(el("p", "about-legal",
+      "MITRE ATT&CK® is a registered trademark of The MITRE Corporation. Sigma rules © SigmaHQ contributors, " +
+      "used under the Detection Rule License (DRL) 1.1. YARA Forge rules (YARAHQ) keep their authors' licences, " +
+      "shown on each rule. Verified means a platform's queries were checked in a real console; " +
+      "docs-only means they follow vendor documentation."));
+  }
+
+  function openAbout() {
+    closeMenu(false);
+    renderAbout();
+    var d = els.about;
+    if (typeof d.showModal === "function") { if (!d.open) d.showModal(); }
+    else d.setAttribute("open", "");
+  }
+
+  function closeAbout() {
+    var d = els.about;
+    if (typeof d.close === "function" && d.open) d.close(); else d.removeAttribute("open");
+    els.aboutButton.focus();
+  }
+
+  /* ---------- Technique list: built once per payload ---------- */
+
+  function tacticNames() {
+    var seen = {}, extra = [];
+    techniques().forEach(function (t) {
+      var ts = (t.tactics && t.tactics.length) ? t.tactics : ["Other"];
+      ts.forEach(function (n) { seen[n] = 1; });
+    });
+    for (var n in seen) if (TACTIC_ORDER.indexOf(n) === -1) extra.push(n);
+    extra.sort(function (a, b) { return a === "Other" ? 1 : b === "Other" ? -1 : a < b ? -1 : 1; });
+    return TACTIC_ORDER.filter(function (n) { return seen[n]; }).concat(extra);
+  }
+
+  function orderInTactic(items) {
+    // Parents in id order, each followed by its own sub-techniques; orphans keep their id position.
+    var byId = {};
+    items.forEach(function (t) { byId[t.id] = t; });
+    var kids = {}, top = [];
+    items.forEach(function (t) {
+      var parent = t.parent_id || (t.is_subtechnique ? t.id.split(".")[0] : null);
+      if (parent && byId[parent] && parent !== t.id) (kids[parent] = kids[parent] || []).push(t);
+      else top.push(t);
+    });
+    var cmp = function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; };
+    top.sort(cmp);
+    var out = [];
+    top.forEach(function (t) {
+      out.push({ t: t, sub: false });
+      (kids[t.id] || []).sort(cmp).forEach(function (k) { out.push({ t: k, sub: true }); });
+    });
+    return out;
+  }
+
+  function buildList() {
+    var t0 = performance.now();
+    list.all = withStubs(state.payload);
+    var host = els.techniques;
+    host.textContent = "";
+    list.rows = [];
+    list.sections = [];
+    list.byId = {};
+    techniques().forEach(function (t) { if (t && t.id) list.byId[t.id] = t; });
+
+    var byTactic = {};
+    techniques().forEach(function (t) {
+      if (!t || !t.id) return;
+      var ts = (t.tactics && t.tactics.length) ? t.tactics : ["Other"];
+      ts.forEach(function (n) { (byTactic[n] = byTactic[n] || []).push(t); });
+    });
+
+    var frag = document.createDocumentFragment();
+    tacticNames().forEach(function (name) {
+      var section = el("section", "tactic");
+      var header = el("button", "tactic-head");
+      header.type = "button";
+      header.setAttribute("aria-expanded", state.collapsed[name] ? "false" : "true");
+      header.dataset.tactic = name;
+      var chev = icon("chevron");
+      chev.setAttribute("class", "icon tactic-chevron");
+      header.appendChild(chev);
+      header.appendChild(el("span", "tactic-name", name));
+      var count = el("span", "tactic-count");
+      header.appendChild(count);
+      var meter = el("span", "meter");
+      meter.setAttribute("aria-hidden", "true");
+      var fillCurated = el("span", "meter-fill meter-curated");
+      var fillMine = el("span", "meter-fill meter-mine");
+      var fillAuto = el("span", "meter-fill meter-auto");
+      meter.appendChild(fillCurated);
+      meter.appendChild(fillMine);
+      meter.appendChild(fillAuto);
+      header.appendChild(meter);
+      section.appendChild(header);
+      var body = el("div", "tactic-body");
+      body.setAttribute("role", "group");
+      body.setAttribute("aria-label", name);
+      section.appendChild(body);
+      var sec = { name: name, el: section, header: header, body: body, count: count,
+                  fillCurated: fillCurated, fillMine: fillMine, fillAuto: fillAuto, rows: [] };
+
+      orderInTactic(byTactic[name] || []).forEach(function (entry) {
+        var t = entry.t;
+        var row = el("button", "technique" + (entry.sub ? " is-sub" : ""));
+        row.type = "button";
+        row.dataset.id = t.id;
+        row.dataset.row = String(list.rows.length);
+        row.title = t.id + " " + t.name;
+        row.appendChild(el("span", "dot"));
+        var idEl = el("span", "technique-id", t.id);
+        var nameEl = el("span", "technique-name", t.name);
+        row.appendChild(idEl);
+        row.appendChild(nameEl);
+        var countEl = el("span", "technique-count");
+        row.appendChild(countEl);
+        body.appendChild(row);
+        var r = { el: row, t: t, sec: sec, idEl: idEl, nameEl: nameEl, countEl: countEl,
+                  hay: (t.id + "\u0000" + t.name).toLowerCase(), hl: "", kind: "none",
+                  cov: { curated: 0, auto: 0, mine: 0 }, yara: 0, sigma: 0 };
+        sec.rows.push(r);
+        list.rows.push(r);
+      });
+      list.sections.push(sec);
+      frag.appendChild(section);
+    });
+    els.empty = el("p", "list-empty");
+    els.empty.hidden = true;
+    frag.appendChild(els.empty);
+    host.appendChild(frag);
+    applyCoverage();
+    state.lastRenderMs = performance.now() - t0;
+    host.dataset.renderMs = state.lastRenderMs.toFixed(1);
+  }
+
+  function applyRuleCoverage(kind) {
+    var rv = RULE_VIEWS[kind];
+    var kinds = {};
+    list.rows.forEach(function (r) {
+      var src = ruleSources(kind, r.t.id);
+      var n = ruleCount(kind, r.t.id);
+      var k = !n ? "none" : src.mine ? "mine" : "rule";
+      kinds[r.t.id] = k;
+      r.rule = { n: n, src: src };
+      r.yara = yaraCount(r.t.id);
+      r.sigma = sigmaCount(r.t.id);
+      if (r.kind !== k) { r.kind = k; r.el.dataset.cov = k; }
+      r.el.classList.remove("has-mine");
+      r.countEl.textContent = n ? String(n) : "";
+      var parts = [];
+      if (src.mine) parts.push(src.mine + " yours");
+      rv.filters.forEach(function (f) { if (f.dot === "rule-src" && src[f.id]) parts.push(src[f.id] + " " + f.label); });
+      r.el.setAttribute("aria-label", r.t.id + " " + r.t.name + ", " +
+        (n ? plural(n, rv.noun) + " (" + parts.join(", ") + ")" : "no " + rv.noun + "s"));
+    });
+    list.sections.forEach(function (sec) {
+      var seen = {}, total = 0, rule = 0, mine = 0;
+      sec.rows.forEach(function (r) {
+        if (seen[r.t.id]) return;
+        seen[r.t.id] = 1;
+        total++;
+        if (r.kind === "rule") rule++; else if (r.kind === "mine") mine++;
+      });
+      sec.total = total;
+      sec.covered = rule + mine;
+      sec.count.textContent = sec.covered + "/" + total;
+      sec.header.title = sec.covered + " of " + total + " techniques have " + rv.label + " rules";
+      sec.fillCurated.style.width = total ? (100 * rule / total) + "%" : "0";
+      sec.fillMine.style.width = total ? (100 * mine / total) + "%" : "0";
+      sec.fillAuto.style.width = "0";
+    });
+    state.kinds = kinds;
+    state.covs = null;
+    renderSummary();
+    applyFilter();
+  }
+
+  function applyCoverage() {
+    if (state.ruleView) { applyRuleCoverage(state.ruleView); return; }
+    var v = currentVersion();
+    var vid = v ? v.id : null;
+    var kinds = {};
+    var covs = {};
+    list.rows.forEach(function (r) {
+      var c = vid ? coverageOf(vid, r.t.id) : { curated: 0, auto: 0, mine: 0 };
+      var kind = coverageKind(c);
+      kinds[r.t.id] = kind;
+      covs[r.t.id] = c;
+      r.cov = c;
+      r.rule = null;
+      r.yara = yaraCount(r.t.id);
+      r.sigma = sigmaCount(r.t.id);
+      if (r.kind !== kind) { r.kind = kind; r.el.dataset.cov = kind; }
+      else if (!r.el.dataset.cov) r.el.dataset.cov = kind;
+      r.el.classList.toggle("has-mine", c.mine > 0);
+      var n = coverageTotal(c);
+      r.countEl.textContent = n ? String(n) : "";
+      var parts = [];
+      if (c.curated) parts.push("curated queries");
+      if (c.mine) parts.push(plural(c.mine, "hunt") + " of yours");
+      if (c.auto) parts.push("Sigma queries");
+      if (r.yara) parts.push(plural(r.yara, "YARA rule"));
+      if (r.sigma) parts.push(plural(r.sigma, "Sigma rule"));
+      r.el.setAttribute("aria-label", r.t.id + " " + r.t.name + ", " + (parts.length ? parts.join(", ") : "no queries"));
+    });
+    list.sections.forEach(function (sec) {
+      var seen = {}, total = 0, curated = 0, mine = 0, auto = 0;
+      sec.rows.forEach(function (r) {
+        if (seen[r.t.id]) return;
+        seen[r.t.id] = 1;
+        total++;
+        if (r.kind === "curated") curated++; else if (r.kind === "mine") mine++; else if (r.kind === "auto") auto++;
+      });
+      sec.total = total;
+      sec.covered = curated + mine + auto;
+      sec.count.textContent = sec.covered + "/" + total;
+      sec.header.title = sec.covered + " of " + total + " techniques have queries" + (v ? " on " + v.label : "");
+      sec.fillCurated.style.width = total ? (100 * curated / total) + "%" : "0";
+      sec.fillMine.style.width = total ? (100 * mine / total) + "%" : "0";
+      sec.fillAuto.style.width = total ? (100 * auto / total) + "%" : "0";
+    });
+    state.kinds = kinds;
+    state.covs = covs;
+    renderSummary();
+    applyFilter();
+  }
+
+  function renderRuleSummary(kind) {
+    var rv = RULE_VIEWS[kind];
+    var host = els.summary;
+    var ids = Object.keys(list.byId);
+    var total = ids.length, covered = 0, mineKind = 0, mine = 0;
+    ids.forEach(function (id) {
+      var k = state.kinds ? state.kinds[id] : "none";
+      if (k === "rule" || k === "mine") covered++;
+      if (k === "mine") mineKind++;
+      if (ruleSources(kind, id).mine) mine += ruleSources(kind, id).mine;
+    });
+    var top = el("div", "summary-top");
+    var nums = el("p", "summary-nums");
+    nums.appendChild(el("strong", null, covered.toLocaleString("en-US")));
+    nums.appendChild(el("span", "summary-total", " / " + total.toLocaleString("en-US")));
+    top.appendChild(nums);
+    top.appendChild(el("span", "summary-pct", total ? Math.round(100 * covered / total) + "%" : "0%"));
+    host.appendChild(top);
+    var line = el("p", "summary-line");
+    line.appendChild(document.createTextNode("techniques have "));
+    line.appendChild(el("span", "summary-target", rv.label + " rules"));
+    var extra = el("span", "summary-extra");
+    extra.appendChild(document.createTextNode(" \u00b7 "));
+    var mineItem = el("span", "summary-item summary-mine", mine.toLocaleString("en-US") + (mine === 1 ? " mine rule" : " mine rules"));
+    mineItem.title = plural(mine, rv.noun) + " of yours";
+    extra.appendChild(mineItem);
+    line.appendChild(extra);
+    host.appendChild(line);
+    var bar = el("div", "summary-bar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", covered + " with " + rv.label + " rules (" + mineKind + " with yours), " +
+      (total - covered) + " without");
+    bar.title = (covered - mineKind) + " " + rv.label + " \u00b7 " + mineKind + " with yours \u00b7 " + (total - covered) + " none";
+    [["curated", covered - mineKind], ["mine", mineKind]].forEach(function (pair) {
+      var f = el("span", "meter-fill meter-" + pair[0]);
+      f.style.width = total ? (100 * pair[1] / total) + "%" : "0";
+      bar.appendChild(f);
+    });
+    host.appendChild(bar);
+    host.hidden = !total;
+  }
+
+  function renderSummary() {
+    var host = els.summary;
+    host.textContent = "";
+    if (state.ruleView) { renderRuleSummary(state.ruleView); return; }
+    var v = currentVersion();
+    var ids = Object.keys(list.byId);
+    var total = ids.length, curated = 0, mineKind = 0, auto = 0, mine = 0, withYara = 0, withSigma = 0;
+    ids.forEach(function (id) {
+      var k = state.kinds ? state.kinds[id] : "none";
+      if (k === "curated") curated++; else if (k === "mine") mineKind++; else if (k === "auto") auto++;
+      if (state.covs && state.covs[id] && state.covs[id].mine) mine++;
+      if (yaraCount(id)) withYara++;
+      if (sigmaCount(id)) withSigma++;
+    });
+    var covered = curated + mineKind + auto;
+    var top = el("div", "summary-top");
+    var nums = el("p", "summary-nums");
+    nums.appendChild(el("strong", null, covered.toLocaleString("en-US")));
+    nums.appendChild(el("span", "summary-total", " / " + total.toLocaleString("en-US")));
+    top.appendChild(nums);
+    top.appendChild(el("span", "summary-pct", total ? Math.round(100 * covered / total) + "%" : "0%"));
+    host.appendChild(top);
+    var line = el("p", "summary-line");
+    line.appendChild(document.createTextNode("techniques have queries on "));
+    var targetEl = el("span", "summary-target");
+    var targetText = v ? v.label : "this platform";
+    var paren = /^(.*\S\s+)(\([^()]*\))$/.exec(targetText);   // keep a trailing "(on-prem)" together
+    if (paren) {
+      targetEl.appendChild(document.createTextNode(paren[1]));
+      targetEl.appendChild(el("span", "summary-paren", paren[2]));
+    } else {
+      targetEl.textContent = targetText;
+    }
+    line.appendChild(targetEl);
+    var extra = el("span", "summary-extra");
+    [[mine.toLocaleString("en-US") + " mine", "summary-mine"],
+     [withYara.toLocaleString("en-US") + " with YARA", null],
+     [withSigma.toLocaleString("en-US") + " with Sigma", null]].forEach(function (it) {
+      extra.appendChild(document.createTextNode(" \u00b7 "));
+      extra.appendChild(el("span", "summary-item" + (it[1] ? " " + it[1] : ""), it[0]));
+    });
+    line.appendChild(extra);
+    host.appendChild(line);
+    var bar = el("div", "summary-bar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", curated + " with curated queries, " + mineKind + " with only your hunts, " +
+      auto + " with Sigma queries only, " + (total - covered) + " without queries");
+    bar.title = curated + " curated \u00b7 " + mineKind + " yours only \u00b7 " + auto + " Sigma only \u00b7 " +
+      (total - covered) + " none";
+    [["curated", curated], ["mine", mineKind], ["auto", auto]].forEach(function (pair) {
+      var f = el("span", "meter-fill meter-" + pair[0]);
+      f.style.width = total ? (100 * pair[1] / total) + "%" : "0";
+      bar.appendChild(f);
+    });
+    host.appendChild(bar);
+    host.hidden = !total;
+  }
+
+  function activeFilters() { return state.ruleView ? RULE_VIEWS[state.ruleView].filters : FILTERS; }
+
+  function filterAccepts(filter, r) {
+    if (r.rule) {
+      if (filter === "has") return r.rule.n > 0;
+      if (filter === "none") return r.rule.n === 0;
+      if (filter === "all") return true;
+      return (r.rule.src[filter] || 0) > 0;   // mine and the per-source chips
+    }
+    var n = coverageTotal(r.cov);
+    if (filter === "has") return n > 0;
+    if (filter === "curated") return r.cov.curated > 0;
+    if (filter === "mine") return r.cov.mine > 0;
+    if (filter === "yara") return r.yara > 0;
+    if (filter === "sigma") return r.sigma > 0;
+    if (filter === "none") return n === 0;
+    return true;
+  }
+
+  function highlightInto(node, text, q) {
+    node.textContent = "";
+    var lower = text.toLowerCase();
+    var at = q ? lower.indexOf(q) : -1;
+    if (at === -1) { node.textContent = text; return; }
+    if (at > 0) node.appendChild(document.createTextNode(text.slice(0, at)));
+    node.appendChild(el("mark", "hl", text.slice(at, at + q.length)));
+    if (at + q.length < text.length) node.appendChild(document.createTextNode(text.slice(at + q.length)));
+  }
+
+  function renderFilters(counts) {
+    var host = els.filters;
+    var set = state.ruleView || "platform";
+    if (host.dataset.set !== set) {
+      host.textContent = "";
+      host.dataset.set = set;
+      activeFilters().forEach(function (f) {
+        var chip = el("button", "chip");
+        chip.type = "button";
+        chip.dataset.filter = f.id;
+        var count = el("span", "chip-count");
+        if (f.id !== "all") count.appendChild(el("span", "dot dot-" + (f.dot || f.id)));
+        count.appendChild(el("span", "chip-num"));
+        chip.appendChild(count);
+        chip.appendChild(el("span", "chip-label", f.label));
+        host.appendChild(chip);
+      });
+    }
+    Array.prototype.forEach.call(host.children, function (chip) {
+      var id = chip.dataset.filter;
+      chip.setAttribute("aria-pressed", id === state.filter ? "true" : "false");
+      chip.querySelector(".chip-num").textContent = (counts[id] || 0).toLocaleString("en-US");
+      chip.setAttribute("aria-label", chip.querySelector(".chip-label").textContent + ", " + (counts[id] || 0));
+    });
+  }
+
+  function applyFilter() {
+    var q = state.query.trim().toLowerCase();
+    var filters = activeFilters();
+    var counts = {};
+    filters.forEach(function (f) { counts[f.id] = 0; });
+    var counted = {};
+    var visible = 0;
+    list.rows.forEach(function (r) {
+      var match = !q || r.hay.indexOf(q) !== -1;
+      if (match && !counted[r.t.id]) {
+        counted[r.t.id] = 1;
+        filters.forEach(function (f) { if (filterAccepts(f.id, r)) counts[f.id]++; });
+      }
+      var show = match && filterAccepts(state.filter, r);
+      if (r.el.hidden === show) r.el.hidden = !show;
+      if (show) visible++;
+      var hl = show ? q : "";
+      if (r.hl !== hl) {
+        highlightInto(r.idEl, r.t.id, hl);
+        highlightInto(r.nameEl, r.t.name, hl);
+        r.hl = hl;
+      }
+    });
+    list.sections.forEach(function (sec) {
+      var any = false;
+      for (var i = 0; i < sec.rows.length; i++) if (!sec.rows[i].el.hidden) { any = true; break; }
+      sec.el.hidden = !any;
+      var collapsed = !!state.collapsed[sec.name] && !q;
+      sec.body.hidden = collapsed;
+      sec.el.classList.toggle("is-collapsed", collapsed);
+      sec.header.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    });
+    els.techniques.classList.toggle("is-searching", !!q);
+    renderFilters(counts);
+    if (els.empty) {
+      els.empty.hidden = visible > 0;
+      if (!visible) {
+        els.empty.textContent = !list.rows.length ? "No techniques loaded"
+          : q ? "No techniques match “" + state.query.trim() + "”"
+          : "No techniques in this view";
+      }
+    }
+  }
+
+  function toggleTactic(name) {
+    state.collapsed[name] = !state.collapsed[name];
+    applyFilter();
+  }
+
+  function rowVisible(r) { return !r.el.hidden && !r.sec.el.hidden && !r.sec.body.hidden; }
+
+  function revealRow(row) {
+    // Scroll only the list (never the page), keeping the row clear of the sticky tactic header.
+    var host = els.techniques;
+    var hostBox = host.getBoundingClientRect();
+    var box = row.getBoundingClientRect();
+    var head = 40, pad = 6;
+    if (box.top < hostBox.top + head) host.scrollTop -= (hostBox.top + head) - box.top;
+    else if (box.bottom > hostBox.bottom - pad) host.scrollTop += box.bottom - (hostBox.bottom - pad);
+  }
+
+  function syncSelection(scroll) {
+    var cursor = state.cursor;
+    if (cursor === null || !list.rows[cursor] || list.rows[cursor].t.id !== state.techniqueId || !rowVisible(list.rows[cursor])) {
+      cursor = null;
+      for (var i = 0; i < list.rows.length; i++) {
+        if (list.rows[i].t.id === state.techniqueId && (cursor === null || rowVisible(list.rows[i]))) {
+          cursor = i;
+          if (rowVisible(list.rows[i])) break;
+        }
+      }
+      state.cursor = cursor;
+    }
+    var prev = els.techniques.querySelectorAll(".technique.is-selected, .technique.is-twin");
+    for (var k = 0; k < prev.length; k++) {
+      prev[k].classList.remove("is-selected", "is-twin");
+      prev[k].removeAttribute("aria-current");
+    }
+    list.rows.forEach(function (r, idx) {
+      if (r.t.id !== state.techniqueId) return;
+      if (idx === cursor) {
+        r.el.classList.add("is-selected");
+        r.el.setAttribute("aria-current", "true");
+        if (scroll && rowVisible(r)) revealRow(r.el);
+      } else {
+        r.el.classList.add("is-twin");
+      }
+    });
+  }
+
+  /* ---------- Rendering: detail ---------- */
+
+  function nextNonSpace(text, from) {
+    var m = /\S/.exec(text.slice(from, from + 40));
+    return m ? m[0] : "";
+  }
+
+  function highlightQuery(text, lang) {
+    var code = document.createDocumentFragment();
+    var aql = lang === "AQL";
+    var re = /("""[\s\S]*?(?:"""|$))|('[^']*'?)|("(?:[^"\\]|\\.)*"?)|(\b\d+(?:\.\d+)?\b)|(==|!=|<=|>=|<|>|=|:)|(\|)|([()\[\],])|([A-Za-z_@][A-Za-z0-9_.@]*)|(\s+|[^\sA-Za-z0-9_@'"()\[\],=!<>:|]+|[!<>])/g;
+    var m, last = 0;
+    while ((m = re.exec(text)) !== null) {
+      if (m[0] === "") { re.lastIndex++; continue; }
+      // Never drop characters, even if a future dialect emits something unexpected.
+      if (m.index > last) code.appendChild(document.createTextNode(text.slice(last, m.index)));
+      last = re.lastIndex;
+      var cls = null;
+      if (m[1] || m[2]) cls = "tok-str";
+      else if (m[3]) cls = aql ? "tok-field" : "tok-str";
+      else if (m[4]) cls = "tok-num";
+      else if (m[5]) cls = "tok-op";
+      else if (m[6]) cls = "tok-pipe";
+      else if (m[7]) cls = "tok-paren";
+      else if (m[8]) {
+        var word = m[8].toLowerCase();
+        if (BOOL_WORDS[word]) cls = "tok-bool";
+        else if (nextNonSpace(text, last) === "(") cls = "tok-fn";
+        else if (OPERATOR_AHEAD.test(text.slice(last, last + 16))) cls = "tok-field";
+        else if (KEYWORDS[word]) cls = "tok-kw";
+      }
+      code.appendChild(cls ? el("span", cls, m[0]) : document.createTextNode(m[0]));
+    }
+    if (last < text.length) code.appendChild(document.createTextNode(text.slice(last)));
+    return code;
+  }
+
+  function sourcePill(card) {
+    if (card.source === "auto") {
+      var level = String(card.level || "").toLowerCase();
+      var pill = el("span", "pill pill-auto" + (LEVELS[level] ? " level-" + level : ""),
+        "auto · " + (card.level || "unknown"));
+      pill.title = "Sigma rule " + (card.sigma_id || "unknown") + " · " + (card.status || "unknown") +
+        " · by " + (card.author || "unknown");
+      return pill;
+    }
+    if (card.source === "mine") {
+      var mine = el("span", "pill pill-mine", "mine");
+      mine.title = card.mode === "raw" ? "Your hunt: a query you pasted"
+        : card.mode === "sigma" ? "Your Sigma rule, converted by Artemis" : "Your hunt: built once, rendered by Artemis";
+      return mine;
+    }
+    var cur = el("span", "pill pill-curated", "curated");
+    cur.title = "Written and reviewed by hand";
+    return cur;
+  }
+
+  function renderCard(card, version, caveats) {
+    var node = el("article", "card" + (card.query ? "" : " is-unavailable"));
+    var isMine = card.source === "mine";
+    var fromSigma = isMine && card.mode === "sigma";
+    node.dataset.source = card.source === "auto" ? "auto" : isMine ? "mine" : "curated";
+    var head = el("header", "card-head");
+    head.appendChild(el("h3", "card-title", card.title));
+    head.appendChild(sourcePill(card));
+    if (isMine && card.hunt_id && hasApi("save_hunt")) head.appendChild(huntMenu(card, node));
+    else if (fromSigma && card.rule_id && hasApi("save_sigma")) {
+      head.appendChild(sigmaMenu({ ruleId: card.rule_id, title: card.title, node: node, duplicate: false }));
+    }
+    node.appendChild(head);
+    if (card.description) node.appendChild(el("p", "card-desc", card.description));
+
+    if (card.query) {
+      var wrap = el("div", "query-block");
+      var bar = el("div", "query-bar");
+      bar.appendChild(el("span", "lang-badge", langOf(version)));
+      bar.appendChild(el("span", "query-meta", (isMine ? (card.mode === "raw" ? "pasted \u00b7 "
+        : fromSigma ? "from Sigma \u00b7 " : "built \u00b7 ") : "") +
+        card.query.length.toLocaleString("en-US") + " chars"));
+      var copy = button("button-ghost copy-button", "copy", "Copy", function () {
+        copyWithFeedback(copy, card.query, "copy", "Copy");
+      });
+      copy.setAttribute("aria-label", "Copy query: " + card.title);
+      bar.appendChild(copy);
+      wrap.appendChild(bar);
+      var pre = el("pre", "query");
+      pre.tabIndex = 0;
+      pre.setAttribute("aria-label", "Query: " + card.title);
+      var code = el("code");
+      code.appendChild(highlightQuery(card.query, langOf(version)));
+      pre.appendChild(code);
+      wrap.appendChild(pre);
+      node.appendChild(wrap);
+      if (isMine && card.mode === "raw") {
+        var note = el("p", "raw-note");
+        note.appendChild(icon("info"));
+        note.appendChild(el("span", null, RAW_NOTE));
+        node.appendChild(note);
+      }
+    } else {
+      var un = el("div", "unavailable");
+      un.appendChild(icon("block"));
+      var p = el("p");
+      p.appendChild(el("strong", null, "Not available on " + version.label + ". "));
+      p.appendChild(document.createTextNode(card.unavailable_reason || "No equivalent query."));
+      un.appendChild(p);
+      node.appendChild(un);
+    }
+
+    if (fromSigma && card.note) {
+      var sn = el("p", "raw-note sigma-note");
+      sn.appendChild(icon("file"));
+      sn.appendChild(el("span", null, card.note));
+      node.appendChild(sn);
+    }
+
+    var own = (card.notes || []).filter(function (n) {
+      return caveats.indexOf(n) === -1 && !(isMine && card.mode === "raw" && n === RAW_NOTE && card.query);
+    });
+    if (card.false_positives || own.length) {
+      var more = el("details", "card-more");
+      var sum = el("summary");
+      sum.appendChild(icon("chevron"));
+      sum.appendChild(el("span", null, card.false_positives
+        ? (own.length ? "False positives and " + plural(own.length, "note") : "False positives")
+        : plural(own.length, "note")));
+      more.appendChild(sum);
+      var inner = el("div", "card-more-body");
+      if (card.false_positives) {
+        var fp = el("div", "fp");
+        if (own.length) fp.appendChild(el("h4", null, "False positives"));
+        fp.appendChild(el("p", null, card.false_positives));
+        inner.appendChild(fp);
+      }
+      if (own.length) {
+        var notes = el("ul", "card-notes");
+        own.forEach(function (n) { notes.appendChild(el("li", null, n)); });
+        inner.appendChild(notes);
+      }
+      more.appendChild(inner);
+      node.appendChild(more);
+    }
+
+    if (card.source === "auto") {
+      var foot = el("footer", "card-foot");
+      foot.appendChild(el("span", null, "Sigma rule "));
+      foot.appendChild(el("span", "mono", card.sigma_id || "unknown"));
+      foot.appendChild(el("span", null, " · " + (card.status || "unknown") + " · by " + (card.author || "unknown")));
+      node.appendChild(foot);
+    }
+    if (card.source === "mine" && (card.author || card.modified || card.created)) {
+      var mineFoot = el("footer", "card-foot mine-foot");
+      var bits = [];
+      if (card.author) bits.push("by " + card.author);
+      var stamp = String(card.modified || card.created || "").slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(stamp)) bits.push((card.modified ? "updated " : "created ") + stamp);
+      mineFoot.appendChild(el("span", null, bits.join(" · ")));
+      if (bits.length) node.appendChild(mineFoot);
+    }
+    return node;
+  }
+
+  function renderImportNotice(container) {
+    var report = state.importReport;
+    if (!report) return;
+    var skipped = report.skipped || [];
+    var notice = el("div", "notice");
+    var head = el("div", "notice-head");
+    head.appendChild(el("span", null,
+      "Imported " + plural(report.converted, "rule") + ", skipped " + skipped.length));
+    head.appendChild(iconButton("close", "Dismiss", function () { state.importReport = null; renderDetail(); }));
+    notice.appendChild(head);
+    if (skipped.length) {
+      var details = el("details");
+      details.appendChild(el("summary", null, "Show skipped files"));
+      var ul = el("ul");
+      skipped.forEach(function (pair) {
+        var li = el("li");
+        li.appendChild(el("span", "file", pair[0]));
+        li.appendChild(document.createTextNode(" "));
+        li.appendChild(el("span", "reason", pair[1]));
+        ul.appendChild(li);
+      });
+      details.appendChild(ul);
+      notice.appendChild(details);
+    }
+    container.appendChild(notice);
+  }
+
+  function stateBox(title, text, warning) {
+    var box = el("div", "state" + (warning ? " is-warning" : ""));
+    box.appendChild(el("p", "state-title", title));
+    if (text) box.appendChild(el("p", "state-text", text));
+    return box;
+  }
+
+  function caveatBox(version) {
+    var caveats = version.caveats || [];
+    if (!caveats.length) return null;
+    var box = el("aside", "caveats");
+    var head = el("p", "caveats-title");
+    head.appendChild(icon("alert"));
+    head.appendChild(el("span", null, caveats.length === 1
+      ? "Before you run these on " + version.label
+      : caveats.length + " things to check before you run these on " + version.label));
+    box.appendChild(head);
+    var ul = el("ul");
+    caveats.forEach(function (c) { ul.appendChild(el("li", null, c)); });
+    box.appendChild(ul);
+    return box;
+  }
+
+  function otherPlatforms(technique) {
+    return versions().filter(function (v) {
+      if (v.id === state.versionId || !v.supported) return false;
+      return coverageTotal(coverageOf(v.id, technique.id)) > 0;
+    });
+  }
+
+  function emptyPanel(version, technique, cards) {
+    var panel = el("div", "empty");
+    var mark = el("div", "empty-mark");
+    mark.appendChild(icon("target"));
+    panel.appendChild(mark);
+    var reason = noneReason(version, technique, cards);
+    var title = el("h2", "empty-title", reason);
+    title.dataset.noneReason = reason;
+    panel.appendChild(title);
+    var text;
+    if (cards.length && allNotCollected(cards)) {
+      text = plural(cards.length, "detection") + " exist for " + technique.id +
+        ", but the data " + (cards.length === 1 ? "it needs isn't" : "they need isn't") + " collected on this platform.";
+    } else if (cards.length) {
+      text = plural(cards.length, "detection") + " exist for " + technique.id +
+        ", but no query can be rendered for " + (cards.length === 1 ? "it" : "them") + " on this platform.";
+    } else if (reason !== "No queries yet") {
+      text = "Kaspersky EDR collects Windows endpoint telemetry; ATT&CK lists this technique for other platforms.";
+    } else {
+      text = "Artemis has no hunting query for " + technique.id + " on " + version.label + " yet.";
+    }
+    panel.appendChild(el("p", "empty-text", text));
+
+    var others = otherPlatforms(technique);
+    if (others.length) {
+      var alt = el("div", "empty-alt");
+      alt.appendChild(el("p", "empty-alt-label", "Queries exist on"));
+      var chips = el("div", "empty-alt-list");
+      others.forEach(function (v) {
+        var b = el("button", "platform-chip");
+        b.type = "button";
+        b.appendChild(el("span", "lang-badge", langOf(v)));
+        b.appendChild(document.createTextNode(v.label));
+        b.addEventListener("click", function () { chooseVersion(v.id); });
+        chips.appendChild(b);
+      });
+      alt.appendChild(chips);
+      panel.appendChild(alt);
+    }
+    return panel;
+  }
+
+  function detailHeader(technique, version) {
+    var head = el("header", "detail-head");
+    var main = el("div", "detail-title");
+    var kicker = el("p", "detail-kicker");
+    kicker.appendChild(el("span", "detail-id", technique.id));
+    var parent = technique.parent_id && findTechnique(technique.parent_id);
+    if (technique.is_subtechnique && technique.parent_id) {
+      var crumb = el("button", "crumb");
+      crumb.type = "button";
+      crumb.textContent = "Sub-technique of " + technique.parent_id + (parent ? " " + parent.name : "");
+      crumb.disabled = !parent;
+      crumb.addEventListener("click", function () { selectTechnique(technique.parent_id, true); });
+      kicker.appendChild(crumb);
+    }
+    main.appendChild(kicker);
+    main.appendChild(el("h1", "detail-name", technique.name));
+
+    var meta = el("div", "detail-meta");
+    var tactics = el("span", "meta-tactics");
+    ((technique.tactics && technique.tactics.length) ? technique.tactics : ["No tactic"]).forEach(function (n) {
+      tactics.appendChild(el("span", "tag", n));
+    });
+    meta.appendChild(tactics);
+    if (technique.platforms && technique.platforms.length) {
+      meta.appendChild(el("span", "meta-platforms", technique.platforms.join(", ")));
+    }
+    main.appendChild(meta);
+    var url = el("p", "attack-url");
+    var urlText = el("span", "attack-url-text", attackUrl(technique.id));
+    urlText.title = "ATT&CK reference (plain text; the app is offline)";
+    url.appendChild(urlText);
+    var copyUrl = iconButton("copy", "Copy ATT&CK URL", function () {
+      copyText(attackUrl(technique.id)).then(function () { showToast("ATT&CK URL copied"); },
+        function () { showToast("Couldn't copy the URL", true); });
+    });
+    url.appendChild(copyUrl);
+    main.appendChild(url);
+    head.appendChild(main);
+
+    var toolbar = el("div", "toolbar");
+    if (hasApi("save_hunt")) {
+      var addHunt = button("button-mine", "plus", "Add hunt", function () { openEditor({ technique: technique }); });
+      addHunt.title = "Save your own query for " + technique.id;
+      addHunt.classList.add("add-hunt");
+      toolbar.appendChild(addHunt);
+    }
+    var copyAll = button("button-primary", "copy", "Copy all", function () {
+      // _text is a string, or a function when the text is built at copy time (the .yar header's timestamp).
+      copyWithFeedback(copyAll, (typeof copyAll._text === "function" ? copyAll._text() : copyAll._text) || "", "copy", "Copy all");
+    });
+    copyAll.disabled = true;
+    toolbar.appendChild(copyAll);
+    var exportBtn = button("", "download", "Export hunt sheet", exportHuntSheet);
+    exportBtn.disabled = true;
+    exportBtn.title = "Save these queries as a Markdown hunt sheet";
+    toolbar.appendChild(exportBtn);
+    head.appendChild(toolbar);
+    return { node: head, copyAll: copyAll, exportBtn: exportBtn };
+  }
+
+  function renderCards(host, version, technique, cards, tools) {
+    host.textContent = "";
+    host.classList.remove("is-loading");
+    var available = cards.filter(function (c) { return !!c.query; });
+    tools.copyAll._text = available.map(function (c) { return c.query; }).join("\n\n");
+    tools.copyAll.disabled = !available.length;
+    tools.copyAll.title = available.length
+      ? "Copy all " + plural(available.length, "query", "queries") + ", separated by blank lines" : "No queries to copy";
+    tools.exportBtn.disabled = !cards.length;
+
+    if (!available.length) {
+      host.appendChild(emptyPanel(version, technique, cards));
+      if (cards.length) {
+        host.appendChild(el("h2", "section-title", "Detections that can't run here"));
+        var listEl = el("div", "cards");
+        cards.forEach(function (c) { listEl.appendChild(renderCard(c, version, version.caveats || [])); });
+        host.appendChild(listEl);
+      }
+      host.appendChild(yaraSection(technique));
+      host.appendChild(sigmaSection(technique));
+      return;
+    }
+    var bar = el("div", "cards-head");
+    var h = el("h2", "section-title");
+    h.appendChild(document.createTextNode(plural(available.length, "query", "queries") + " for "));
+    h.appendChild(el("span", "section-target", version.label));
+    bar.appendChild(h);
+    var curated = available.filter(function (c) { return c.source === "curated"; }).length;
+    var mine = available.filter(function (c) { return c.source === "mine"; }).length;
+    var auto = available.length - curated - mine;
+    var parts = [];
+    if (mine) parts.push(mine + " yours");
+    if (curated) parts.push(curated + " curated");
+    if (auto) parts.push(auto + " from Sigma");
+    if (cards.length > available.length) parts.push((cards.length - available.length) + " not available");
+    bar.appendChild(el("span", "cards-sub", parts.join(", ")));
+    host.appendChild(bar);
+    var cav = caveatBox(version);
+    if (cav) host.appendChild(cav);
+    var listNode = el("div", "cards");
+    // Runnable queries first; yours, then curated, then Sigma; keep the authored order otherwise.
+    var rank = { mine: 0, curated: 1, auto: 2 };
+    var ordered = cards.map(function (c, i) { return { c: c, i: i }; }).sort(function (a, b) {
+      var ra = (a.c.query ? 0 : 3) + (rank[a.c.source] === undefined ? 1 : rank[a.c.source]);
+      var rb = (b.c.query ? 0 : 3) + (rank[b.c.source] === undefined ? 1 : rank[b.c.source]);
+      return ra - rb || a.i - b.i;
+    });
+    ordered.forEach(function (o) { listNode.appendChild(renderCard(o.c, version, version.caveats || [])); });
+    host.appendChild(listNode);
+    host.appendChild(yaraSection(technique));
+    host.appendChild(sigmaSection(technique));
+  }
+
+  function renderDetail() {
+    var detail = els.detail;
+    if (state.popover && state.popover.menu !== els.settingsMenu) closePopover(false);  // its card is about to go
+    detail.textContent = "";
+    var token = ++state.detailToken;
+    if (!state.payload) {
+      detail.appendChild(stateBox("No data loaded",
+        "Open Artemis with python -m artemis, or export a file with python -m artemis --export-html PATH."));
+      return;
+    }
+    var version = currentVersion();
+    var technique = findTechnique(state.techniqueId);
+    if (!technique) {
+      detail.appendChild(stateBox("Pick a technique", "Choose a technique on the left to see its hunting queries."));
+      renderImportNotice(detail);
+      return;
+    }
+    var tools = detailHeader(technique, version);
+    detail.appendChild(tools.node);
+    renderImportNotice(detail);
+    if (state.ruleView) { renderRuleViewBody(detail, state.ruleView, technique, tools); return; }
+    if (!version) return;
+    if (!version.supported) {
+      detail.appendChild(stateBox(version.unsupported_message || version.label + " isn't supported yet.",
+        "Pick a KATA version or a SIEM in the Platform menu to see queries.", true));
+      var yb = el("div", "detail-body");
+      yb.appendChild(yaraSection(technique));
+      yb.appendChild(sigmaSection(technique));
+      detail.appendChild(yb);
+      return;
+    }
+    var host = el("div", "detail-body is-loading");
+    host.appendChild(el("p", "loading", "Loading queries…"));
+    detail.appendChild(host);
+    loadInto(host, version, technique, tools, token);
+  }
+
+  // Sigma: YAML documents separated by ---, in section order, each document byte-exact in its own line ending; rules whose text isn't in this export are left out.
+  function sigmaCopyText(rules) {
+    return rules.filter(function (r) { return typeof r.text === "string"; }).map(function (r, i) {
+      var eol = r.text.indexOf("\r\n") !== -1 ? "\r\n" : "\n";
+      var body = /\n$/.test(r.text) ? r.text : r.text + eol;
+      return (i ? "---" + eol : "") + body;
+    }).join("");
+  }
+
+  // Sigma or YARA view: the technique header, then only that section; Copy all and the hunt sheet follow it.
+  function renderRuleViewBody(detail, kind, technique, tools) {
+    var rv = RULE_VIEWS[kind];
+    var body = el("div", "detail-body rule-view-body");
+    tools.exportBtn.title = "Save these " + rv.label + " rules as a Markdown hunt sheet";
+    function loaded(rules) {
+      if (!rules) {
+        tools.copyAll.disabled = true;
+        tools.exportBtn.disabled = true;
+        return;
+      }
+      var withText = kind === "yara" ? rules : rules.filter(function (r) { return typeof r.text === "string"; });
+      tools.copyAll._text = !withText.length ? "" : kind === "yara" ? function () { return yarFile(rules); } : sigmaCopyText(rules);
+      tools.copyAll.disabled = !withText.length;
+      var left = rules.length - withText.length;
+      tools.copyAll.title = !withText.length ? "No " + rv.label + " rules to copy"
+        : kind === "yara" ? "Copy all " + plural(rules.length, rv.noun) + " as one ruleset: imports and helper rules once"
+        : "Copy all " + plural(withText.length, rv.noun) + " as one YAML file, rules separated by ---" +
+          (left ? "; " + plural(left, "rule") + " without text in this export left out" : "");
+      tools.exportBtn.disabled = !rules.length;
+    }
+    body.appendChild(kind === "yara" ? yaraSection(technique, loaded) : sigmaSection(technique, loaded));
+    detail.appendChild(body);
+  }
+
+  function loadInto(host, version, technique, tools, token) {
+    loadCards(version.id, technique.id).then(function (cards) {
+      if (token !== state.detailToken) return;
+      renderCards(host, version, technique, cards, tools);
+    }, function (err) {
+      if (token !== state.detailToken) return;
+      // A failed lookup is not "no queries": say so and offer a retry (failures are never cached).
+      host.textContent = "";
+      host.classList.remove("is-loading");
+      tools.copyAll.disabled = true;
+      tools.exportBtn.disabled = true;
+      var box = el("div", "load-error");
+      box.setAttribute("role", "alert");
+      box.appendChild(icon("alert"));
+      var body = el("div", "load-error-body");
+      body.appendChild(el("p", "load-error-title", "Couldn't load queries"));
+      body.appendChild(el("p", "load-error-text", "Artemis couldn't read the queries for " + technique.id + " on " +
+        version.label + (err && err.message ? " (" + err.message + ")" : "") + ". This doesn't mean there are none."));
+      box.appendChild(body);
+      var retry = button("", "retry", "Retry", function () {
+        host.textContent = "";
+        host.classList.add("is-loading");
+        host.appendChild(el("p", "loading", "Loading queries\u2026"));
+        loadInto(host, version, technique, tools, token);
+      });
+      retry.classList.add("retry-button");
+      box.appendChild(retry);
+      host.appendChild(box);
+    });
+  }
+
+  /* ---------- Popover menus: card actions and settings ---------- */
+
+  function popoverItems(menu) {
+    return Array.prototype.slice.call(menu.querySelectorAll("[role=menuitem]:not([disabled])"));
+  }
+
+  function menuItem(iconName, label, onPick, cls) {
+    var b = el("button", "popover-item" + (cls ? " " + cls : ""));
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    b.tabIndex = -1;
+    b.appendChild(icon(iconName));
+    b.appendChild(el("span", null, label));
+    b.addEventListener("click", function (e) { e.stopPropagation(); onPick(b); });
+    return b;
+  }
+
+  function openPopover(trigger, menu) {
+    closePopover(false);
+    menu.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    state.popover = { trigger: trigger, menu: menu };
+    var items = popoverItems(menu);
+    if (items[0]) items[0].focus();
+  }
+
+  function closePopover(refocus) {
+    var p = state.popover;
+    if (!p) return;
+    state.popover = null;
+    p.menu.hidden = true;
+    p.trigger.setAttribute("aria-expanded", "false");
+    if (refocus && document.body.contains(p.trigger)) p.trigger.focus();
+    if (p.menu === els.settingsMenu) renderSettingsMenu();
+  }
+
+  function onPopoverKey(e) {
+    var p = state.popover;
+    if (!p) return;
+    var items = popoverItems(p.menu);
+    var at = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      var step = e.key === "ArrowDown" ? 1 : -1;
+      if (items.length) items[(at + step + items.length) % items.length].focus();
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      if (items.length) items[e.key === "Home" ? 0 : items.length - 1].focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closePopover(true);
+    } else if (e.key === "Tab") {
+      closePopover(false);
+    }
+  }
+
+  function wirePopover(trigger, menu) {
+    trigger.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (state.popover && state.popover.menu === menu) closePopover(true); else openPopover(trigger, menu);
+    });
+    trigger.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); openPopover(trigger, menu); }
+    });
+    menu.addEventListener("keydown", onPopoverKey);
+  }
+
+  /* ---------- My hunts: card actions ---------- */
+
+  function huntMenu(card, node) {
+    var wrap = el("div", "card-actions");
+    var trigger = el("button", "icon-button card-menu-button");
+    trigger.type = "button";
+    trigger.setAttribute("aria-label", "Actions for " + card.title);
+    trigger.setAttribute("aria-haspopup", "menu");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.title = "Edit, duplicate or delete";
+    trigger.appendChild(icon("more"));
+    var menu = el("div", "popover");
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+    menu.appendChild(menuItem("edit", "Edit", function () { closePopover(false); editHunt(card, false, trigger); }));
+    menu.appendChild(menuItem("copy", "Duplicate", function () { closePopover(false); editHunt(card, true, trigger); }));
+    menu.appendChild(el("div", "popover-sep"));
+    menu.appendChild(menuItem("trash", "Delete", function () { closePopover(false); confirmDelete(node, {
+      text: "Delete “" + card.title + "”? It goes from every platform.",
+      action: "Delete hunt",
+      run: function () { return state.api.delete_hunt(card.hunt_id); },
+      done: function (res) {
+        showToast(res.warnings && res.warnings.length ? "Hunt deleted. " + res.warnings.join(" ") : "Hunt deleted",
+          !!(res.warnings && res.warnings.length));
+      }
+    }); }, "is-danger"));
+    wirePopover(trigger, menu);
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+    return wrap;
+  }
+
+  function editHunt(card, asCopy, trigger) {
+    if (!hasApi("get_hunt")) { showToast("This window can't load hunts for editing", true); return; }
+    var technique = findTechnique(state.techniqueId) || { id: card.technique_id, name: card.technique_id };
+    Promise.resolve(state.api.get_hunt(card.hunt_id)).then(function (res) {
+      if (!res || res.error || !res.hunt) {
+        showToast("Couldn't open the hunt: " + ((res && res.error) || "no data"), true);
+        return;
+      }
+      openEditor({ technique: technique, hunt: res.hunt, asCopy: asCopy, returnFocus: trigger });
+    }, function (err) {
+      showToast("Couldn't open the hunt: " + (err && err.message ? err.message : err), true);
+    });
+  }
+
+  /* Delete, confirmed in place on the card (no browser dialogs). */
+  function confirmDelete(node, opts) {
+    var existing = node.querySelector(".confirm");
+    if (existing) { existing.querySelector(".confirm-cancel").focus(); return; }
+    var bar = el("div", "confirm");
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", opts.action);
+    bar.appendChild(icon("trash"));
+    var msg = el("p", "confirm-text", opts.text);
+    bar.appendChild(msg);
+    var cancel = button("button-ghost confirm-cancel", "close", "Cancel", function () {
+      node.removeChild(bar);
+      var t = node.querySelector(".card-menu-button, .yara-delete");
+      if (t) t.focus();
+    });
+    var go = button("button-danger confirm-go", "trash", opts.action, function () {
+      go.disabled = true;
+      cancel.disabled = true;
+      Promise.resolve(opts.run()).then(function (res) {
+        if (!res || res.error) {
+          go.disabled = false;
+          cancel.disabled = false;
+          msg.textContent = "Couldn't delete: " + ((res && res.error) || "no answer");
+          msg.classList.add("is-error");
+          return;
+        }
+        setPayload(res.payload);
+        opts.done(res);
+      }, function (err) {
+        go.disabled = false;
+        cancel.disabled = false;
+        msg.textContent = "Couldn't delete: " + (err && err.message ? err.message : err);
+        msg.classList.add("is-error");
+      });
+    });
+    bar.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.preventDefault(); cancel.click(); }
+    });
+    bar.appendChild(cancel);
+    bar.appendChild(go);
+    node.appendChild(bar);
+    cancel.focus();
+  }
+
+  /* ---------- YARA ---------- */
+
+  function yaraNotApplicable(techniqueId) {
+    var na = (state.payload && state.payload.yara_not_applicable) || {};
+    return Object.prototype.hasOwnProperty.call(na, techniqueId) ? (na[techniqueId] || "") : null;
+  }
+
+  function loadYara(techniqueId) {
+    var generation = state.generation;
+    if (Object.prototype.hasOwnProperty.call(state.yaraCache, techniqueId)) {
+      return Promise.resolve(state.yaraCache[techniqueId]);
+    }
+    var p;
+    if (hasApi("get_yara")) {
+      p = Promise.resolve().then(function () { return state.api.get_yara(techniqueId); }).then(function (res) {
+        if (res && !Array.isArray(res) && res.error) throw new Error(res.error);
+        if (!Array.isArray(res)) throw new Error("get_yara returned no list");
+        return res;
+      });
+    } else if (state.payload && state.payload.yara) {
+      var rules = state.payload.yara[techniqueId];
+      p = Promise.resolve(Array.isArray(rules) ? rules : []);
+    } else if (!state.api && state.payload && !state.payload.cards) {
+      return new Promise(function () {});  // desktop window before pywebview injects its API
+    } else {
+      p = Promise.resolve([]);
+    }
+    return p.then(function (rules) {
+      if (generation === state.generation) state.yaraCache[techniqueId] = rules;
+      return rules;
+    });
+  }
+
+  var YARA_KW = { rule: 1, "private": 1, global: 1, meta: 1, strings: 1, condition: 1, "import": 1, include: 1,
+    and: 1, or: 1, not: 1, any: 1, all: 1, none: 1, of: 1, them: 1, "for": 1, "in": 1, at: 1, filesize: 1,
+    entrypoint: 1, "true": 1, "false": 1, defined: 1, matches: 1, contains: 1, icontains: 1, startswith: 1,
+    istartswith: 1, endswith: 1, iendswith: 1, iequals: 1 };
+  var YARA_MOD = { wide: 1, ascii: 1, nocase: 1, fullword: 1, xor: 1, base64: 1, base64wide: 1 };
+
+  /* Rule text to spans and text nodes. Every character is emitted exactly once, in order. */
+  function highlightYara(text) {
+    var frag = document.createDocumentFragment();
+    var i = 0, n = text.length, last = "", prevWord = "";
+    function put(cls, j) {
+      var part = text.slice(i, j);
+      frag.appendChild(cls ? el("span", cls, part) : document.createTextNode(part));
+      i = j;
+    }
+    function quoted(open, j) {
+      while (j < n && text[j] !== open && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
+      return Math.min(n, text[j] === open ? j + 1 : j);
+    }
+    while (i < n) {
+      var ch = text[i], nx = text[i + 1], j, m;
+      if (ch === "/" && nx === "/") { j = text.indexOf("\n", i); put("tok-com", j === -1 ? n : j); continue; }
+      if (ch === "/" && nx === "*") { j = text.indexOf("*/", i + 2); put("tok-com", j === -1 ? n : j + 2); continue; }
+      if (ch === "\"") { put("tok-str", quoted("\"", i + 1)); last = "str"; continue; }
+      if (ch === "{" && last === "=") { j = text.indexOf("}", i); put("tok-hex", j === -1 ? n : j + 1); last = "hex"; continue; }
+      if (ch === "/" && (last === "=" || last === "matches")) {
+        j = quoted("/", i + 1);
+        while (j < n && /[is]/.test(text[j])) j++;
+        put("tok-re", j);
+        last = "re";
+        continue;
+      }
+      var rest = text.slice(i, i + 256);
+      if ((ch === "$" || ch === "#" || ch === "@" || (ch === "!" && /[A-Za-z_$]/.test(nx || ""))) &&
+          (m = /^[$#@!][A-Za-z0-9_]*\*?/.exec(rest))) {
+        put("tok-var", i + m[0].length);
+        last = "var";
+        continue;
+      }
+      if ((m = /^[A-Za-z_][A-Za-z0-9_.]*/.exec(rest))) {
+        var w = m[0], cls = null;
+        if (prevWord === "rule" && !YARA_KW[w]) cls = "tok-rule";
+        else if (YARA_KW[w]) cls = "tok-kw";
+        else if (YARA_MOD[w]) cls = "tok-mod";
+        else if (/^\s*\(/.test(text.slice(i + w.length, i + w.length + 8))) cls = "tok-fn";
+        else if (/^\s*=(?!=)/.test(text.slice(i + w.length, i + w.length + 8))) cls = "tok-field";
+        put(cls, i + w.length);
+        last = w;
+        prevWord = w;
+        continue;
+      }
+      if ((m = /^(?:0x[0-9A-Fa-f]+|\d+(?:\.\d+)?(?:KB|MB)?)/.exec(rest))) { put("tok-num", i + m[0].length); last = "num"; continue; }
+      if ((m = /^\s+/.exec(rest))) { put(null, i + m[0].length); continue; }
+      if ((m = /^(?:==|!=|<=|>=|\.\.|[=<>+\-*%&|^~\\:])/.exec(rest))) {
+        put(m[0] === ":" ? "tok-paren" : "tok-op", i + m[0].length);
+        last = m[0];
+        if (m[0] !== ":") prevWord = "";
+        continue;
+      }
+      put(/[(){}\[\],]/.test(ch) ? "tok-paren" : null, i + 1);
+      last = ch;
+      prevWord = "";
+    }
+    return frag;
+  }
+
+  function saveYarFile(rule) {
+    var name = String(rule.name || "rule").replace(/[^A-Za-z0-9_.-]+/g, "_") + ".yar";
+    if (hasApi("save_text")) {
+      Promise.resolve(state.api.save_text(name, rule.text)).then(function (res) {
+        if (res && res.cancelled) return;
+        if (res && res.error) { showToast("Couldn't save the rule: " + res.error, true); return; }
+        showToast("Rule saved" + (res && res.path ? " to " + res.path : ""));
+      }, function (err) { showToast("Couldn't save the rule: " + (err && err.message ? err.message : err), true); });
+    } else {
+      downloadText(name, rule.text, "text/plain");
+    }
+  }
+
+  function metaItem(host, label, value, cls) {
+    var item = el("span", "yara-meta-item" + (cls ? " " + cls : ""));
+    item.appendChild(el("span", "yara-meta-label", label));
+    item.appendChild(el("span", "yara-meta-value", value));
+    host.appendChild(item);
+  }
+
+  function renderYaraCard(rule, technique) {
+    var src = YARA_SOURCES[rule.source] ? rule.source : "curated";
+    var node = el("article", "card yara-card");
+    node.dataset.source = src === "yara-forge" ? "forge" : src;
+    var head = el("header", "card-head");
+    head.appendChild(el("h3", "card-title yara-name", rule.name));
+    var pill = el("span", "pill pill-yara-" + (src === "yara-forge" ? "forge" : src), YARA_SOURCES[src]);
+    pill.title = src === "mine" ? "A rule you added" : src === "curated" ? "Written and reviewed for Artemis"
+      : "From the YARA Forge core set";
+    head.appendChild(pill);
+    if (src === "mine" && hasApi("delete_yara")) {
+      var del = iconButton("trash", "Delete rule " + rule.name, function () {
+        confirmDelete(node, {
+          text: "Delete your rule “" + rule.name + "”?",
+          action: "Delete rule",
+          run: function () { return state.api.delete_yara(technique.id, rule.name); },
+          done: function () { showToast("Rule deleted"); }
+        });
+      });
+      del.classList.add("yara-delete");
+      head.appendChild(del);
+    }
+    node.appendChild(head);
+
+    var meta = el("p", "yara-meta");
+    var unset = src === "mine" ? "not set" : "unknown";
+    metaItem(meta, "Licence", rule.license || unset);
+    metaItem(meta, "Author", rule.author || unset);
+    metaItem(meta, "Mapped by", rule.mapping || "unknown", "is-mapping");
+    node.appendChild(meta);
+
+    if (rule.compiled_ok === false) {
+      var bad = el("div", "unavailable yara-bad");
+      bad.appendChild(icon("alert"));
+      bad.appendChild(el("p", null, "yara-python couldn't compile this rule. Check it before you run it."));
+      node.appendChild(bad);
+    }
+
+    var text = rule.text || "";
+    var wrap = el("div", "query-block");
+    var bar = el("div", "query-bar");
+    bar.appendChild(el("span", "lang-badge lang-yara", "YARA"));
+    var lines = text ? text.split("\n").length : 0;
+    bar.appendChild(el("span", "query-meta", plural(lines, "line")));
+    var copy = button("button-ghost copy-button", "copy", "Copy", function () { copyWithFeedback(copy, text, "copy", "Copy"); });
+    copy.setAttribute("aria-label", "Copy rule " + rule.name);
+    bar.appendChild(copy);
+    var save = button("button-ghost", "download", "Save .yar", function () { saveYarFile(rule); });
+    save.setAttribute("aria-label", "Save rule " + rule.name + " as a .yar file");
+    bar.appendChild(save);
+    wrap.appendChild(bar);
+    var pre = el("pre", "query yara-code");
+    pre.tabIndex = 0;
+    pre.setAttribute("aria-label", "YARA rule " + rule.name);
+    var code = el("code");
+    code.appendChild(highlightYara(text));
+    pre.appendChild(code);
+    wrap.appendChild(pre);
+    node.appendChild(wrap);
+
+    var foot = el("footer", "card-foot yara-foot");
+    foot.appendChild(icon("scan"));
+    foot.appendChild(el("span", "yara-run", YARA_RUN_WITH));
+    if (rule.reference) {
+      var ref = el("span", "yara-ref mono", rule.reference);
+      ref.title = "Reference (plain text; the app is offline)";
+      foot.appendChild(ref);
+    }
+    node.appendChild(foot);
+    return node;
+  }
+
+  function yaraEmpty(technique) {
+    var reason = yaraNotApplicable(technique.id);
+    var box = el("div", "yara-empty" + (reason !== null ? " is-na" : ""));
+    box.appendChild(icon(reason !== null ? "block" : "scan"));
+    var body = el("div", "yara-empty-body");
+    body.appendChild(el("p", "yara-empty-title", reason !== null ? YARA_NA_TEXT : YARA_EMPTY_TEXT));
+    if (reason) body.appendChild(el("p", "yara-empty-text", "For " + technique.id + ": " + reason + "."));
+    else if (reason === null) {
+      body.appendChild(el("p", "yara-empty-text", hasApi("save_yara")
+        ? "Add a rule you trust for " + technique.id + " and it shows here on every platform."
+        : "Nothing in the curated set or YARA Forge maps to " + technique.id + "."));
+    }
+    box.appendChild(body);
+    return box;
+  }
+
+  function yaraSection(technique, onLoaded) {
+    var section = el("section", "yara-section");
+    section.setAttribute("aria-labelledby", "yara-title");
+    var head = el("div", "yara-head");
+    var h = el("h2", "section-title yara-title");
+    h.id = "yara-title";
+    h.appendChild(document.createTextNode("YARA"));
+    var count = el("span", "yara-count", String(yaraCount(technique.id)));
+    h.appendChild(count);
+    head.appendChild(h);
+    head.appendChild(el("span", "cards-sub", "File and memory rules · the same on every platform"));
+    if (hasApi("save_yara")) {
+      var add = button("button-mine add-yara", "plus", "Add YARA", function () { openYaraEditor(technique, add); });
+      add.title = "Add your own YARA rule for " + technique.id;
+      head.appendChild(add);
+    }
+    section.appendChild(head);
+    var body = el("div", "yara-body");
+    body.appendChild(el("p", "loading", "Loading YARA rules…"));
+    section.appendChild(body);
+    var token = state.detailToken;
+    function fill() {
+      loadYara(technique.id).then(function (rules) {
+        if (token !== state.detailToken) return;
+        body.textContent = "";
+        count.textContent = String(rules.length);
+        if (onLoaded) onLoaded(rules);
+        if (!rules.length) { body.appendChild(yaraEmpty(technique)); return; }
+        var listNode = el("div", "cards");
+        rules.forEach(function (r) { listNode.appendChild(renderYaraCard(r, technique)); });
+        body.appendChild(listNode);
+      }, function (err) {
+        if (token !== state.detailToken) return;
+        body.textContent = "";
+        var box = el("div", "load-error");
+        box.setAttribute("role", "alert");
+        box.appendChild(icon("alert"));
+        var b = el("div", "load-error-body");
+        if (onLoaded) onLoaded(null);
+        b.appendChild(el("p", "load-error-title", "Couldn't load YARA rules"));
+        b.appendChild(el("p", "load-error-text", (err && err.message ? err.message + ". " : "") + "This doesn't mean there are none."));
+        box.appendChild(b);
+        box.appendChild(button("", "retry", "Retry", function () {
+          body.textContent = "";
+          body.appendChild(el("p", "loading", "Loading YARA rules…"));
+          fill();
+        }));
+        body.appendChild(box);
+      });
+    }
+    fill();
+    return section;
+  }
+
+  /* ---------- Sigma ---------- */
+
+  function sigmaEmptyText(technique) {
+    var p = state.payload || {};
+    var empty = p.sigma_empty || {};
+    if (Object.prototype.hasOwnProperty.call(empty, technique.id)) return empty[technique.id];
+    var na = p.sigma_not_applicable || {};
+    if (Object.prototype.hasOwnProperty.call(na, technique.id)) return SIGMA_NA_PREFIX + na[technique.id];
+    var platforms = technique.platforms || [];
+    return platforms.length && platforms.indexOf("Windows") === -1 ? SIGMA_NO_WINDOWS_TEXT : SIGMA_EMPTY_TEXT;
+  }
+
+  function sigmaReasons(techniqueId) {
+    var r = (state.payload && state.payload.sigma_reasons) || {};
+    return Array.isArray(r[techniqueId]) ? r[techniqueId] : [];
+  }
+
+  function sigmaMapping(rule, techniqueId) {
+    var m = rule.mapping || {};
+    if (m[techniqueId]) return m[techniqueId];
+    var keys = Object.keys(m);
+    return keys.length ? m[keys[0]] : "";
+  }
+
+  // A mine rule written by Artemis from a built-once hunt: change it through the hunt, not here.
+  function fromHunt(rule) { return rule.from_hunt === true; }
+
+  function sigmaEditable(rule) { return rule.source === "mine" && !fromHunt(rule) && hasApi("save_sigma"); }
+
+  /* The exported page has no API: rules come from payload.rules_embedded, filed by catalog-resolved id. */
+  function embeddedSigma(techniqueId) {
+    var rows = (state.payload && state.payload.rules_embedded && state.payload.rules_embedded.sigma) || [];
+    var out = rows.filter(function (r) {
+      return ((r.resolved_techniques && r.resolved_techniques.length ? r.resolved_techniques : r.techniques) || [])
+        .indexOf(techniqueId) !== -1;
+    });
+    return out.sort(function (a, b) {
+      var ra = SIGMA_RANK[a.source] === undefined ? 3 : SIGMA_RANK[a.source];
+      var rb = SIGMA_RANK[b.source] === undefined ? 3 : SIGMA_RANK[b.source];
+      var ta = String(a.title || "").toLowerCase(), tb = String(b.title || "").toLowerCase();
+      return ra - rb || (ta < tb ? -1 : ta > tb ? 1 : 0);
+    });
+  }
+
+  function loadSigma(techniqueId) {
+    var generation = state.generation;
+    if (Object.prototype.hasOwnProperty.call(state.sigmaCache, techniqueId)) {
+      return Promise.resolve(state.sigmaCache[techniqueId]);
+    }
+    var p;
+    if (hasApi("get_technique_sigma")) {
+      p = Promise.resolve().then(function () { return state.api.get_technique_sigma(techniqueId); }).then(function (res) {
+        if (res && !Array.isArray(res) && res.error) throw new Error(res.error);
+        if (!Array.isArray(res)) throw new Error("get_technique_sigma returned no list");
+        return res;
+      });
+    } else if (state.payload && state.payload.rules_embedded) {
+      p = Promise.resolve(embeddedSigma(techniqueId));
+    } else if (!state.api && state.payload && !state.payload.cards) {
+      return new Promise(function () {});  // desktop window before pywebview injects its API
+    } else {
+      p = Promise.resolve([]);
+    }
+    return p.then(function (rules) {
+      if (generation === state.generation) state.sigmaCache[techniqueId] = rules;
+      return rules;
+    });
+  }
+
+  var SIGMA_COND_WORDS = { and: 1, or: 1, not: 1, of: 1, all: 1, them: 1 };
+
+  /* Sigma YAML to spans and text nodes, line by line: keys, |modifiers, strings, numbers, comments.
+     Every character is emitted exactly once, in order (CR included), so the text stays byte-exact. */
+  function highlightSigma(text) {
+    var frag = document.createDocumentFragment();
+    function put(cls, part) {
+      if (!part) return;
+      frag.appendChild(cls ? el("span", cls, part) : document.createTextNode(part));
+    }
+    function commentAt(s) {
+      // '#' that starts a comment: at the start or after whitespace, outside quotes.
+      var q = "";
+      for (var k = 0; k < s.length; k++) {
+        var c = s[k];
+        if (q) { if (c === q) q = ""; continue; }
+        if (c === "'" || c === "\"") { if (k === 0 || /[\s\[,{:-]/.test(s[k - 1])) q = c; continue; }
+        if (c === "#" && (k === 0 || /\s/.test(s[k - 1]))) return k;
+      }
+      return -1;
+    }
+    function value(v, key) {
+      var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(v);
+      put(null, m[1]);
+      var core = m[2];
+      if (!core) { put(null, m[3]); return; }
+      if (/^(['"]).*\1$/.test(core) && core.length > 1) put("tok-str", core);
+      else if (/^-?\d+(?:\.\d+)?$/.test(core)) put("tok-num", core);
+      else if (/^(?:true|false|null|~)$/i.test(core)) put("tok-kw", core);
+      else if (/^[|>][+-]?$/.test(core) || /^[\[\]{}]$/.test(core)) put("tok-paren", core);
+      else if (key === "condition") {
+        core.split(/(\s+|[()])/).forEach(function (w) {
+          if (!w) return;
+          put(SIGMA_COND_WORDS[w.toLowerCase()] ? "tok-bool" : /^[()]$/.test(w) ? "tok-paren"
+            : /^\s+$/.test(w) ? null : /^\d+$/.test(w) ? "tok-num" : "tok-field", w);
+        });
+      } else put("tok-val", core);
+      put(null, m[3]);
+    }
+    var lines = text.split("\n");
+    var lastKey = "";
+    lines.forEach(function (raw, idx) {
+      var line = raw, cr = "";
+      if (line.charAt(line.length - 1) === "\r") { cr = "\r"; line = line.slice(0, -1); }
+      var cAt = commentAt(line);
+      var body = cAt === -1 ? line : line.slice(0, cAt);
+      var comment = cAt === -1 ? "" : line.slice(cAt);
+      var m = /^(\s*)((?:-\s+)*)/.exec(body);
+      put(null, m[1]);
+      if (m[2]) put("tok-op", m[2]);
+      var rest = body.slice(m[0].length);
+      var km = /^([^\s'"#{\[][^:]*?):(?=\s|$)/.exec(rest);
+      if (km) {
+        var parts = km[1].split("|");
+        put("tok-field", parts[0]);
+        for (var k = 1; k < parts.length; k++) put("tok-mod", "|" + parts[k]);
+        put("tok-op", ":");
+        lastKey = parts[0];
+        value(rest.slice(km[0].length), parts[0]);
+      } else {
+        value(rest, m[2] ? lastKey + "-item" : lastKey);
+      }
+      put("tok-com", comment);
+      put(null, cr + (idx < lines.length - 1 ? "\n" : ""));
+    });
+    return frag;
+  }
+
+  function sigmaFileName(rule) {
+    var stem = String(rule.rule_id || rule.title || "sigma-rule").replace(/[^A-Za-z0-9_.-]+/g, "_").replace(/^[._]+/, "");
+    if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(stem.split(".")[0])) stem = "_" + stem;
+    return (stem || "sigma-rule") + ".yml";
+  }
+
+  function saveYmlFile(rule) {
+    var name = sigmaFileName(rule);
+    if (hasApi("save_text")) {
+      Promise.resolve(state.api.save_text(name, rule.text)).then(function (res) {
+        if (res && res.cancelled) return;
+        if (res && res.error) { showToast("Couldn't save the rule: " + res.error, true); return; }
+        showToast("Rule saved" + (res && res.path ? " to " + res.path : ""));
+      }, function (err) { showToast("Couldn't save the rule: " + (err && err.message ? err.message : err), true); });
+    } else {
+      downloadText(name, rule.text, "application/yaml");
+    }
+  }
+
+  /* 12 dots, one per platform, grouped Kaspersky | SIEM; the header platform is ringed. */
+  function sigmaStrip(conversion) {
+    var conv = conversion || {};
+    var strip = el("div", "sigma-strip");
+    var dots = el("span", "strip-dots");
+    var ok = 0, total = 0, yes = [], no = [];
+    groupedVersions().forEach(function (g) {
+      var grp = el("span", "strip-group");
+      grp.appendChild(el("span", "strip-label", g.id === "siem" ? "SIEM" : "Kaspersky"));
+      g.items.forEach(function (v) {
+        var c = conv[v.id];
+        var good = !!(c && c.ok);
+        total++;
+        if (good) { ok++; yes.push(v.label); } else no.push(v.label + " (" + ((c && c.reason) || "no query") + ")");
+        var dot = el("span", "strip-dot " + (good ? "is-ok" : "is-no") + (v.id === state.versionId ? " is-current" : ""));
+        dot.title = v.label + ": " + (good ? "converts" : ((c && c.reason) || "no query"));
+        grp.appendChild(dot);
+      });
+      dots.appendChild(grp);
+    });
+    dots.setAttribute("role", "img");
+    dots.setAttribute("aria-label", "Converts on " + ok + " of " + total + " platforms" +
+      (yes.length ? ": " + yes.join(", ") : "") + (no.length ? ". Not on " + no.join("; ") : ""));
+    strip.appendChild(dots);
+    var sum = el("span", "strip-sum");
+    sum.appendChild(el("strong", null, ok + "/" + total));
+    sum.appendChild(document.createTextNode(" platforms"));
+    strip.appendChild(sum);
+    var cur = currentVersion();
+    var here = cur && conv[cur.id];
+    if (cur && !(here && here.ok)) {
+      strip.appendChild(el("span", "strip-here", "Not on " + cur.label + ": " + ((here && here.reason) || "no query")));
+    }
+    return strip;
+  }
+
+  function sigmaMenu(opts) {
+    var wrap = el("div", "card-actions");
+    var trigger = el("button", "icon-button card-menu-button");
+    trigger.type = "button";
+    trigger.setAttribute("aria-label", "Actions for Sigma rule " + opts.title);
+    trigger.setAttribute("aria-haspopup", "menu");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.title = opts.duplicate ? "Edit, duplicate or delete" : "Edit or delete your Sigma rule";
+    trigger.appendChild(icon("more"));
+    var menu = el("div", "popover");
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+    menu.appendChild(menuItem("edit", "Edit", function () { closePopover(false); editSigma(opts.ruleId, false, trigger); }));
+    if (opts.duplicate) {
+      menu.appendChild(menuItem("copy", "Duplicate", function () { closePopover(false); editSigma(opts.ruleId, true, trigger); }));
+    }
+    menu.appendChild(el("div", "popover-sep"));
+    menu.appendChild(menuItem("trash", "Delete", function () { closePopover(false); confirmDelete(opts.node, {
+      text: "Delete your Sigma rule “" + opts.title + "”? It goes from every technique and platform.",
+      action: "Delete rule",
+      run: function () { return state.api.delete_sigma(opts.ruleId); },
+      done: function () { showToast("Sigma rule deleted"); }
+    }); }, "is-danger"));
+    wirePopover(trigger, menu);
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+    return wrap;
+  }
+
+  function editSigma(ruleId, asCopy, trigger, onTechnique) {
+    if (!hasApi("get_sigma")) { showToast("This window can't load Sigma rules for editing", true); return; }
+    var technique = onTechnique || findTechnique(state.techniqueId);
+    Promise.resolve(state.api.get_sigma(ruleId)).then(function (res) {
+      if (!res || res.error || !res.rule) {
+        showToast("Couldn't open the Sigma rule: " + ((res && res.error) || "no data"), true);
+        return;
+      }
+      openSigmaEditor({ technique: technique, rule: res.rule, asCopy: asCopy, returnFocus: trigger });
+    }, function (err) {
+      showToast("Couldn't open the Sigma rule: " + (err && err.message ? err.message : err), true);
+    });
+  }
+
+  function renderSigmaCard(rule, technique) {
+    var src = SIGMA_SOURCES[rule.source] ? rule.source : "generated";
+    var node = el("article", "card sigma-card");
+    node.dataset.source = src;
+    var head = el("header", "card-head");
+    head.appendChild(el("h3", "card-title sigma-name", rule.title || rule.rule_id || "Untitled rule"));
+    var pill = el("span", "pill pill-sigma-" + src, SIGMA_SOURCES[src]);
+    pill.title = src === "mine" ? (fromHunt(rule) ? "Written by Artemis from your built-once hunt" : "A Sigma rule you added")
+      : src === "sigmahq" ? "From the SigmaHQ rule set (DRL 1.1)" : "Written by Artemis from a curated detection";
+    head.appendChild(pill);
+    if (sigmaEditable(rule) && rule.rule_id) {
+      head.appendChild(sigmaMenu({ ruleId: rule.rule_id, title: rule.title || rule.rule_id, node: node, duplicate: true }));
+    }
+    node.appendChild(head);
+
+    var meta = el("p", "yara-meta sigma-meta");
+    var unset = "not stated";
+    var level = String(rule.level || "").toLowerCase();
+    metaItem(meta, "Level", rule.level || unset, LEVELS[level] ? "level-" + level : "");
+    metaItem(meta, "Status", rule.status || unset);
+    metaItem(meta, "Author", rule.author || unset);
+    metaItem(meta, "Licence", rule.license || unset);
+    metaItem(meta, "Mapped by", sigmaMapping(rule, technique.id) || "unknown", "is-mapping");
+    node.appendChild(meta);
+
+    if (rule.convert_error) {
+      var bad = el("div", "unavailable sigma-skip");
+      bad.appendChild(icon("block"));
+      var bp = el("p");
+      bp.appendChild(el("strong", null, "No query conversion. "));
+      bp.appendChild(document.createTextNode(rule.convert_error));
+      bad.appendChild(bp);
+      node.appendChild(bad);
+    } else {
+      node.appendChild(sigmaStrip(rule.conversion));
+    }
+
+    if (typeof rule.text === "string") {
+      var text = rule.text;
+      var wrap = el("div", "query-block");
+      var bar = el("div", "query-bar");
+      bar.appendChild(el("span", "lang-badge lang-sigma", "Sigma"));
+      bar.appendChild(el("span", "query-meta", plural(text ? text.split("\n").length : 0, "line")));
+      var copy = button("button-ghost copy-button", "copy", "Copy", function () { copyWithFeedback(copy, text, "copy", "Copy"); });
+      copy.setAttribute("aria-label", "Copy Sigma rule " + (rule.title || ""));
+      bar.appendChild(copy);
+      var save = button("button-ghost", "download", "Download .yml", function () { saveYmlFile(rule); });
+      save.setAttribute("aria-label", "Download Sigma rule " + (rule.title || "") + " as a .yml file");
+      bar.appendChild(save);
+      wrap.appendChild(bar);
+      var pre = el("pre", "query sigma-code");
+      pre.tabIndex = 0;
+      pre.setAttribute("aria-label", "Sigma rule " + (rule.title || ""));
+      var code = el("code");
+      code.appendChild(highlightSigma(text));
+      pre.appendChild(code);
+      wrap.appendChild(pre);
+      node.appendChild(wrap);
+    } else {
+      var miss = el("p", "sigma-missing");
+      miss.appendChild(icon("file"));
+      miss.appendChild(el("span", null, SIGMA_TEXT_MISSING));
+      node.appendChild(miss);
+    }
+
+    // The id is in the YAML when the text is shown; without it (an export without rule text) say it here.
+    var showId = typeof rule.text !== "string";
+    if (showId || rule.reference) {
+      var foot = el("footer", "card-foot sigma-foot");
+      if (showId) {
+        foot.appendChild(el("span", null, "id "));
+        foot.appendChild(el("span", "mono sigma-id", rule.rule_id || "none"));
+      }
+      if (rule.reference) {
+        var ref = el("span", "yara-ref mono", rule.reference);
+        ref.title = "Reference (plain text; the app is offline)";
+        foot.appendChild(ref);
+      }
+      node.appendChild(foot);
+    }
+    return node;
+  }
+
+  function sigmaEmpty(technique) {
+    var text = sigmaEmptyText(technique);
+    var na = text !== SIGMA_EMPTY_TEXT;
+    var box = el("div", "yara-empty sigma-empty" + (na ? " is-na" : ""));
+    box.appendChild(icon(na ? "block" : "file"));
+    var body = el("div", "yara-empty-body");
+    body.appendChild(el("p", "yara-empty-title", text));
+    if (!na) {
+      body.appendChild(el("p", "yara-empty-text", hasApi("save_sigma")
+        ? "Add a Sigma rule you trust for " + technique.id + "; Artemis converts it for every platform it can."
+        : "Nothing in SigmaHQ or the curated detections maps to " + technique.id + " in this file."));
+    }
+    box.appendChild(body);
+    return box;
+  }
+
+  function sigmaSection(technique, onLoaded) {
+    var section = el("section", "yara-section sigma-section");
+    section.setAttribute("aria-labelledby", "sigma-title");
+    var head = el("div", "yara-head");
+    var h = el("h2", "section-title yara-title");
+    h.id = "sigma-title";
+    h.appendChild(document.createTextNode("Sigma"));
+    var count = el("span", "yara-count sigma-count", String(sigmaCount(technique.id)));
+    h.appendChild(count);
+    head.appendChild(h);
+    head.appendChild(el("span", "cards-sub", "Detection rules in Sigma YAML · the same on every platform"));
+    if (hasApi("save_sigma")) {
+      var add = button("button-mine add-sigma", "plus", "Add Sigma", function () {
+        openSigmaEditor({ technique: technique, returnFocus: add });
+      });
+      add.title = "Add your own Sigma rule for " + technique.id;
+      head.appendChild(add);
+    }
+    section.appendChild(head);
+    var body = el("div", "yara-body");
+    body.appendChild(el("p", "loading", "Loading Sigma rules…"));
+    section.appendChild(body);
+    var reasons = sigmaReasons(technique.id);
+    if (reasons.length) {
+      var rs = el("div", "sigma-reasons");
+      rs.appendChild(el("p", "sigma-reasons-title", "Not written as Sigma"));
+      var ul = el("ul");
+      reasons.forEach(function (r) { ul.appendChild(el("li", null, r)); });
+      rs.appendChild(ul);
+      section.appendChild(rs);
+    }
+    var token = state.detailToken;
+    function fill() {
+      loadSigma(technique.id).then(function (rules) {
+        if (token !== state.detailToken) return;
+        body.textContent = "";
+        count.textContent = String(rules.length);
+        if (onLoaded) onLoaded(rules);
+        if (!rules.length) { body.appendChild(sigmaEmpty(technique)); return; }
+        var listNode = el("div", "cards");
+        rules.forEach(function (r) { listNode.appendChild(renderSigmaCard(r, technique)); });
+        body.appendChild(listNode);
+      }, function (err) {
+        if (token !== state.detailToken) return;
+        body.textContent = "";
+        var box = el("div", "load-error");
+        box.setAttribute("role", "alert");
+        box.appendChild(icon("alert"));
+        var b = el("div", "load-error-body");
+        if (onLoaded) onLoaded(null);
+        b.appendChild(el("p", "load-error-title", "Couldn't load Sigma rules"));
+        b.appendChild(el("p", "load-error-text", (err && err.message ? err.message + ". " : "") + "This doesn't mean there are none."));
+        box.appendChild(b);
+        box.appendChild(button("", "retry", "Retry", function () {
+          body.textContent = "";
+          body.appendChild(el("p", "loading", "Loading Sigma rules…"));
+          fill();
+        }));
+        body.appendChild(box);
+      });
+    }
+    fill();
+    return section;
+  }
+
+  /* ---------- Modals: shared ---------- */
+
+  function focusables(root) {
+    return Array.prototype.slice.call(root.querySelectorAll(
+      "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")).filter(function (n) {
+      return !n.disabled && n.tabIndex !== -1 && n.getClientRects().length > 0 && !n.closest("[hidden]");
+    });
+  }
+
+  function trapTab(dialog, e) {
+    if (e.key !== "Tab") return;
+    var f = focusables(dialog);
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function showDialog(d) {
+    if (typeof d.showModal === "function") { if (!d.open) d.showModal(); }
+    else d.setAttribute("open", "");
+  }
+
+  function hideDialog(d) {
+    if (typeof d.close === "function" && d.open) d.close(); else d.removeAttribute("open");
+  }
+
+  function modalOpen() {
+    return !!((els.editor && els.editor.open) || (els.yaraEditor && els.yaraEditor.open) ||
+      (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open));
+  }
+
+  function modalHead(idText, technique, titleText, onClose) {
+    var head = el("header", "modal-head");
+    var titles = el("div", "modal-titles");
+    var kicker = el("p", "modal-kicker");
+    if (typeof technique === "string") {
+      kicker.appendChild(el("span", "modal-tech", technique));
+    } else if (technique && technique.id) {
+      kicker.appendChild(el("span", "detail-id", technique.id));
+      kicker.appendChild(el("span", "modal-tech", technique.name));
+    } else {
+      kicker.appendChild(el("span", "modal-tech", "Rules library"));   // opened from the Rules view
+    }
+    titles.appendChild(kicker);
+    var h = el("h2", "modal-title", titleText);
+    h.id = idText;
+    titles.appendChild(h);
+    head.appendChild(titles);
+    head.appendChild(iconButton("close", "Close", onClose));
+    return head;
+  }
+
+  function field(labelText, control, hint) {
+    var wrap = el("div", "field");
+    var id = "f-" + Math.random().toString(36).slice(2, 9);
+    control.id = id;
+    var label = el("label", "field-label", labelText);
+    label.htmlFor = id;
+    wrap.appendChild(label);
+    wrap.appendChild(control);
+    if (hint) wrap.appendChild(el("p", "field-hint", hint));
+    var err = el("p", "field-error");
+    err.id = id + "-err";
+    err.hidden = true;
+    wrap.appendChild(err);
+    control._err = err;
+    return wrap;
+  }
+
+  function setFieldError(control, message) {
+    var err = control._err;
+    if (!err) return;
+    err.textContent = message || "";
+    err.hidden = !message;
+    if (message) {
+      control.setAttribute("aria-invalid", "true");
+      control.setAttribute("aria-describedby", err.id);
+    } else {
+      control.removeAttribute("aria-invalid");
+      control.removeAttribute("aria-describedby");
+    }
+  }
+
+  /* ---------- Hunt editor ---------- */
+
+  var OPS = [
+    { id: "equals", label: "equals", mod: "" },
+    { id: "contains", label: "contains", mod: "contains" },
+    { id: "startswith", label: "starts with", mod: "startswith" },
+    { id: "endswith", label: "ends with", mod: "endswith" }
+  ];
+  var OP_BY_MOD = { "": "equals", contains: "contains", startswith: "startswith", endswith: "endswith" };
+  var ed = null;
+
+  function vocabulary() {
+    var v = (state.payload && state.payload.vocabulary) || {};
+    return { fields: v.fields || [], kinds: v.event_kinds || [] };
+  }
+
+  function newRow() { return { field: "", op: "contains", values: [], pending: "" }; }
+
+  function rowFilled(r) { return !!(r.field || r.values.length || r.pending); }
+
+  function rowValues(r) {
+    var vals = r.values.slice();
+    if (r.pending && vals.indexOf(r.pending) === -1) vals.push(r.pending);
+    return vals;
+  }
+
+  function buildDetection() {
+    var det = {}, names = [], nots = [];
+    function sel(r) {
+      var o = {};
+      var vals = rowValues(r);
+      var op = OPS.filter(function (x) { return x.id === r.op; })[0] || OPS[0];
+      o[r.field + (op.mod ? "|" + op.mod : "")] = vals.length === 1 ? vals[0] : vals;
+      return o;
+    }
+    ed.conds.filter(rowFilled).forEach(function (r, k) { var n = "match" + (k + 1); det[n] = sel(r); names.push(n); });
+    ed.excl.filter(rowFilled).forEach(function (r, k) { var n = "exclude" + (k + 1); det[n] = sel(r); nots.push(n); });
+    det.condition = names.join(" and ") + nots.map(function (n) { return " and not " + n; }).join("");
+    return det;
+  }
+
+  /* Detection block -> rows. `lossy` when the builder can't say it the same way (the block is kept unless rows change). */
+  function parseDetection(block) {
+    var out = { conds: [], excl: [], lossy: false };
+    if (!block || typeof block !== "object") { out.lossy = true; return out; }
+    var cond = String(block.condition || "");
+    var toks = cond.split(/\s+/).filter(Boolean);
+    var negated = {};
+    for (var k = 0; k < toks.length; k++) if (toks[k] === "not" && toks[k + 1]) negated[toks[k + 1]] = 1;
+    Object.keys(block).forEach(function (name) {
+      if (name === "condition") return;
+      var s = block[name];
+      if (!s || typeof s !== "object" || Array.isArray(s)) { out.lossy = true; return; }
+      var keys = Object.keys(s);
+      if (negated[name] && keys.length > 1) out.lossy = true;
+      keys.forEach(function (key) {
+        var parts = key.split("|");
+        var mod = parts.slice(1);
+        if (mod.length > 1 || (mod.length === 1 && !Object.prototype.hasOwnProperty.call(OP_BY_MOD, mod[0]))) out.lossy = true;
+        var v = s[key];
+        var values = (Array.isArray(v) ? v : [v]).map(String);
+        (negated[name] ? out.excl : out.conds).push({ field: parts[0], op: OP_BY_MOD[mod[0] || ""] || "equals",
+          values: values, pending: "" });
+      });
+    });
+    if (!out.lossy) {
+      var saved = ed;
+      ed = { conds: out.conds, excl: out.excl };
+      var again = buildDetection();
+      ed = saved;
+      // Exact round trip only: anything the builder would rewrite is kept as stored until rows change.
+      if (JSON.stringify(again) !== JSON.stringify(block)) out.lossy = true;
+    }
+    return out;
+  }
+
+  function editorVersions() {
+    return groupedVersions();
+  }
+
+  function openEditor(opts) {
+    var h = opts.hunt || null;
+    var editing = !!(h && !opts.asCopy);
+    ed = {
+      technique: opts.technique, editing: editing, asCopy: !!opts.asCopy,
+      huntId: editing ? h.hunt_id : null, modified: editing ? (h.modified || null) : null,
+      // Duplicate clears author: the copy is the current user's (the server fills it in).
+      created: editing ? (h.created || null) : null, author: editing ? (h.author || null) : null,
+      mode: h && h.mode === "build" ? "build" : "raw",
+      title: h ? (opts.asCopy ? h.title + " (copy)" : h.title) : "",
+      description: h ? (h.description || "") : "", fp: h ? (h.false_positives || "") : "",
+      raw: {}, checked: {}, event: "", conds: [], excl: [], orig: null, touched: false,
+      dirty: !!opts.asCopy, seq: 0, timer: null, saving: false,
+      returnFocus: opts.returnFocus || document.activeElement, dom: {}
+    };
+    if (h && h.mode === "raw") {
+      Object.keys(h.raw_queries || {}).forEach(function (k) { ed.raw[k] = h.raw_queries[k]; ed.checked[k] = true; });
+    } else if (!h && state.versionId) {
+      ed.checked[state.versionId] = true;
+    }
+    if (h && h.mode === "build") {
+      ed.event = h.event || "";
+      var parsed = parseDetection(h.detection);
+      ed.conds = parsed.conds;
+      ed.excl = parsed.excl;
+      if (parsed.lossy) ed.orig = { event: h.event, detection: h.detection };
+    }
+    if (!ed.conds.length) ed.conds.push(newRow());
+    renderEditor();
+    showDialog(els.editor);
+    ed.dom.title.focus();
+    if (ed.mode === "build") schedulePreview(0);
+  }
+
+  function markDirty() { if (ed) { ed.dirty = true; hideDiscard(); } }
+
+  function renderEditor() {
+    var d = els.editor;
+    d.textContent = "";
+    var titleText = ed.editing ? "Edit hunt" : ed.asCopy ? "Duplicate hunt" : "Add hunt";
+    d.appendChild(modalHead("editor-title", ed.technique, titleText, function () { requestCloseEditor(); }));
+
+    var tabs = el("div", "tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "How to write the hunt");
+    [["raw", "Paste query", "One query per platform, saved exactly as you paste it"],
+     ["build", "Build once", "Describe the logic once; Artemis writes it for every platform"]].forEach(function (t) {
+      var b = el("button", "tab");
+      b.type = "button";
+      b.id = "editor-tab-" + t[0];
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-controls", "editor-panel-" + t[0]);
+      b.dataset.mode = t[0];
+      b.appendChild(el("span", "tab-label", t[1]));
+      b.appendChild(el("span", "tab-sub", t[2]));
+      b.addEventListener("click", function () { setEditorMode(t[0], true); });
+      tabs.appendChild(b);
+    });
+    tabs.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
+      e.preventDefault();
+      var next = (e.key === "ArrowLeft" || e.key === "Home") ? "raw" : "build";
+      setEditorMode(next, true);
+    });
+    d.appendChild(tabs);
+    ed.dom.tabs = tabs;
+
+    var body = el("div", "modal-body");
+    var fields = el("div", "editor-fields");
+    var title = el("input", "input");
+    title.type = "text";
+    title.value = ed.title;
+    title.autocomplete = "off";
+    title.spellcheck = false;
+    title.placeholder = "What this hunt finds";
+    title.addEventListener("input", function () { ed.title = title.value; setFieldError(title, ""); markDirty(); });
+    fields.appendChild(field("Title", title));
+    ed.dom.title = title;
+    var pair = el("div", "field-pair");
+    var desc = el("textarea", "input textarea-short");
+    desc.rows = 2;
+    desc.value = ed.description;
+    desc.placeholder = "What the query looks for and why it matters";
+    desc.addEventListener("input", function () { ed.description = desc.value; markDirty(); });
+    pair.appendChild(field("Description", desc));
+    var fp = el("textarea", "input textarea-short");
+    fp.rows = 2;
+    fp.value = ed.fp;
+    fp.placeholder = "Admin tools, installers, known jobs";
+    fp.addEventListener("input", function () { ed.fp = fp.value; markDirty(); });
+    pair.appendChild(field("False positives", fp));
+    fields.appendChild(pair);
+    body.appendChild(fields);
+
+    var rawPanel = el("section", "tab-panel raw-panel");
+    rawPanel.id = "editor-panel-raw";
+    rawPanel.setAttribute("role", "tabpanel");
+    rawPanel.setAttribute("aria-labelledby", "editor-tab-raw");
+    body.appendChild(rawPanel);
+    ed.dom.rawPanel = rawPanel;
+    renderRawPanel();
+
+    var buildPanel = el("section", "tab-panel build-panel");
+    buildPanel.id = "editor-panel-build";
+    buildPanel.setAttribute("role", "tabpanel");
+    buildPanel.setAttribute("aria-labelledby", "editor-tab-build");
+    body.appendChild(buildPanel);
+    ed.dom.buildPanel = buildPanel;
+    renderBuildPanel();
+    d.appendChild(body);
+
+    var foot = el("footer", "modal-foot");
+    var discard = el("div", "discard");
+    discard.hidden = true;
+    discard.appendChild(el("span", "discard-text", "Discard your changes?"));
+    var keep = button("button-ghost", "edit", "Keep editing", function () { hideDiscard(); ed.dom.title.focus(); });
+    discard.appendChild(keep);
+    discard.appendChild(button("button-danger", "close", "Discard", function () { closeEditor(); }));
+    foot.appendChild(discard);
+    ed.dom.discard = discard;
+    ed.dom.keep = keep;
+    var formErr = el("p", "form-error");
+    formErr.setAttribute("role", "alert");
+    formErr.hidden = true;
+    foot.appendChild(formErr);
+    ed.dom.formErr = formErr;
+    var actions = el("div", "modal-actions");
+    actions.appendChild(button("", "close", "Cancel", function () { requestCloseEditor(); }));
+    var save = button("button-primary editor-save", "check", ed.editing ? "Save changes" : "Save hunt", saveEditor);
+    actions.appendChild(save);
+    ed.dom.save = save;
+    foot.appendChild(actions);
+    d.appendChild(foot);
+    setEditorMode(ed.mode, false);
+  }
+
+  function setEditorMode(mode, focusTab) {
+    if (ed.mode !== mode) markDirty();
+    ed.mode = mode;
+    Array.prototype.forEach.call(ed.dom.tabs.children, function (t) {
+      var on = t.dataset.mode === mode;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+      if (on && focusTab) t.focus();
+    });
+    ed.dom.rawPanel.hidden = mode !== "raw";
+    ed.dom.buildPanel.hidden = mode !== "build";
+    els.editor.classList.toggle("is-build", mode === "build");
+    if (mode === "build") schedulePreview(0);
+  }
+
+  function renderRawPanel() {
+    var panel = ed.dom.rawPanel;
+    panel.textContent = "";
+    var picks = el("div", "platform-picks");
+    picks.setAttribute("role", "group");
+    picks.setAttribute("aria-label", "Platforms");
+    editorVersions().forEach(function (g) {
+      var grp = el("fieldset", "pick-group");
+      grp.appendChild(el("legend", "pick-legend", g.label));
+      var row = el("div", "pick-row");
+      g.items.forEach(function (v) {
+        var lab = el("label", "pick");
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = !!ed.checked[v.id];
+        cb.dataset.id = v.id;
+        cb.addEventListener("change", function () {
+          ed.checked[v.id] = cb.checked;
+          markDirty();
+          renderRawList();
+          if (cb.checked) {
+            var ta = ed.dom.rawList.querySelector("textarea[data-id='" + v.id + "']");
+            if (ta && !ta.value) ta.focus();
+          }
+        });
+        lab.appendChild(cb);
+        lab.appendChild(el("span", "lang-badge", langOf(v)));
+        lab.appendChild(el("span", "pick-name", v.label));
+        row.appendChild(lab);
+      });
+      grp.appendChild(row);
+      picks.appendChild(grp);
+    });
+    panel.appendChild(picks);
+    var err = el("p", "field-error raw-error");
+    err.hidden = true;
+    panel.appendChild(err);
+    ed.dom.rawErr = err;
+    var listEl = el("div", "raw-list");
+    panel.appendChild(listEl);
+    ed.dom.rawList = listEl;
+    renderRawList();
+  }
+
+  function renderRawList() {
+    var listEl = ed.dom.rawList;
+    var keepFocus = document.activeElement && listEl.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    listEl.textContent = "";
+    var any = false;
+    versions().forEach(function (v) {
+      if (!ed.checked[v.id]) return;
+      any = true;
+      var item = el("div", "raw-item");
+      var lab = el("label", "raw-label");
+      var ta = el("textarea", "input query-input");
+      ta.id = "raw-" + v.id;
+      lab.htmlFor = ta.id;
+      lab.appendChild(el("span", "lang-badge", langOf(v)));
+      lab.appendChild(el("span", null, v.label));
+      if (!v.supported) lab.appendChild(el("span", "raw-label-note", "no Artemis queries on this version"));
+      item.appendChild(lab);
+      ta.dataset.id = v.id;
+      ta.rows = 5;
+      ta.spellcheck = false;
+      ta.setAttribute("autocapitalize", "off");
+      ta.setAttribute("autocorrect", "off");
+      ta.placeholder = "Paste your " + langOf(v) + " query for " + v.label;
+      // The stored text stays untouched unless this box is edited (a textarea reports CRLF as LF).
+      ta.value = ed.raw[v.id] || "";
+      ta.addEventListener("input", function () { ed.raw[v.id] = ta.value; setFieldError(ta, ""); markDirty(); });
+      item.appendChild(ta);
+      var err = el("p", "field-error");
+      err.id = ta.id + "-err";
+      err.hidden = true;
+      ta._err = err;
+      item.appendChild(err);
+      listEl.appendChild(item);
+      if (keepFocus === v.id) ta.focus();
+    });
+    if (!any) listEl.appendChild(el("p", "raw-empty", "Check a platform above to paste its query."));
+  }
+
+  function fieldSelect(value) {
+    var s = el("select", "input select field-select");
+    var ph = el("option", null, "Choose a field");
+    ph.value = "";
+    s.appendChild(ph);
+    var groups = {};
+    var order = [];
+    vocabulary().fields.forEach(function (f) {
+      var g = f.split(".")[0];
+      if (!groups[g]) { groups[g] = []; order.push(g); }
+      groups[g].push(f);
+    });
+    order.forEach(function (g) {
+      var og = document.createElement("optgroup");
+      og.label = g;
+      groups[g].forEach(function (f) { var o = el("option", null, f); o.value = f; og.appendChild(o); });
+      s.appendChild(og);
+    });
+    if (value && vocabulary().fields.indexOf(value) === -1) {
+      var odd = el("option", null, value + " (unknown field)");
+      odd.value = value;
+      s.appendChild(odd);
+    }
+    s.value = value || "";
+    return s;
+  }
+
+  function opSelect(value) {
+    var s = el("select", "input select op-select");
+    OPS.forEach(function (o) { var opt = el("option", null, o.label); opt.value = o.id; s.appendChild(opt); });
+    s.value = value || "contains";
+    return s;
+  }
+
+  function renderChips(host, r, input) {
+    Array.prototype.slice.call(host.querySelectorAll(".value-chip, .chip-or")).forEach(function (n) { host.removeChild(n); });
+    r.values.forEach(function (v, k) {
+      if (k) host.insertBefore(el("span", "chip-or", "or"), input);
+      var chip = el("span", "value-chip");
+      chip.appendChild(el("span", "value-text", v));
+      var x = el("button", "value-remove");
+      x.type = "button";
+      x.setAttribute("aria-label", "Remove value " + v);
+      x.appendChild(icon("close"));
+      x.addEventListener("click", function () {
+        r.values.splice(k, 1);
+        touchBuild();
+        renderChips(host, r, input);
+        input.focus();
+      });
+      chip.appendChild(x);
+      host.insertBefore(chip, input);
+    });
+    input.placeholder = r.values.length ? "or…" : "Type a value, press Enter";
+  }
+
+  function touchBuild() {
+    ed.touched = true;
+    setKeepNote();
+    markDirty();
+    schedulePreview();
+  }
+
+  // Logic the builder can't show (or, groups, modifiers) is kept until a condition row changes; then warn.
+  function setKeepNote() {
+    var note = ed && ed.dom.keepNote;
+    if (!note || !ed.orig) return;
+    var warn = !!ed.touched;
+    if (note.dataset.state === (warn ? "warn" : "keep")) return;
+    note.dataset.state = warn ? "warn" : "keep";
+    note.textContent = "";
+    note.classList.toggle("is-warning", warn);
+    note.setAttribute("role", warn ? "alert" : "note");
+    note.appendChild(icon(warn ? "alert" : "info"));
+    note.appendChild(el("span", null, warn ? "Saving replaces the original logic with the conditions shown." :
+      "This hunt's logic uses more than the builder shows (or, groups or modifiers). " +
+      "It's kept as it is unless you change a condition here."));
+  }
+
+  function chipInput(r) {
+    var host = el("div", "chips-input");
+    host.setAttribute("role", "group");
+    host.setAttribute("aria-label", "Values; any one matches");
+    var input = el("input", "chip-entry");
+    input.type = "text";
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", "Add a value");
+    input.value = r.pending || "";
+    host.appendChild(input);
+    function commit() {
+      var v = input.value;
+      if (v === "") return false;
+      if (r.values.indexOf(v) === -1) r.values.push(v);
+      input.value = "";
+      r.pending = "";
+      renderChips(host, r, input);
+      touchBuild();
+      return true;
+    }
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); commit(); }
+      else if (e.key === "Backspace" && input.value === "" && r.values.length) {
+        e.preventDefault();
+        r.values.pop();
+        renderChips(host, r, input);
+        touchBuild();
+      }
+    });
+    input.addEventListener("input", function () { r.pending = input.value; host.classList.remove("is-invalid"); touchBuild(); });
+    input.addEventListener("paste", function (e) {
+      var text = e.clipboardData && e.clipboardData.getData("text");
+      if (!text || !/[\r\n]/.test(text)) return;
+      e.preventDefault();   // a pasted list: one value per line
+      text.split(/\r\n|\r|\n/).forEach(function (line) { if (line !== "" && r.values.indexOf(line) === -1) r.values.push(line); });
+      renderChips(host, r, input);
+      touchBuild();
+    });
+    host.addEventListener("mousedown", function (e) { if (e.target === host) { e.preventDefault(); input.focus(); } });
+    renderChips(host, r, input);
+    return host;
+  }
+
+  function renderRows(host, rows, kind) {
+    host.textContent = "";
+    rows.forEach(function (r, k) {
+      var row = el("div", "cond-row");
+      row.appendChild(el("span", "cond-join", kind === "cond" ? (k ? "and" : "where") : (k ? "or" : "unless")));
+      var f = fieldSelect(r.field);
+      f.setAttribute("aria-label", (kind === "cond" ? "Condition " : "Exclusion ") + (k + 1) + " field");
+      f.addEventListener("change", function () { r.field = f.value; f.classList.remove("is-invalid"); touchBuild(); });
+      row.appendChild(f);
+      var o = opSelect(r.op);
+      o.setAttribute("aria-label", (kind === "cond" ? "Condition " : "Exclusion ") + (k + 1) + " operator");
+      o.addEventListener("change", function () { r.op = o.value; touchBuild(); });
+      row.appendChild(o);
+      row.appendChild(chipInput(r));
+      var rm = iconButton("close", "Remove " + (kind === "cond" ? "condition " : "exclusion ") + (k + 1), function () {
+        rows.splice(k, 1);
+        if (kind === "cond" && !rows.length) rows.push(newRow());
+        touchBuild();
+        renderRows(host, rows, kind);
+        var next = host.querySelectorAll(".field-select")[Math.min(k, rows.length - 1)];
+        if (next) next.focus(); else (kind === "cond" ? ed.dom.addCond : ed.dom.addExcl).focus();
+      });
+      rm.classList.add("cond-remove");
+      row.appendChild(rm);
+      var err = el("p", "field-error row-error");
+      err.hidden = true;
+      row.appendChild(err);
+      r._row = row;
+      host.appendChild(row);
+    });
+    if (kind === "excl" && !rows.length) host.appendChild(el("p", "rows-empty", "No exclusions. Add one to drop known-good activity."));
+  }
+
+  function renderBuildPanel() {
+    var panel = ed.dom.buildPanel;
+    panel.textContent = "";
+    var grid = el("div", "build-grid");
+    var left = el("div", "build-logic");
+
+    var ev = el("select", "input select event-select");
+    var ph = el("option", null, "Choose an event");
+    ph.value = "";
+    ev.appendChild(ph);
+    vocabulary().kinds.forEach(function (k) { var o = el("option", null, k); o.value = k; ev.appendChild(o); });
+    if (ed.event && vocabulary().kinds.indexOf(ed.event) === -1) {
+      var odd = el("option", null, ed.event + " (unknown event)");
+      odd.value = ed.event;
+      ev.appendChild(odd);
+    }
+    ev.value = ed.event;
+    // The event alone never replaces the original logic: it is sent with ed.orig.detection.
+    ev.addEventListener("change", function () { ed.event = ev.value; setFieldError(ev, ""); markDirty(); schedulePreview(); });
+    left.appendChild(field("Event", ev));
+    ed.dom.event = ev;
+
+    if (ed.orig) {
+      var keepNote = el("p", "build-note");
+      ed.dom.keepNote = keepNote;
+      setKeepNote();
+      left.appendChild(keepNote);
+    }
+
+    var ch = el("div", "rows-head");
+    ch.appendChild(el("h3", "rows-title", "Conditions"));
+    ch.appendChild(el("span", "rows-sub", "All must match. Values in one row are alternatives."));
+    left.appendChild(ch);
+    var conds = el("div", "rows");
+    left.appendChild(conds);
+    ed.dom.conds = conds;
+    renderRows(conds, ed.conds, "cond");
+    var addCond = button("button-ghost add-row", "plus", "Add condition", function () {
+      ed.conds.push(newRow());
+      renderRows(conds, ed.conds, "cond");
+      var sels = conds.querySelectorAll(".field-select");
+      sels[sels.length - 1].focus();
+    });
+    left.appendChild(addCond);
+    ed.dom.addCond = addCond;
+    var condErr = el("p", "field-error");
+    condErr.hidden = true;
+    left.appendChild(condErr);
+    ed.dom.condErr = condErr;
+
+    var xh = el("div", "rows-head rows-head-excl");
+    xh.appendChild(el("h3", "rows-title", "Exclusions"));
+    xh.appendChild(el("span", "rows-sub", "Any one drops the event."));
+    left.appendChild(xh);
+    var excl = el("div", "rows");
+    left.appendChild(excl);
+    renderRows(excl, ed.excl, "excl");
+    var addExcl = button("button-ghost add-row", "plus", "Add exclusion", function () {
+      ed.excl.push(newRow());
+      renderRows(excl, ed.excl, "excl");
+      var sels = excl.querySelectorAll(".field-select");
+      sels[sels.length - 1].focus();
+    });
+    left.appendChild(addExcl);
+    ed.dom.addExcl = addExcl;
+    ed.dom.excl = excl;
+    grid.appendChild(left);
+
+    var right = el("aside", "preview");
+    right.setAttribute("aria-label", "Query preview");
+    var v = currentVersion();
+    var ph2 = el("div", "preview-head");
+    ph2.appendChild(el("span", "preview-title", "Preview"));
+    ph2.appendChild(el("span", "lang-badge", langOf(v)));
+    ph2.appendChild(el("span", "preview-target", v ? v.label : "No platform"));
+    right.appendChild(ph2);
+    var pb = el("div", "preview-body");
+    pb.setAttribute("aria-live", "polite");
+    right.appendChild(pb);
+    right.appendChild(el("p", "preview-foot", "Pick another platform in the header to preview it there. Saving stores the logic for all platforms."));
+    ed.dom.preview = pb;
+    grid.appendChild(right);
+    panel.appendChild(grid);
+  }
+
+  function previewHint(text) {
+    var pb = ed.dom.preview;
+    pb.textContent = "";
+    pb.className = "preview-body is-hint";
+    pb.appendChild(el("p", "preview-hint", text));
+  }
+
+  function schedulePreview(delay) {
+    if (!ed || ed.mode !== "build") return;
+    clearTimeout(ed.timer);
+    ed.timer = setTimeout(runPreview, delay === undefined ? 250 : delay);
+  }
+
+  function runPreview() {
+    if (!ed || ed.mode !== "build" || !ed.dom.preview) return;
+    var v = currentVersion();
+    if (!v) { previewHint("Choose a platform in the header to preview the query."); return; }
+    var useOrig = ed.orig && !ed.touched;
+    if (useOrig && !ed.event) { previewHint("Choose an event."); return; }
+    if (!useOrig) {
+      if (!ed.event) { previewHint("Choose an event, then add a condition with a value."); return; }
+      if (!ed.conds.some(function (r) { return r.field && rowValues(r).length; })) {
+        previewHint("Add a condition: a field, an operator and at least one value.");
+        return;
+      }
+    }
+    var hunt = huntBase();
+    hunt.mode = "build";
+    hunt.title = hunt.title.trim() ? hunt.title : "Preview";
+    hunt.event = ed.event;
+    hunt.detection = useOrig ? ed.orig.detection : buildDetectionLenient();
+    var seq = ++ed.seq;
+    var pb = ed.dom.preview;
+    pb.classList.add("is-busy");
+    Promise.resolve(state.api.preview_hunt(hunt, v.id)).then(function (res) {
+      if (!ed || seq !== ed.seq) return;
+      pb.textContent = "";
+      pb.className = "preview-body";
+      if (!res || res.error) {
+        pb.classList.add("is-error");
+        var e = el("p", "preview-error");
+        e.appendChild(icon("alert"));
+        e.appendChild(el("span", null, (res && res.error) || "No answer from Artemis"));
+        pb.appendChild(e);
+        return;
+      }
+      if (res.query) {
+        var pre = el("pre", "query preview-query");
+        var code = el("code");
+        code.appendChild(highlightQuery(res.query, langOf(v)));
+        pre.appendChild(code);
+        pb.appendChild(pre);
+      } else {
+        var un = el("div", "unavailable");
+        un.appendChild(icon("block"));
+        var p = el("p");
+        p.appendChild(el("strong", null, "Not available on " + v.label + ". "));
+        p.appendChild(document.createTextNode(res.unavailable_reason || "No equivalent query."));
+        un.appendChild(p);
+        pb.appendChild(un);
+      }
+      if (res.notes && res.notes.length) {
+        var ul = el("ul", "card-notes preview-notes");
+        res.notes.forEach(function (n) { ul.appendChild(el("li", null, n)); });
+        pb.appendChild(ul);
+      }
+    }, function (err) {
+      if (!ed || seq !== ed.seq) return;
+      previewHint("Preview failed: " + (err && err.message ? err.message : err));
+    });
+  }
+
+  /* Preview skips half-filled rows instead of refusing them. */
+  function buildDetectionLenient() {
+    var saved = { conds: ed.conds, excl: ed.excl };
+    var ok = function (r) { return r.field && rowValues(r).length; };
+    ed.conds = saved.conds.filter(ok);
+    ed.excl = saved.excl.filter(ok);
+    var det = buildDetection();
+    ed.conds = saved.conds;
+    ed.excl = saved.excl;
+    return det;
+  }
+
+  function huntBase() {
+    var h = { technique_id: ed.technique.id, title: ed.title, description: ed.description,
+              false_positives: ed.fp, mode: ed.mode };
+    if (ed.editing) {
+      h.hunt_id = ed.huntId;
+      if (ed.modified) h.modified = ed.modified;   // the stale-copy guard needs the version we loaded
+      if (ed.created) h.created = ed.created;
+    }
+    if (ed.author) h.author = ed.author;
+    return h;
+  }
+
+  function collectHunt() {
+    var errs = [];   // [control, message]
+    var hunt = huntBase();
+    if (!ed.title.trim()) errs.push([ed.dom.title, "Give the hunt a title."]);
+    if (ed.mode === "raw") {
+      var picked = versions().filter(function (v) { return ed.checked[v.id]; });
+      ed.dom.rawErr.hidden = true;
+      if (!picked.length) {
+        ed.dom.rawErr.textContent = "Check at least one platform and paste its query.";
+        ed.dom.rawErr.hidden = false;
+        errs.push([ed.dom.rawPanel.querySelector("input[type=checkbox]"), null]);
+      }
+      hunt.raw_queries = {};
+      picked.forEach(function (v) {
+        var text = ed.raw[v.id] || "";
+        var ta = ed.dom.rawList.querySelector("textarea[data-id='" + v.id + "']");
+        if (!text.trim()) errs.push([ta, "Paste the " + v.label + " query, or uncheck " + v.label + "."]);
+        else hunt.raw_queries[v.id] = text;
+      });
+    } else {
+      ed.dom.condErr.hidden = true;
+      if (ed.orig && !ed.touched) {
+        if (!ed.event) errs.push([ed.dom.event, "Choose the event this hunt looks at."]);
+        hunt.event = ed.event;   // the event may change; the logic stays the original
+        hunt.detection = ed.orig.detection;
+      } else {
+        if (!ed.event) errs.push([ed.dom.event, "Choose the event this hunt looks at."]);
+        var rowErr = function (r, kind) {
+          var row = r._row;
+          if (!row) return;
+          var msg = !r.field ? "Choose a field" + (kind === "excl" ? " for this exclusion, or remove it." : ", or remove this row.")
+            : !rowValues(r).length ? "Add at least one value (type it, then press Enter)." : "";
+          var p = row.querySelector(".row-error");
+          p.textContent = msg;
+          p.hidden = !msg;
+          row.querySelector(".field-select").classList.toggle("is-invalid", !r.field);
+          row.querySelector(".chips-input").classList.toggle("is-invalid", !!r.field && !rowValues(r).length);
+          if (msg) errs.push([!r.field ? row.querySelector(".field-select") : row.querySelector(".chip-entry"), null]);
+        };
+        var filled = ed.conds.filter(rowFilled);
+        if (!filled.length) {
+          ed.dom.condErr.textContent = "Add a condition: a field, an operator and at least one value.";
+          ed.dom.condErr.hidden = false;
+          errs.push([ed.dom.conds.querySelector(".field-select"), null]);
+        }
+        ed.conds.forEach(function (r) { if (rowFilled(r)) rowErr(r, "cond"); });
+        ed.excl.forEach(function (r) { if (rowFilled(r)) rowErr(r, "excl"); });
+        hunt.event = ed.event;
+        hunt.detection = buildDetection();
+      }
+    }
+    return { hunt: hunt, errors: errs };
+  }
+
+  function saveEditor() {
+    if (!ed || ed.saving) return;
+    // clear old messages
+    [ed.dom.title, ed.dom.event].forEach(function (c) { if (c) setFieldError(c, ""); });
+    Array.prototype.forEach.call(ed.dom.rawList.querySelectorAll("textarea"), function (t) { setFieldError(t, ""); });
+    ed.dom.formErr.hidden = true;
+    var got = collectHunt();
+    if (got.errors.length) {
+      got.errors.forEach(function (pair) { if (pair[0] && pair[1]) setFieldError(pair[0], pair[1]); });
+      ed.dom.formErr.textContent = got.errors.length === 1 ? "Fix the highlighted field to save." : "Fix the " + got.errors.length + " highlighted fields to save.";
+      ed.dom.formErr.hidden = false;
+      var first = got.errors[0][0];
+      if (first) {
+        var panel = first.closest(".tab-panel");
+        if (!panel || !panel.hidden) first.focus();
+      }
+      return;
+    }
+    ed.saving = true;
+    var btn = ed.dom.save;
+    btn.disabled = true;
+    setButtonContent(btn, "check", "Saving…");
+    var label = ed.editing ? "Save changes" : "Save hunt";
+    var current = ed;
+    Promise.resolve(state.api.save_hunt(got.hunt)).then(function (res) {
+      if (ed !== current) return;
+      ed.saving = false;
+      btn.disabled = false;
+      setButtonContent(btn, "check", label);
+      if (!res || res.error || !res.payload) {
+        ed.dom.formErr.textContent = "Not saved: " + ((res && res.error) || "no answer from Artemis");
+        ed.dom.formErr.hidden = false;
+        return;
+      }
+      var wasEditing = ed.editing;
+      closeEditor();
+      setPayload(res.payload);
+      showToast(wasEditing ? "Hunt updated" : "Hunt saved");
+    }, function (err) {
+      if (ed !== current) return;
+      ed.saving = false;
+      btn.disabled = false;
+      setButtonContent(btn, "check", label);
+      ed.dom.formErr.textContent = "Not saved: " + (err && err.message ? err.message : err);
+      ed.dom.formErr.hidden = false;
+    });
+  }
+
+  function hideDiscard() { if (ed && ed.dom.discard) ed.dom.discard.hidden = true; }
+
+  function requestCloseEditor() {
+    if (!ed) { hideDialog(els.editor); return; }
+    if (ed.dirty && ed.dom.discard.hidden) {
+      ed.dom.discard.hidden = false;
+      ed.dom.keep.focus();
+      return;
+    }
+    closeEditor();
+  }
+
+  function closeEditor() {
+    var back = ed && ed.returnFocus;
+    if (ed) clearTimeout(ed.timer);
+    ed = null;
+    hideDialog(els.editor);
+    els.editor.textContent = "";
+    if (back && document.body.contains(back)) back.focus();
+    else {
+      var add = els.detail.querySelector(".add-hunt");
+      if (add) add.focus();
+    }
+  }
+
+  /* ---------- YARA editor ---------- */
+
+  var yed = null;
+
+  function openYaraEditor(technique, trigger) {
+    yed = { technique: technique, returnFocus: trigger || document.activeElement, dirty: false };
+    var d = els.yaraEditor;
+    d.textContent = "";
+    d.appendChild(modalHead("yara-editor-title", technique, "Add YARA", requestCloseYara));
+    var body = el("div", "modal-body");
+    var ta = el("textarea", "input query-input yara-input");
+    ta.rows = 14;
+    ta.spellcheck = false;
+    ta.placeholder = "rule My_Rule\n{\n    strings:\n        $a = \"suspicious string\" ascii wide\n    condition:\n        $a\n}";
+    ta.addEventListener("input", function () { yed.dirty = true; setFieldError(ta, ""); yed.discard.hidden = true; });
+    body.appendChild(field("Rules", ta, "Paste one or more rules. A rule named like one of your rules for " +
+      technique.id + " replaces it. Imports such as pe or math are kept."));
+    d.appendChild(body);
+    var foot = el("footer", "modal-foot");
+    var discard = el("div", "discard");
+    discard.hidden = true;
+    discard.appendChild(el("span", "discard-text", "Discard this rule?"));
+    var keep = button("button-ghost", "edit", "Keep editing", function () { discard.hidden = true; ta.focus(); });
+    discard.appendChild(keep);
+    discard.appendChild(button("button-danger", "close", "Discard", closeYara));
+    foot.appendChild(discard);
+    var formErr = el("p", "form-error");
+    formErr.setAttribute("role", "alert");
+    formErr.hidden = true;
+    foot.appendChild(formErr);
+    var actions = el("div", "modal-actions");
+    actions.appendChild(button("", "close", "Cancel", requestCloseYara));
+    var save = button("button-primary", "check", "Save", function () {
+      if (!ta.value.trim()) { setFieldError(ta, "Paste a YARA rule first."); ta.focus(); return; }
+      save.disabled = true;
+      formErr.hidden = true;
+      Promise.resolve(state.api.save_yara(technique.id, ta.value)).then(function (res) {
+        save.disabled = false;
+        if (!res || res.error || !res.payload) {
+          formErr.textContent = "Not saved: " + ((res && res.error) || "no answer from Artemis");
+          formErr.hidden = false;
+          return;
+        }
+        var n = Array.isArray(res.saved) ? res.saved.length : (res.saved || 0);
+        var r = Array.isArray(res.replaced) ? res.replaced.length : (res.replaced || 0);
+        closeYara();
+        setPayload(res.payload);
+        showToast("Saved " + plural(n, "rule") + (r ? ", replaced " + r : ""));
+      }, function (err) {
+        save.disabled = false;
+        formErr.textContent = "Not saved: " + (err && err.message ? err.message : err);
+        formErr.hidden = false;
+      });
+    });
+    actions.appendChild(save);
+    foot.appendChild(actions);
+    d.appendChild(foot);
+    yed.discard = discard;
+    yed.keep = keep;
+    showDialog(d);
+    ta.focus();
+  }
+
+  function requestCloseYara() {
+    if (yed && yed.dirty && yed.discard.hidden) { yed.discard.hidden = false; yed.keep.focus(); return; }
+    closeYara();
+  }
+
+  function closeYara() {
+    var back = yed && yed.returnFocus;
+    yed = null;
+    hideDialog(els.yaraEditor);
+    els.yaraEditor.textContent = "";
+    els.yaraEditor.classList.remove("is-library");
+    if (back && document.body.contains(back)) back.focus();
+  }
+
+  /* ---------- Sigma editor (Add / Edit / Duplicate) ---------- */
+
+  var sed = null;
+
+  function tagIds(text) {
+    var out = [], seen = {}, re = /\battack\.(t\d{4}(?:\.\d{3})?)\b/gi, m;
+    while ((m = re.exec(text)) !== null) {
+      var id = m[1].toUpperCase();
+      if (!seen[id]) { seen[id] = 1; out.push(id); }
+    }
+    return out;
+  }
+
+  /* opts: technique, rule ({rule_id, text, techniques} from get_sigma) for Edit/Duplicate, asCopy, returnFocus.
+     The rule text is never changed by the editor; the technique chips are stored beside it. */
+  function openSigmaEditor(opts) {
+    var rule = opts.rule || null;
+    var technique = opts.technique || { id: (rule && rule.techniques && rule.techniques[0]) || "", name: "" };
+    var text = rule ? String(rule.text || "") : "";
+    var techs = rule ? (rule.techniques || []).slice() : [technique.id].concat(tagIds(text));
+    var seen = {};
+    tagIds(text).forEach(function (t) { seen[t] = 1; });
+    sed = {
+      technique: technique, ruleId: rule && !opts.asCopy ? rule.rule_id : null, asCopy: !!opts.asCopy,
+      text: text, techs: techs.filter(function (t, i) { return t && techs.indexOf(t) === i; }),
+      seen: seen, removed: {}, dirty: !!opts.asCopy, seq: 0, timer: null, saving: false,
+      returnFocus: opts.returnFocus || document.activeElement, dom: {}
+    };
+    renderSigmaEditor();
+    showDialog(els.sigmaEditor);
+    sed.dom.text.focus();
+    schedulePreviewSigma(0);
+  }
+
+  function renderSigmaEditor() {
+    var d = els.sigmaEditor;
+    d.textContent = "";
+    var titleText = sed.ruleId ? "Edit Sigma" : sed.asCopy ? "Duplicate Sigma" : "Add Sigma";
+    d.appendChild(modalHead("sigma-editor-title", sed.technique, titleText, requestCloseSigma));
+    var body = el("div", "modal-body");
+    var grid = el("div", "sigma-grid");
+    var left = el("div", "sigma-write");
+
+    var ta = el("textarea", "input query-input sigma-input");
+    ta.rows = 16;
+    ta.spellcheck = false;
+    ta.setAttribute("autocapitalize", "off");
+    ta.setAttribute("autocorrect", "off");
+    ta.placeholder = "title: Suspicious child of an Office app\nlogsource:\n    category: process_creation\n    product: windows\n" +
+      "detection:\n    selection:\n        ParentImage|endswith: '\\winword.exe'\n    condition: selection\ntags:\n    - attack." +
+      String(sed.technique.id || "t1059").toLowerCase();
+    // The stored text stays untouched unless this box is edited (a textarea reports CRLF as LF).
+    ta.value = sed.text;
+    ta.addEventListener("input", function () {
+      sed.text = ta.value;
+      sed.dirty = true;
+      sed.dom.discard.hidden = true;
+      sed.dom.dup.hidden = true;
+      sed.dom.formErr.hidden = true;
+      setFieldError(ta, "");
+      syncTagChips();
+      schedulePreviewSigma();
+    });
+    left.appendChild(field("Rule", ta, "One Sigma rule in YAML, saved exactly as you paste it."));
+    sed.dom.text = ta;
+    var errs = el("ul", "sigma-errors");
+    errs.setAttribute("role", "alert");
+    errs.hidden = true;
+    left.appendChild(errs);
+    sed.dom.errors = errs;
+
+    var tf = el("div", "field sigma-techs");
+    var tl = el("label", "field-label", "Techniques");
+    tl.htmlFor = "sigma-tech-entry";
+    tf.appendChild(tl);
+    var chips = el("div", "chips-input tech-chips");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", "Techniques this rule is filed under");
+    var entry = el("input", "chip-entry");
+    entry.id = "sigma-tech-entry";
+    entry.type = "text";
+    entry.spellcheck = false;
+    entry.autocomplete = "off";
+    entry.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === "," || e.key === " ") {
+        if (entry.value.trim() || e.key === "Enter") { e.preventDefault(); addTechChip(); }
+      } else if (e.key === "Backspace" && entry.value === "" && sed.techs.length) {
+        e.preventDefault();
+        removeTechChip(sed.techs.length - 1);
+      }
+    });
+    entry.addEventListener("input", function () { chips.classList.remove("is-invalid"); sed.dom.techErr.hidden = true; });
+    entry.addEventListener("blur", function () { if (entry.value.trim()) addTechChip(); });
+    chips.addEventListener("mousedown", function (e) { if (e.target === chips) { e.preventDefault(); entry.focus(); } });
+    chips.appendChild(entry);
+    tf.appendChild(chips);
+    tf.appendChild(el("p", "field-hint", "Filled from the rule's attack.tNNNN tags and this technique. Add or remove IDs; the rule text isn't changed."));
+    var techErr = el("p", "field-error");
+    techErr.hidden = true;
+    tf.appendChild(techErr);
+    var warns = el("ul", "sigma-warnings");
+    warns.hidden = true;
+    tf.appendChild(warns);
+    left.appendChild(tf);
+    sed.dom.chips = chips;
+    sed.dom.entry = entry;
+    sed.dom.techErr = techErr;
+    sed.dom.warnings = warns;
+    renderTechChips();
+    grid.appendChild(left);
+
+    var right = el("aside", "preview sigma-preview");
+    right.setAttribute("aria-label", "Conversion preview");
+    var v = currentVersion();
+    var ph = el("div", "preview-head");
+    ph.appendChild(el("span", "preview-title", "Preview"));
+    ph.appendChild(el("span", "lang-badge", langOf(v)));
+    ph.appendChild(el("span", "preview-target", v ? v.label : "No platform"));
+    right.appendChild(ph);
+    var pb = el("div", "preview-body");
+    pb.setAttribute("aria-live", "polite");
+    right.appendChild(pb);
+    right.appendChild(el("p", "preview-foot", "Pick another platform in the header to see its query. Saving converts the rule for every platform."));
+    sed.dom.preview = pb;
+    grid.appendChild(right);
+    body.appendChild(grid);
+    d.appendChild(body);
+
+    var foot = el("footer", "modal-foot");
+    var dup = el("div", "discard dup-prompt");
+    dup.hidden = true;
+    dup.setAttribute("role", "alert");
+    var dupText = el("span", "discard-text");
+    dup.appendChild(dupText);
+    var replaceBtn = button("button-danger", "retry", "Replace", function () { saveSigma("replace"); });
+    replaceBtn.title = "Overwrite your stored rule with this one";
+    var keepBoth = button("", "copy", "Keep both", function () { saveSigma("keep_both"); });
+    keepBoth.title = "Store this one next to it under a new id (the text isn't changed)";
+    var dupCancel = button("button-ghost", "close", "Cancel", function () { dup.hidden = true; ta.focus(); });
+    dup.appendChild(replaceBtn);
+    dup.appendChild(keepBoth);
+    dup.appendChild(dupCancel);
+    foot.appendChild(dup);
+    sed.dom.dup = dup;
+    sed.dom.dupText = dupText;
+    sed.dom.keepBoth = keepBoth;
+    sed.dom.replaceBtn = replaceBtn;
+    var discard = el("div", "discard");
+    discard.hidden = true;
+    discard.appendChild(el("span", "discard-text", "Discard your changes?"));
+    var keep = button("button-ghost", "edit", "Keep editing", function () { discard.hidden = true; ta.focus(); });
+    discard.appendChild(keep);
+    discard.appendChild(button("button-danger", "close", "Discard", closeSigma));
+    foot.appendChild(discard);
+    sed.dom.discard = discard;
+    sed.dom.keep = keep;
+    var formErr = el("p", "form-error");
+    formErr.setAttribute("role", "alert");
+    formErr.hidden = true;
+    foot.appendChild(formErr);
+    sed.dom.formErr = formErr;
+    var actions = el("div", "modal-actions");
+    actions.appendChild(button("", "close", "Cancel", requestCloseSigma));
+    var save = button("button-primary sigma-save", "check", sed.ruleId ? "Save changes" : "Save rule", function () { saveSigma("error"); });
+    actions.appendChild(save);
+    sed.dom.save = save;
+    foot.appendChild(actions);
+    d.appendChild(foot);
+  }
+
+  function renderTechChips() {
+    var host = sed.dom.chips, entry = sed.dom.entry;
+    Array.prototype.slice.call(host.querySelectorAll(".value-chip")).forEach(function (n) { host.removeChild(n); });
+    sed.techs.forEach(function (t, k) {
+      var chip = el("span", "value-chip tech-chip");
+      var name = findTechnique(t);
+      chip.title = name ? t + " " + name.name : t;
+      chip.appendChild(el("span", "value-text", t));
+      var x = el("button", "value-remove");
+      x.type = "button";
+      x.setAttribute("aria-label", "Remove technique " + t);
+      x.appendChild(icon("close"));
+      x.addEventListener("click", function () { removeTechChip(k); entry.focus(); });
+      chip.appendChild(x);
+      host.insertBefore(chip, entry);
+    });
+    entry.placeholder = sed.techs.length ? "Add an ID" : "Add a technique ID, e.g. T1059.001";
+    entry.setAttribute("aria-label", "Add a technique ID");
+  }
+
+  function addTechChip() {
+    var entry = sed.dom.entry;
+    var id = entry.value.trim().toUpperCase();
+    if (!id) return;
+    if (!TECHNIQUE_ID.test(id)) {
+      sed.dom.techErr.textContent = "“" + entry.value.trim() + "” isn't an ATT&CK technique ID. Use T1059 or T1059.001.";
+      sed.dom.techErr.hidden = false;
+      sed.dom.chips.classList.add("is-invalid");
+      return;
+    }
+    entry.value = "";
+    delete sed.removed[id];
+    if (sed.techs.indexOf(id) === -1) sed.techs.push(id);
+    sed.dirty = true;
+    sed.dom.techErr.hidden = true;
+    renderTechChips();
+    schedulePreviewSigma();
+  }
+
+  function removeTechChip(k) {
+    var id = sed.techs[k];
+    sed.techs.splice(k, 1);
+    sed.removed[id] = 1;
+    sed.dirty = true;
+    renderTechChips();
+    schedulePreviewSigma();
+  }
+
+  // Tags that appear while typing join the chips once; a chip the user removed stays removed.
+  function syncTagChips() {
+    var added = false;
+    tagIds(sed.text).forEach(function (t) {
+      if (sed.seen[t]) return;
+      sed.seen[t] = 1;
+      if (!sed.removed[t] && sed.techs.indexOf(t) === -1) { sed.techs.push(t); added = true; }
+    });
+    if (added) { sed.dom.techErr.hidden = true; renderTechChips(); }
+  }
+
+  function showSigmaErrors(errors) {
+    var ul = sed.dom.errors;
+    ul.textContent = "";
+    (errors || []).forEach(function (e) {
+      var li = el("li");
+      var m = /^(line \d+)(:?)([\s\S]*)$/.exec(e);
+      if (m) { li.appendChild(el("span", "err-line", m[1])); li.appendChild(document.createTextNode(m[2] + m[3])); }
+      else li.textContent = e;
+      ul.appendChild(li);
+    });
+    ul.hidden = !(errors && errors.length);
+    if (errors && errors.length) sed.dom.text.setAttribute("aria-invalid", "true");
+    else sed.dom.text.removeAttribute("aria-invalid");
+  }
+
+  function showSigmaWarnings(warnings) {
+    var ul = sed.dom.warnings;
+    ul.textContent = "";
+    (warnings || []).forEach(function (w) {
+      var li = el("li");
+      li.appendChild(icon("alert"));
+      li.appendChild(el("span", null, w));
+      ul.appendChild(li);
+    });
+    ul.hidden = !(warnings && warnings.length);
+  }
+
+  function sigmaHint(text) {
+    var pb = sed.dom.preview;
+    pb.textContent = "";
+    pb.className = "preview-body is-hint";
+    pb.appendChild(el("p", "preview-hint", text));
+  }
+
+  function schedulePreviewSigma(delay) {
+    if (!sed) return;
+    clearTimeout(sed.timer);
+    sed.timer = setTimeout(runPreviewSigma, delay === undefined ? 250 : delay);
+  }
+
+  function runPreviewSigma() {
+    if (!sed || !sed.dom.preview) return;
+    var seq = ++sed.seq;   // first, so a preview still pending can't overwrite the hint below
+    var current = sed;
+    var v = currentVersion();
+    if (!sed.text.trim()) {
+      showSigmaErrors([]);
+      showSigmaWarnings([]);
+      sigmaHint("Paste a Sigma rule to see where it converts.");
+      return;
+    }
+    if (!v) { sigmaHint("Choose a platform in the header to preview the query."); return; }
+    if (!hasApi("preview_sigma")) { sigmaHint("Preview needs the Artemis desktop app."); return; }
+    var pb = sed.dom.preview;
+    pb.classList.add("is-busy");
+    Promise.resolve(state.api.preview_sigma(sed.text, sed.techs.length ? sed.techs.slice() : null, v.id)).then(function (res) {
+      if (sed !== current || seq !== sed.seq) return;
+      pb.textContent = "";
+      pb.className = "preview-body";
+      if (!res || res.error) {
+        pb.classList.add("is-error");
+        var e = el("p", "preview-error");
+        e.appendChild(icon("alert"));
+        e.appendChild(el("span", null, (res && res.error) || "No answer from Artemis"));
+        pb.appendChild(e);
+        return;
+      }
+      showSigmaErrors(res.errors);
+      showSigmaWarnings(res.warnings);
+      if (res.errors && res.errors.length) {
+        sigmaHint("Fix the rule's " + (res.errors.length === 1 ? "error" : "errors") + " to see where it converts.");
+        return;
+      }
+      pb.appendChild(conversionList(res.conversion || {}));
+      var qh = el("p", "sigma-query-head");
+      qh.appendChild(el("span", "lang-badge", langOf(v)));
+      qh.appendChild(el("span", null, "Query on " + v.label));
+      pb.appendChild(qh);
+      if (res.query) {
+        var pre = el("pre", "query preview-query");
+        var code = el("code");
+        code.appendChild(highlightQuery(res.query, langOf(v)));
+        pre.appendChild(code);
+        pb.appendChild(pre);
+      } else {
+        var un = el("div", "unavailable");
+        un.appendChild(icon("block"));
+        var p = el("p");
+        p.appendChild(el("strong", null, "Not available on " + v.label + ". "));
+        p.appendChild(document.createTextNode(res.unavailable_reason || "No equivalent query."));
+        un.appendChild(p);
+        pb.appendChild(un);
+      }
+    }, function (err) {
+      if (sed !== current || seq !== sed.seq) return;
+      sigmaHint("Preview failed: " + (err && err.message ? err.message : err));
+    });
+  }
+
+  function conversionList(conv) {
+    var ul = el("ul", "conv-list");
+    ul.setAttribute("aria-label", "Conversion per platform");
+    versions().forEach(function (v) {
+      var c = conv[v.id];
+      var ok = !!(c && c.ok);
+      var li = el("li", "conv-row " + (ok ? "is-ok" : "is-no") + (v.id === state.versionId ? " is-current" : ""));
+      var mark = icon(ok ? "check" : "block");
+      li.appendChild(mark);
+      li.appendChild(el("span", "lang-badge", langOf(v)));
+      li.appendChild(el("span", "conv-name", v.label));
+      li.appendChild(el("span", "conv-why", ok ? "converts" : ((c && c.reason) || "no query")));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  function saveSigma(mode) {
+    if (!sed || sed.saving) return;
+    var ta = sed.dom.text;
+    setFieldError(ta, "");
+    sed.dom.formErr.hidden = true;
+    if (sed.dom.entry.value.trim()) addTechChip();
+    if (!sed.text.trim()) { setFieldError(ta, "Paste a Sigma rule first."); ta.focus(); return; }
+    if (!sed.techs.length) {
+      sed.dom.techErr.textContent = SIGMA_PICK_TECHNIQUE;
+      sed.dom.techErr.hidden = false;
+      sed.dom.chips.classList.add("is-invalid");
+      sed.dom.entry.focus();
+      return;
+    }
+    sed.saving = true;
+    var btn = sed.dom.save;
+    var label = sed.ruleId ? "Save changes" : "Save rule";
+    btn.disabled = true;
+    setButtonContent(btn, "check", "Saving…");
+    var current = sed;
+    // The chip list is always sent: a supplied list is authoritative (None would reset it to the tags).
+    Promise.resolve(state.api.save_sigma(sed.text, sed.techs.slice(), mode, sed.ruleId || null)).then(function (res) {
+      if (sed !== current) return;
+      sed.saving = false;
+      btn.disabled = false;
+      setButtonContent(btn, "check", label);
+      if (res && res.error && res.duplicate !== undefined && res.duplicate !== null) {
+        sed.dom.dupText.textContent = "You already have a Sigma rule with id “" + res.duplicate + "”.";
+        sed.dom.replaceBtn.hidden = !!sed.asCopy;   // a copy never overwrites the original
+        sed.dom.dup.hidden = false;
+        sed.dom.keepBoth.focus();
+        return;
+      }
+      if (!res || res.error || !res.payload) {
+        var why = (res && res.error) || "no answer from Artemis";
+        // Parse errors are listed under the rule with their line numbers; don't repeat them here.
+        sed.dom.formErr.textContent = /^line \d+/.test(why) ? "Not saved: fix the rule's errors listed under it." : "Not saved: " + why;
+        sed.dom.formErr.hidden = false;
+        schedulePreviewSigma(0);   // shows line-numbered parse errors under the rule
+        return;
+      }
+      var editing = !!sed.ruleId;
+      closeSigma();
+      setPayload(res.payload);
+      var msg = editing ? "Sigma rule updated" : res.replaced ? "Sigma rule replaced" : "Sigma rule saved";
+      if (res.sigmahq_copy) msg += " as your copy of a SigmaHQ rule";
+      var warnings = res.warnings || [];
+      if (warnings.length) msg += ". " + warnings.join(". ");
+      showToast(msg, warnings.length > 0);
+    }, function (err) {
+      if (sed !== current) return;
+      sed.saving = false;
+      btn.disabled = false;
+      setButtonContent(btn, "check", label);
+      sed.dom.formErr.textContent = "Not saved: " + (err && err.message ? err.message : err);
+      sed.dom.formErr.hidden = false;
+    });
+  }
+
+  function requestCloseSigma() {
+    if (!sed) { hideDialog(els.sigmaEditor); return; }
+    if (!sed.dom.dup.hidden) { sed.dom.dup.hidden = true; sed.dom.text.focus(); return; }
+    if (sed.dirty && sed.dom.discard.hidden) { sed.dom.discard.hidden = false; sed.dom.keep.focus(); return; }
+    closeSigma();
+  }
+
+  function closeSigma() {
+    var back = sed && sed.returnFocus;
+    if (sed) clearTimeout(sed.timer);
+    sed = null;
+    hideDialog(els.sigmaEditor);
+    els.sigmaEditor.textContent = "";
+    if (back && document.body.contains(back)) back.focus();
+    else {
+      var add = els.detail.querySelector(".add-sigma");
+      if (add) add.focus();
+    }
+  }
+
+  /* ---------- Rules library view (Techniques | Rules) ----------
+     One windowed list per kind. Desktop: Api.list_rules pages (100 rows) fetched as the window scrolls.
+     Exported page: payload.rules_embedded, filtered and sorted here in the same way as CardStore.list_rules. */
+
+  var RULE_PAGE = 100, RULE_OVERSCAN = 8, RULE_CHUNK = 1000;
+  var RULE_LEVELS = ["critical", "high", "medium", "low", "informational"];
+  var RULE_STATUSES = ["stable", "test", "experimental", "deprecated", "unsupported"];
+  var RULE_SOURCES = { yara: ["mine", "curated", "yara-forge"], sigma: ["mine", "sigmahq", "generated"] };
+  var RULE_SOURCE_TEXT = { curated: "Curated", "yara-forge": "YARA Forge", mine: "Mine", sigmahq: "SigmaHQ",
+    generated: "Generated by Artemis" };
+  var RULE_ORDER = { yara: { mine: 0, curated: 1, "yara-forge": 2 }, sigma: { mine: 0, sigmahq: 1, generated: 2 } };
+  var LEVEL_RANK = { critical: 0, high: 1, medium: 2, low: 3, informational: 4 };
+  var RULE_SORTS = [["name", "Sort by name"], ["technique", "Sort by technique"], ["source", "Sort by source"],
+    ["level", "Sort by level"], ["modified", "Yours, recently changed first"]];
+  var YARA_FILE_NAME = "artemis-yara-rules.yar";
+  var SIGMA_ZIP_NAME = "artemis-sigma-rules.zip";
+  var KIND_TEXT = { yara: "YARA", sigma: "Sigma" };
+
+  function emptyRuleFilters() {
+    return { source: [], level: [], status: [], tactic: "", technique: "", converts: "", compiled: "" };
+  }
+
+  function newKindState(kind) {
+    return { kind: kind, query: "", hl: "", filters: emptyRuleFilters(), sort: "name", seq: 0, rowsSeq: -1,
+             total: -1, rows: [], pending: {}, loading: false, error: null, cursor: -1, anchor: -1, sel: {}, selN: 0,
+             openKey: null, scroll: 0, detail: {}, stale: true, qStart: 0, selecting: false };
+  }
+
+  var rv = { built: false, kind: "sigma", pool: {}, rowH: 0, dom: {}, overlay: false, filtersOpen: false,
+             index: null, detailToken: 0, techListGen: -1, k: { yara: newKindState("yara"), sigma: newKindState("sigma") } };
+
+  function K() { return rv.k[rv.kind]; }
+
+  function rulesMode() {
+    if (hasApi("list_rules")) return "api";
+    return state.payload && state.payload.rules_embedded ? "embedded" : "wait";
+  }
+
+  function rulePillClass(kind, source) {
+    if (kind === "yara") return "pill-yara-" + (source === "yara-forge" ? "forge" : source === "mine" ? "mine" : "curated");
+    return "pill-sigma-" + (SIGMA_SOURCES[source] ? source : "generated");
+  }
+
+  function ruleCounts(kind) {
+    var p = state.payload || {};
+    var c = p.rules_counts && p.rules_counts[kind];
+    if (c) {
+      var n = 0;
+      for (var s in c) if (Object.prototype.hasOwnProperty.call(c, s)) n += c[s] || 0;
+      return { total: n, by: c };
+    }
+    var rows = (p.rules_embedded && p.rules_embedded[kind]) || [];
+    var by = {};
+    rows.forEach(function (r) { by[r.source] = (by[r.source] || 0) + 1; });
+    return { total: rows.length, by: by };
+  }
+
+  function cmpStr(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+
+  function techTactics(tid) {
+    var t = list.byId[tid] || list.byId[String(tid).split(".")[0]];
+    return (t && t.tactics) || [];
+  }
+
+  /* Exported page: an index over rules_embedded, rebuilt once per payload. */
+  function embeddedIndex(kind) {
+    if (!rv.index || rv.index.gen !== state.generation) rv.index = { gen: state.generation };
+    if (rv.index[kind]) return rv.index[kind];
+    var rows = (state.payload && state.payload.rules_embedded && state.payload.rules_embedded[kind]) || [];
+    var byKey = {};
+    var sigma = kind === "sigma";
+    var entries = rows.map(function (r) {
+      var name = sigma ? r.title : r.name;
+      var techs = (sigma ? (r.resolved_techniques || r.techniques) : r.techniques) || [];
+      var tactics = {};
+      techs.forEach(function (t) { techTactics(t).forEach(function (n) { tactics[String(n).toLowerCase()] = 1; }); });
+      var conv = {}, convList = [];
+      if (sigma) {
+        Object.keys(r.conversion || {}).forEach(function (t) {
+          if (r.conversion[t] && r.conversion[t].ok) { conv[t] = 1; convList.push(t); }
+        });
+      }
+      var row = { key: r.key, rule_id: r.rule_id, name: name, source: r.source, techniques: (r.techniques || []).slice(),
+                  description: r.description || "", author: r.author, modified: r.modified || null,
+                  level: sigma ? r.level : null, status: sigma ? r.status : null };
+      if (sigma) {
+        row.title = name;
+        row.resolved_techniques = techs.slice();
+        row.converts_on = convList;
+        row.convert_error = r.convert_error || null;
+      } else {
+        row.compiled_ok = r.compiled_ok === undefined ? null : r.compiled_ok;
+      }
+      byKey[r.key] = r;
+      var hay = [name || "", r.rule_id || ""].concat(r.techniques || [], techs, r.tags || [],
+        [r.author || "", typeof r.text === "string" ? r.text : ""]).join("\n").toLowerCase();
+      return { row: row, hay: hay, techs: techs, tactics: tactics, conv: conv, nameKey: String(name || "").toLowerCase(),
+               minTech: techs.length ? techs.slice().sort()[0] : "￿" };
+    });
+    rv.index[kind] = { entries: entries, byKey: byKey, sorted: {} };
+    return rv.index[kind];
+  }
+
+  function embeddedOrdered(kind, sort) {
+    var ix = embeddedIndex(kind);
+    if (ix.sorted[sort]) return ix.sorted[sort];
+    var rank = RULE_ORDER[kind];
+    function rk(e) { var v = rank[e.row.source]; return v === undefined ? 9 : v; }
+    var base = ix.entries.slice().sort(function (a, b) {
+      return cmpStr(a.nameKey, b.nameKey) || rk(a) - rk(b) || cmpStr(a.row.key, b.row.key);
+    });
+    var got = base;
+    if (sort === "technique") got = base.slice().sort(function (a, b) { return cmpStr(a.minTech, b.minTech); });
+    else if (sort === "source") got = base.slice().sort(function (a, b) { return rk(a) - rk(b); });
+    else if (sort === "level") {
+      got = base.slice().sort(function (a, b) {
+        var la = LEVEL_RANK[String(a.row.level).toLowerCase()], lb = LEVEL_RANK[String(b.row.level).toLowerCase()];
+        return (la === undefined ? 5 : la) - (lb === undefined ? 5 : lb);
+      });
+    } else if (sort === "modified") {
+      var dated = base.filter(function (e) { return !!e.row.modified; }).sort(function (a, b) {
+        return cmpStr(String(b.row.modified), String(a.row.modified));
+      });
+      got = dated.concat(base.filter(function (e) { return !e.row.modified; }));
+    }
+    ix.sorted[sort] = got;
+    return got;
+  }
+
+  function embeddedList(k) {
+    var f = k.filters, q = k.query.trim().toLowerCase();
+    var src = f.source.length ? f.source : null;
+    var sigma = k.kind === "sigma";
+    var lv = sigma && f.level.length ? f.level : null;
+    var st = sigma && f.status.length ? f.status : null;
+    var tac = f.tactic ? f.tactic.toLowerCase() : "";
+    var tech = f.technique ? f.technique.toUpperCase() : "";
+    var conv = sigma && f.converts && state.versionId ? f.converts === "yes" : null;
+    var comp = !sigma && f.compiled ? { yes: true, no: false, unknown: null }[f.compiled] : undefined;
+    return embeddedOrdered(k.kind, k.sort).filter(function (e) {
+      var r = e.row;
+      if (src && src.indexOf(r.source) === -1) return false;
+      if (lv && lv.indexOf(String(r.level).toLowerCase()) === -1) return false;
+      if (st && st.indexOf(String(r.status).toLowerCase()) === -1) return false;
+      if (comp !== undefined && r.compiled_ok !== comp) return false;
+      if (conv !== null && !!e.conv[state.versionId] !== conv) return false;
+      if (tac && !e.tactics[tac]) return false;
+      if (tech && !e.techs.some(function (t) { return t === tech || t.indexOf(tech + ".") === 0; })) return false;
+      return !q || e.hay.indexOf(q) !== -1;
+    });
+  }
+
+  function apiRuleFilters(k) {
+    var f = k.filters, out = {};
+    if (f.source.length) out.source = f.source.slice();
+    if (f.tactic) out.tactic = f.tactic;
+    if (f.technique) out.technique = f.technique;
+    if (k.kind === "sigma") {
+      if (f.level.length) out.level = f.level.slice();
+      if (f.status.length) out.status = f.status.slice();
+      if (f.converts && state.versionId) out.converts_on = { target: state.versionId, value: f.converts === "yes" };
+    } else if (f.compiled) {
+      out.compiled = f.compiled;
+    }
+    return out;
+  }
+
+  function fetchRules(k, offset, limit) {
+    if (rulesMode() === "embedded") {
+      var all = embeddedList(k);
+      return Promise.resolve({ total: all.length, items: all.slice(offset, offset + limit).map(function (e) { return e.row; }) });
+    }
+    return Promise.resolve().then(function () {
+      return state.api.list_rules(k.kind, k.query, apiRuleFilters(k), k.sort, offset, limit);
+    }).then(function (res) {
+      if (!res || res.error || !Array.isArray(res.items)) throw new Error((res && res.error) || "list_rules returned no list");
+      return res;
+    });
+  }
+
+  /* Keys of rows lo..hi (inclusive) in the current order, fetching pages the window hasn't loaded. */
+  function ruleKeysBetween(k, lo, hi) {
+    var seq = k.seq;
+    var missing = false;
+    for (var i = lo; i <= hi; i++) if (!k.rows[i]) { missing = true; break; }
+    if (!missing) return Promise.resolve(k.rows.slice(lo, hi + 1).map(function (r) { return r.key; }));
+    var keys = [], chain = Promise.resolve();
+    function chunk(off) {
+      chain = chain.then(function () {
+        return fetchRules(k, off, Math.min(RULE_CHUNK, hi - off + 1)).then(function (res) {
+          if (seq !== k.seq) throw new Error("The list changed while selecting. Try again.");
+          res.items.forEach(function (r) { keys.push(r.key); });
+        });
+      });
+    }
+    for (var off = lo; off <= hi; off += RULE_CHUNK) chunk(off);
+    return chain.then(function () { return keys; });
+  }
+
+  /* Page p (100 rows). head > 0 asks only for the first `head` rows: a new search answers with just what
+     fills the window (a smaller reply over the pywebview bridge); page 0 follows when the user scrolls. */
+  function loadRulePage(k, p, head) {
+    if (k.pending[p]) return;
+    var seq = k.seq;
+    if (!head) k.pending[p] = true;
+    fetchRules(k, p * RULE_PAGE, head || RULE_PAGE).then(function (res) {
+      if (seq !== k.seq) return;
+      if (k.rowsSeq !== seq) { k.rows = []; k.rowsSeq = seq; }
+      k.loading = false;
+      k.error = null;
+      k.total = res.total;
+      if (head && head >= res.total) k.pending[p] = true;
+      res.items.forEach(function (row, i) { k.rows[p * RULE_PAGE + i] = row; });
+      if (K() === k && rv.built) { renderRuleRows(); renderRulesBar(); }
+    }, function (err) {
+      if (seq !== k.seq) return;
+      // The page stays marked, so scrolling doesn't call again in a loop; Retry starts a fresh result set.
+      k.loading = false;
+      k.error = err && err.message ? err.message : String(err);
+      if (K() === k && rv.built) { renderRuleRows(); renderRulesBar(); }
+    });
+  }
+
+  /* New query, filters or sort (or a rebuilt payload when keepPlace): start a new result set. */
+  function rulesQuery(keepPlace) {
+    var k = K();
+    k.seq++;
+    k.pending = {};
+    k.error = null;
+    k.stale = false;
+    k.hl = k.query.trim().toLowerCase();
+    if (!keepPlace) { k.cursor = -1; k.anchor = -1; }
+    var mode = rulesMode();
+    if (mode === "wait") {
+      k.rows = []; k.total = -1; k.loading = true;
+      if (rv.built) { renderRuleRows(); renderRulesBar(); }
+      return;
+    }
+    if (!keepPlace && rv.dom.scroll) rv.dom.scroll.scrollTop = 0;
+    if (mode === "embedded") {
+      k.rows = embeddedList(k).map(function (e) { return e.row; });
+      k.rowsSeq = k.seq;
+      k.total = k.rows.length;
+      k.loading = false;
+      renderRuleRows();
+      renderRulesBar();
+      return;
+    }
+    k.loading = k.rowsSeq === -1;
+    if (rv.dom.scroll) rv.dom.scroll.setAttribute("aria-busy", "true");
+    var h = ruleRowH();
+    if (keepPlace && rv.dom.scroll) {
+      var first = Math.floor(Math.max(0, rv.dom.scroll.scrollTop - rv.dom.canvas.offsetTop) / h);
+      loadRulePage(k, Math.floor(first / RULE_PAGE));
+    } else {
+      var fit = rv.dom.scroll ? Math.ceil(rv.dom.scroll.clientHeight / h) + RULE_OVERSCAN + 4 : RULE_PAGE;
+      loadRulePage(k, 0, Math.min(RULE_PAGE, Math.max(20, fit)));
+    }
+    if (rv.built) renderRulesBar();
+  }
+
+  function ruleRowH() {
+    if (!rv.rowH && rv.dom.probe) rv.rowH = rv.dom.probe.getBoundingClientRect().height || 0;
+    return rv.rowH || 54;
+  }
+
+  /* ---------- Rules view: list rows ---------- */
+
+  function versionDots(row) {
+    var wrap = el("span", "rule-dots");
+    wrap.setAttribute("aria-hidden", "true");
+    var on = {};
+    (row.converts_on || []).forEach(function (t) { on[t] = 1; });
+    var n = 0, total = 0;
+    groupedVersions().forEach(function (g, gi) {
+      if (gi) wrap.appendChild(el("span", "rule-dots-gap"));
+      g.items.forEach(function (v) {
+        total++;
+        if (on[v.id]) n++;
+        wrap.appendChild(el("span", "rule-dot" + (on[v.id] ? " is-ok" : "") + (v.id === state.versionId ? " is-current" : "")));
+      });
+    });
+    wrap.title = "Converts on " + n + " of " + total + " platforms";
+    return wrap;
+  }
+
+  function buildRuleRow(k, row, i) {
+    var node = el("div", "rule-row");
+    node.id = "rule-row-" + i;
+    node.setAttribute("role", "option");
+    node.dataset.index = String(i);
+    node.setAttribute("aria-posinset", String(i + 1));
+    node.setAttribute("aria-setsize", String(Math.max(0, k.total)));
+    if (!row) {
+      node.classList.add("is-placeholder");
+      node.setAttribute("aria-busy", "true");
+      node.appendChild(el("span", "rule-skel"));
+      return node;
+    }
+    var sigma = k.kind === "sigma";
+    var name = row.name || row.rule_id || "Untitled rule";
+    node.dataset.key = row.key;
+    node.dataset.source = row.source;
+    var checked = !!k.sel[row.key];
+    node.setAttribute("aria-selected", checked ? "true" : "false");
+    if (checked) node.classList.add("is-checked");
+    if (i === k.cursor) node.classList.add("is-cursor");
+    if (row.key === k.openKey) node.classList.add("is-open");
+    var cb = el("input", "rule-check");
+    cb.type = "checkbox";
+    cb.tabIndex = -1;
+    cb.checked = checked;
+    cb.setAttribute("aria-hidden", "true");   // the option's aria-selected carries the state
+    node.appendChild(cb);
+    var nameEl = el("span", "rule-name" + (sigma ? "" : " mono"));
+    highlightInto(nameEl, name, k.hl);
+    nameEl.title = name;
+    node.appendChild(nameEl);
+    var descText = row.description || (row.convert_error ? "No query conversion: " + row.convert_error : "");
+    var desc = el("span", "rule-desc", descText || "No description");
+    if (!descText) desc.classList.add("is-none");
+    node.appendChild(desc);
+    var pill = el("span", "pill rule-pill " + rulePillClass(k.kind, row.source),
+      sigma ? (SIGMA_SOURCES[row.source] || row.source) : (YARA_SOURCES[row.source] || row.source));
+    node.appendChild(pill);
+    var techs = el("span", "rule-techs");
+    var ids = row.techniques || [];
+    ids.slice(0, 2).forEach(function (t) { techs.appendChild(el("span", "rule-tech", t)); });
+    if (ids.length > 2) techs.appendChild(el("span", "rule-tech-more", "+" + (ids.length - 2)));
+    if (!ids.length) techs.appendChild(el("span", "rule-tech-none", "none"));
+    techs.title = ids.join(", ");
+    node.appendChild(techs);
+    var meta = el("span", "rule-meta");
+    if (sigma) {
+      var lvl = String(row.level || "").toLowerCase();
+      var top = el("span", "rule-level" + (LEVELS[lvl] ? " level-" + lvl : ""), row.level || "no level");
+      meta.appendChild(top);
+      if (row.status) meta.appendChild(el("span", "rule-status", row.status));
+      node.appendChild(meta);
+      if (row.convert_error) {
+        var nc = el("span", "rule-noconv", "no conversion");
+        nc.title = row.convert_error;
+        node.appendChild(nc);
+      } else {
+        node.appendChild(versionDots(row));
+      }
+    } else {
+      var ok = row.compiled_ok;
+      meta.classList.add("is-span");
+      meta.appendChild(el("span", "rule-compiled " + (ok === true ? "is-ok" : ok === false ? "is-bad" : "is-unknown"),
+        ok === true ? "compiles" : ok === false ? "doesn't compile" : "not checked"));
+      node.appendChild(meta);
+    }
+    var label = name + ", " + (sigma ? SIGMA_SOURCES[row.source] || row.source : YARA_SOURCES[row.source] || row.source) +
+      (ids.length ? ", " + ids.join(" ") : "") + (sigma && row.level ? ", level " + row.level : "");
+    node.setAttribute("aria-label", label);
+    return node;
+  }
+
+  function renderRuleRows() {
+    var k = K(), d = rv.dom;
+    if (!rv.built || !d.scroll) return;
+    var n = Math.max(0, k.total);
+    var h = ruleRowH();
+    d.canvas.style.height = (n * h) + "px";
+    var top = d.scroll.scrollTop - d.canvas.offsetTop;
+    var first = Math.max(0, Math.floor(top / h) - RULE_OVERSCAN);
+    var last = Math.min(n - 1, Math.ceil((top + d.scroll.clientHeight) / h) + RULE_OVERSCAN);
+    var keep = {}, need = {}, api = rulesMode() === "api";
+    for (var i = first; i <= last; i++) {
+      var row = k.rows[i];
+      if (!row && api) need[Math.floor(i / RULE_PAGE)] = 1;
+      var sig = k.kind + "|" + (row ? row.key : "") + "|" + (row && k.sel[row.key] ? 1 : 0) + "|" + (i === k.cursor ? 1 : 0) +
+        "|" + (row && row.key === k.openKey ? 1 : 0) + "|" + k.hl + "|" + state.versionId;
+      var node = rv.pool[i];
+      if (!node || node._sig !== sig) {
+        var fresh = buildRuleRow(k, row, i);
+        fresh._sig = sig;
+        if (node) d.canvas.replaceChild(fresh, node); else d.canvas.appendChild(fresh);
+        node = fresh;
+        rv.pool[i] = node;
+      }
+      node.style.transform = "translateY(" + (i * h) + "px)";
+      keep[i] = 1;
+    }
+    Object.keys(rv.pool).forEach(function (i) {
+      if (!keep[i]) { if (rv.pool[i].parentNode) d.canvas.removeChild(rv.pool[i]); delete rv.pool[i]; }
+    });
+    Object.keys(need).forEach(function (p) { loadRulePage(k, Number(p)); });
+    var cur = k.cursor >= 0 && rv.pool[k.cursor];
+    if (cur) d.scroll.setAttribute("aria-activedescendant", cur.id); else d.scroll.removeAttribute("aria-activedescendant");
+    d.scroll.setAttribute("aria-label", KIND_TEXT[k.kind] + " rules" + (k.total >= 0 ? ", " + k.total : ""));
+    renderRuleEmpty(k);
+    d.canvas.dataset.query = k.rowsSeq === k.seq ? k.query : "\u0000pending";
+    d.scroll.setAttribute("aria-busy", k.rowsSeq !== k.seq || k.loading ? "true" : "false");
+    if (k.rowsSeq === k.seq && k.qStart) {
+      d.canvas.dataset.ms = (performance.now() - k.qStart).toFixed(1);
+      k.qStart = 0;
+    }
+  }
+
+  function anyRuleFilter(k) {
+    var f = k.filters;
+    return !!(f.source.length || f.level.length || f.status.length || f.tactic || f.technique || f.converts || f.compiled);
+  }
+
+  function renderRuleEmpty(k) {
+    var box = rv.dom.empty;
+    box.textContent = "";
+    var show = true;
+    var someRows = k.total > 0 && k.rowsSeq === k.seq && k.rows.length > 0;
+    if (k.error && !someRows) {
+      box.setAttribute("role", "alert");
+      box.appendChild(el("p", "rules-empty-title", "Couldn't load " + KIND_TEXT[k.kind] + " rules"));
+      box.appendChild(el("p", "rules-empty-text", k.error + ". This doesn't mean there are none."));
+      box.appendChild(button("", "retry", "Retry", function () { rulesQuery(false); }));
+    } else if (k.total < 0 || k.loading) {
+      box.removeAttribute("role");
+      box.appendChild(el("p", "rules-empty-text", "Loading " + KIND_TEXT[k.kind] + " rules…"));
+    } else if (k.total === 0) {
+      box.removeAttribute("role");
+      var q = k.query.trim();
+      var totalAll = ruleCounts(k.kind).total;
+      box.appendChild(el("p", "rules-empty-title", !totalAll ? "No " + KIND_TEXT[k.kind] + " rules yet"
+        : q ? "No rules match “" + q + "”" : "No rules match these filters"));
+      if (totalAll && (q || anyRuleFilter(k))) {
+        box.appendChild(el("p", "rules-empty-text", "Search looks at names, IDs, techniques, tags, authors and rule text."));
+        box.appendChild(button("", "close", "Clear search and filters", function () { resetRuleFilters(true); }));
+      } else if (!totalAll && hasApi(k.kind === "yara" ? "save_yara_multi" : "save_sigma")) {
+        box.appendChild(el("p", "rules-empty-text", "Add a rule you trust and it shows here and under its techniques."));
+      }
+    } else {
+      show = false;
+    }
+    box.hidden = !show;
+    // The message box isn't an option: while it shows, the list is a plain group.
+    rv.dom.scroll.setAttribute("role", show ? "group" : "listbox");
+    if (show) rv.dom.scroll.removeAttribute("aria-multiselectable");
+    else rv.dom.scroll.setAttribute("aria-multiselectable", "true");
+  }
+
+  /* ---------- Rules view: toolbar, selection bar, tabs ---------- */
+
+  function renderRulesTabs() {
+    ["yara", "sigma"].forEach(function (kind) {
+      var tab = rv.dom.tabs[kind];
+      var n = ruleCounts(kind).total;
+      tab.setAttribute("aria-selected", kind === rv.kind ? "true" : "false");
+      tab.tabIndex = kind === rv.kind ? 0 : -1;
+      tab.querySelector(".tab-count").textContent = n.toLocaleString("en-US");
+      tab.querySelector(".tab-sub").textContent = plural(n, "rule").replace(/^\d+/, n.toLocaleString("en-US")) +
+        (kind === "yara" ? " · file and memory" : " · detection YAML");
+      tab.setAttribute("aria-label", KIND_TEXT[kind] + ", " + n + " rules");
+    });
+  }
+
+  function renderRulesBar() {
+    var k = K(), d = rv.dom;
+    if (!rv.built) return;
+    var bar = d.status;
+    bar.textContent = "";
+    var all = ruleCounts(k.kind).total;
+    d.sortWrap.hidden = k.selN > 0;   // the selection bar takes the toolbar: no wrap, no jump (M-1)
+    if (k.error && k.total > 0 && k.rows.length) {
+      // A later page failed: say so here (the rows already shown stay); Retry asks again from this place.
+      var fe = el("span", "rules-error");
+      fe.setAttribute("role", "alert");
+      fe.appendChild(icon("alert"));
+      fe.appendChild(el("span", null, "Some rules didn't load: " + k.error));
+      bar.appendChild(fe);
+      bar.appendChild(button("button-ghost", "retry", "Retry", function () { rulesQuery(true); }));
+    }
+    if (k.selN > 0) {
+      bar.classList.add("is-selecting");
+      var n = el("span", "rules-selected");
+      n.appendChild(el("strong", null, k.selN.toLocaleString("en-US")));
+      n.appendChild(document.createTextNode(" selected"));
+      bar.appendChild(n);
+      var dl = button("button-primary rules-download", "download",
+        k.kind === "yara" ? "Download .yar" : "Download .zip", function () { downloadSelected(dl); });
+      dl.title = k.kind === "yara" ? "One .yar file: rules de-duplicated by name, imports once, licences in a header"
+        : "A .zip of .yml files, one per rule, plus LICENSES.txt";
+      bar.appendChild(dl);
+      bar.appendChild(button("button-ghost rules-clear", "close", "Clear", function () { clearRuleSelection(); }));
+    } else {
+      bar.classList.remove("is-selecting");
+      var count = el("span", "rules-count");
+      if (k.total < 0) count.textContent = "Loading…";
+      else {
+        count.appendChild(el("strong", null, k.total.toLocaleString("en-US")));
+        count.appendChild(document.createTextNode(k.total === all ? (k.total === 1 ? " rule" : " rules")
+          : " of " + all.toLocaleString("en-US") + " rules"));
+      }
+      bar.appendChild(count);
+    }
+    if (k.total > 0 && k.selN < k.total) {
+      var sa = button("button-ghost rules-select-all", "check",
+        k.selecting ? "Selecting…" : "Select all " + k.total.toLocaleString("en-US") + (k.total === all ? "" : " filtered"),
+        function () { selectAllFiltered(); });
+      sa.disabled = k.selecting;
+      bar.appendChild(sa);
+    }
+    d.headCheck.checked = k.total > 0 && k.selN >= k.total;
+    d.headCheck.indeterminate = k.selN > 0 && k.selN < k.total;
+    d.add.hidden = !hasApi(k.kind === "yara" ? "save_yara_multi" : "save_sigma");
+    d.importBtn.hidden = !hasApi("bulk_parse");
+    setButtonContent(d.add, "plus", k.kind === "yara" ? "Add YARA" : "Add Sigma");
+    d.add.title = k.kind === "yara" ? "Add your own YARA rules and file them under techniques"
+      : "Add your own Sigma rule; Artemis converts it for every platform it can";
+    d.filtersButton.querySelector(".button-label").textContent = anyRuleFilter(k) ? "Filters on" : "Filters";
+  }
+
+  function toggleRuleSel(k, key, on) {
+    var has = !!k.sel[key];
+    var want = on === undefined ? !has : on;
+    if (want && !has) { k.sel[key] = true; k.selN++; }
+    else if (!want && has) { delete k.sel[key]; k.selN--; }
+  }
+
+  function clearRuleSelection() {
+    var k = K();
+    k.sel = {};
+    k.selN = 0;
+    k.anchor = -1;
+    renderRuleRows();
+    renderRulesBar();
+  }
+
+  function selectRuleRange(k, a, b, on) {
+    var lo = Math.min(a, b), hi = Math.max(a, b);
+    return ruleKeysBetween(k, lo, hi).then(function (keys) {
+      keys.forEach(function (key) { toggleRuleSel(k, key, on); });
+      if (K() === k) { renderRuleRows(); renderRulesBar(); }
+    }, function (err) { showToast("Couldn't select those rules: " + (err && err.message ? err.message : err), true); });
+  }
+
+  function selectAllFiltered() {
+    var k = K();
+    if (k.total <= 0 || k.selecting) return;
+    k.selecting = true;
+    renderRulesBar();
+    selectRuleRange(k, 0, k.total - 1, true).then(function () { k.selecting = false; if (K() === k) renderRulesBar(); });
+  }
+
+  /* ---------- Rules view: downloads ---------- */
+
+  function downloadBlob(name, blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  var CRC_TABLE = null;
+
+  function crc32(bytes) {
+    if (!CRC_TABLE) {
+      CRC_TABLE = new Uint32Array(256);
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var b = 0; b < 8; b++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+        CRC_TABLE[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  /* A stored (no compression) zip: local header + data per file, then the central directory and its end record.
+     Names are UTF-8 (flag bit 11). files: [{name, data: Uint8Array}] -> Uint8Array. */
+  function storedZip(files) {
+    var enc = new TextEncoder();
+    var now = new Date();
+    var time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    var date = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    var parts = [], central = [], offset = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+      var lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true);
+      lh.setUint16(4, 20, true);          // version needed
+      lh.setUint16(6, 0x0800, true);      // UTF-8 names
+      lh.setUint16(8, 0, true);           // stored
+      lh.setUint16(10, time, true);
+      lh.setUint16(12, date, true);
+      lh.setUint32(14, crc, true);
+      lh.setUint32(18, size, true);
+      lh.setUint32(22, size, true);
+      lh.setUint16(26, name.length, true);
+      lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), name, f.data);
+      var ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true);
+      ch.setUint16(4, 20, true);
+      ch.setUint16(6, 20, true);
+      ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true);
+      ch.setUint16(12, time, true);
+      ch.setUint16(14, date, true);
+      ch.setUint32(16, crc, true);
+      ch.setUint32(20, size, true);
+      ch.setUint32(24, size, true);
+      ch.setUint16(28, name.length, true);
+      ch.setUint32(42, offset, true);     // extra, comment, disk, attributes stay 0
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + size;
+    });
+    var cdSize = 0;
+    central.forEach(function (p) { cdSize += p.length; });
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, cdSize, true);
+    end.setUint32(16, offset, true);
+    var all = parts.concat(central, [new Uint8Array(end.buffer)]);
+    var total = 0;
+    all.forEach(function (p) { total += p.length; });
+    var out = new Uint8Array(total), at = 0;
+    all.forEach(function (p) { out.set(p, at); at += p.length; });
+    return out;
+  }
+
+  /* pure:yara-file */
+  /* The exported page's .yar, built like Api.download_rules (_yara_file, Ruling T8-R1): rules unique by name,
+     each helper (private) rule they use included once, imports hoisted once, a credits header. A rule whose
+     name, or whose helper's name, is taken by different text is left out and listed. Self-contained so a
+     test can run it under node. */
+  var APP_TITLE = "Artemis Threat Hunter";
+
+  function oneLine(v) { return v === null || v === undefined || v === "" ? "" : String(v).replace(/[\r\n]+/g, " ").trim(); }
+
+  function ruleCredit(r) {
+    var parts = ["source " + r.source, "licence " + (oneLine(r.license) || "not stated")];
+    if (r.author) parts.push("author " + oneLine(r.author));
+    if (r.reference) parts.push(oneLine(r.reference));
+    return parts.join(", ");
+  }
+
+  function utcStamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()) + " " + p(d.getUTCHours()) + ":" +
+      p(d.getUTCMinutes()) + " UTC";
+  }
+
+  // A row without own_text (an older export): split import lines off its text.
+  function yaraParts(r) {
+    if (r.own_text) return { own: r.own_text, imports: r.imports || [] };   // Python: own_text or text
+    var imports = [], keep = [];
+    String(r.text || "").split("\n").forEach(function (line) {
+      var m = /^\s*import\s+"([^"]+)"\s*\r?$/.exec(line);
+      if (m) { if (imports.indexOf(m[1]) === -1) imports.push(m[1]); } else keep.push(line);
+    });
+    return { own: keep.join("\n"), imports: imports };
+  }
+
+  function yarFile(rules) {
+    var imports = [], blocks = {}, order = [], selected = [], helpers = [], leftOut = [];
+    function has(n) { return Object.prototype.hasOwnProperty.call(blocks, n); }
+    function put(n, t) { if (!has(n)) order.push(n); blocks[n] = t; }
+    rules.forEach(function (r) {
+      var parts = yaraParts(r), own = parts.own;
+      var deps = (r.depends_on || []).map(function (d, i) { return [d, (r.deps_text || [])[i]]; });
+      if (has(r.name) && blocks[r.name] !== own) {
+        leftOut.push([r.name, "another rule named " + r.name + " is included"]);
+        return;
+      }
+      var clash = null;
+      deps.forEach(function (p) { if (clash === null && has(p[0]) && blocks[p[0]] !== p[1]) clash = p[0]; });
+      if (clash !== null) {
+        leftOut.push([r.name, "it depends on its own rule " + clash + ", and a different rule " + clash + " is included"]);
+        return;
+      }
+      parts.imports.forEach(function (m) { if (imports.indexOf(m) === -1) imports.push(m); });
+      deps.forEach(function (p) { if (!has(p[0])) { put(p[0], p[1]); helpers.push(p[0]); } });
+      if (has(r.name)) {   // already here as another rule's helper (same text): now selected too
+        var hi = helpers.indexOf(r.name);
+        if (hi !== -1) helpers.splice(hi, 1);
+        if (selected.some(function (x) { return x.name === r.name; })) return;
+      }
+      put(r.name, own);
+      selected.push(r);
+    });
+    var count = selected.length + " YARA rule(s)" + (helpers.length ? " and " + helpers.length + " helper rule(s) they use" : "");
+    var head = ["// " + APP_TITLE + " — " + count + ", downloaded " + utcStamp(),
+                "// Each rule keeps its own licence. Rule — source, licence, author, reference:"];
+    selected.forEach(function (r) { head.push("//   " + r.name + " — " + ruleCredit(r)); });
+    if (helpers.length) head.push("// Helper rules included because a rule above uses them: " + helpers.join(", "));
+    leftOut.forEach(function (x) { head.push("// Left out: " + x[0] + " — " + x[1] + " (a YARA ruleset needs unique names)"); });
+    var out = head.join("\n") + "\n\n";
+    if (imports.length) out += imports.map(function (m) { return "import \"" + m + "\"\n"; }).join("") + "\n";
+    return out + order.map(function (n) { return String(blocks[n]).replace(/^[\r\n]+|[\r\n]+$/g, ""); }).join("\n\n") + "\n";
+  }
+  /* end pure:yara-file */
+
+  function zipStem(r) {
+    var rid = String(r.rule_id || "");
+    var s = rid ? rid : String(r.title || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "rule";
+    s = s.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 100).replace(/[. ]+$/, "");
+    if (!s || s.charAt(0) === ".") s = "_" + s;
+    if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(s.split(".")[0])) s = "_" + s;
+    return s;
+  }
+
+  /* Exported page: a .zip of <rule id>.yml (exact text) plus LICENSES.txt. Rules without text are listed, not zipped. */
+  function sigmaZip(rules) {
+    var enc = new TextEncoder();
+    var used = { "licenses.txt": 1 }, files = [], missing = [];
+    var lines = [APP_TITLE + " — Sigma rules and their licences", ""];
+    rules.forEach(function (r) {
+      if (typeof r.text !== "string") { missing.push(r); return; }
+      var stem = zipStem(r), name = stem + ".yml", n = 2;
+      while (used[name.toLowerCase()]) { name = stem + "-" + n + ".yml"; n++; }
+      used[name.toLowerCase()] = 1;
+      files.push({ name: name, data: enc.encode(r.text) });
+      lines.push(name + ": " + oneLine(r.title) + " — " + ruleCredit(r));
+    });
+    if (missing.length) {
+      lines.push("", "Left out (" + SIGMA_TEXT_MISSING.toLowerCase() + "):");
+      missing.forEach(function (r) { lines.push("  " + oneLine(r.title) + " (" + (r.rule_id || "no id") + ")"); });
+    }
+    if (rules.some(function (r) { return r.source === "sigmahq"; })) {
+      lines.push("", "SigmaHQ rules: Detection Rule License (DRL) 1.1, https://github.com/SigmaHQ/sigma");
+    }
+    files.push({ name: "LICENSES.txt", data: enc.encode(lines.join("\n") + "\n") });
+    return { bytes: storedZip(files), count: files.length - 1, missing: missing.length };
+  }
+
+  function downloadSelected(btn) {
+    var k = K();
+    var keys = Object.keys(k.sel);
+    if (!keys.length) return;
+    var kind = k.kind;
+    if (rulesMode() === "api") {
+      if (!hasApi("download_rules")) { showToast("This window can't save rule files", true); return; }
+      btn.disabled = true;
+      Promise.resolve().then(function () { return state.api.download_rules(kind, keys); }).then(function (res) {
+        btn.disabled = false;
+        if (!res || res.cancelled) return;
+        if (res.error) { showToast("Couldn't save the rules: " + res.error, true); return; }
+        var missing = Array.isArray(res.missing) ? res.missing : [];
+        missing.forEach(function (x) { toggleRuleSel(k, x, false); });
+        if (missing.length && K() === k) { renderRuleRows(); renderRulesBar(); }
+        showToast("Saved " + plural(keys.length - missing.length, KIND_TEXT[kind] + " rule") + (res.saved ? " to " + res.saved : "") +
+          (missing.length ? ". " + plural(missing.length, "rule") + (missing.length === 1 ? " no longer exists and was" : " no longer exist and were") +
+            " skipped" : ""), missing.length > 0);
+      }, function (err) {
+        btn.disabled = false;
+        showToast("Couldn't save the rules: " + (err && err.message ? err.message : err), true);
+      });
+      return;
+    }
+    var ix = embeddedIndex(kind);
+    var order = embeddedOrdered(kind, "name");
+    var rules = order.filter(function (e) { return k.sel[e.row.key]; }).map(function (e) { return ix.byKey[e.row.key]; });
+    if (kind === "yara") {
+      downloadBlob(YARA_FILE_NAME, new Blob([yarFile(rules)], { type: "text/plain;charset=utf-8" }));
+      showToast("Downloaded " + plural(rules.length, "YARA rule") + " as " + YARA_FILE_NAME);
+      return;
+    }
+    var z = sigmaZip(rules);
+    if (!z.count) { showToast("None of the selected rules has its text in this export", true); return; }
+    downloadBlob(SIGMA_ZIP_NAME, new Blob([z.bytes], { type: "application/zip" }));
+    showToast("Downloaded " + plural(z.count, "Sigma rule") + " as " + SIGMA_ZIP_NAME +
+      (z.missing ? "; " + z.missing + " left out: " + SIGMA_TEXT_MISSING.toLowerCase() : ""), z.missing > 0);
+  }
+
+  /* ---------- Rules view: detail pane ---------- */
+
+  function loadRuleFull(kind, key) {
+    var k = rv.k[kind];
+    if (Object.prototype.hasOwnProperty.call(k.detail, key)) return Promise.resolve(k.detail[key]);
+    var generation = state.generation;
+    var p;
+    if (rulesMode() === "api") {
+      p = Promise.resolve().then(function () { return state.api.get_rule(kind, key); }).then(function (res) {
+        if (!res || res.error || !res.rule) throw new Error((res && res.error) || "get_rule returned no rule");
+        return res.rule;
+      });
+    } else {
+      var r = embeddedIndex(kind).byKey[key];
+      p = r ? Promise.resolve(r) : Promise.reject(new Error("rule " + key + " not found"));
+    }
+    return p.then(function (rule) {
+      if (generation === state.generation) k.detail[key] = rule;
+      return rule;
+    });
+  }
+
+  function openRule(key, reveal) {
+    var k = K();
+    k.openKey = key;
+    renderRuleRows();
+    renderRuleDetail();
+    if (reveal && drawerMode()) setRulesOverlay(true);
+  }
+
+  function setRulesOverlay(open) {
+    open = !!open && drawerMode();
+    rv.overlay = open;
+    document.documentElement.classList.toggle("rules-detail-open", open);
+    if (rv.dom.main) rv.dom.main.inert = open;
+    if (rv.dom.filters) rv.dom.filters.inert = open;
+    if (open) {
+      var t = rv.dom.detail.querySelector(".rd-close") || rv.dom.detail;
+      setTimeout(function () { if (rv.overlay) t.focus({ preventScroll: true }); }, 0);
+    } else if (rv.built && state.view === "rules") {
+      rv.dom.scroll.focus({ preventScroll: true });
+    }
+  }
+
+  function setRulesFilters(open) {
+    open = !!open && document.documentElement.classList.contains("stack");
+    rv.filtersOpen = open;
+    document.documentElement.classList.toggle("rules-filters-open", open);
+    if (rv.dom.main) rv.dom.main.inert = open;
+    rv.dom.filtersButton.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) rv.dom.search.focus();
+    else rv.dom.filtersButton.focus({ preventScroll: true });
+  }
+
+  function openTechnique(tid, versionId) {
+    if (versionId && (versionId !== state.versionId || state.ruleView)) chooseVersion(versionId);
+    setRulesOverlay(false);
+    setView("techniques");
+    var t = findTechnique(tid) || findTechnique(String(tid).split(".")[0]);
+    if (!t) { showToast(tid + " isn't in the technique list", true); return; }
+    selectTechnique(t.id, true);
+    els.content.focus({ preventScroll: true });
+  }
+
+  function ruleTechniqueTarget(tid) {
+    if (findTechnique(tid)) return tid;
+    var parent = String(tid).split(".")[0];
+    return findTechnique(parent) ? parent : null;
+  }
+
+  function rdFact(dl, term, value, cls) {
+    var row = el("div", "rd-fact");
+    row.appendChild(el("dt", null, term));
+    var dd = el("dd", cls || null, value);
+    row.appendChild(dd);
+    dl.appendChild(row);
+    return dd;
+  }
+
+  function rdSection(host, title) {
+    var s = el("section", "rd-section");
+    s.appendChild(el("h3", "rd-h", title));
+    host.appendChild(s);
+    return s;
+  }
+
+  function ruleIsMine(kind, rule) {
+    if (rule.source !== "mine") return false;
+    if (kind === "yara") return hasApi("save_yara_multi") && hasApi("replace_yara") && hasApi("delete_yara_everywhere");
+    return sigmaEditable(rule) && !!rule.rule_id;
+  }
+
+  /* One Api call that deletes the rule from every technique or, if any refuses, from none (Ruling T8-R2). */
+  function deleteYaraEverywhere(rule) {
+    var techs = (rule.techniques || []).slice();
+    return Promise.resolve(state.api.delete_yara_everywhere(rule.name, techs)).then(function (res) {
+      if (res && res.error && res.payload) {
+        setPayload(res.payload);
+        showToast("Not deleted: " + res.error + ". “" + rule.name + "” is still filed under " + techs.join(", ") + ".", true);
+      }
+      return res;
+    });
+  }
+
+  function renderRuleDetail() {
+    var host = rv.dom.detailBody;
+    if (!host) return;
+    var k = K(), kind = rv.kind;
+    var token = ++rv.detailToken;
+    host.textContent = "";
+    if (!k.openKey) {
+      var e = el("div", "rd-empty");
+      e.appendChild(icon(kind === "yara" ? "scan" : "file"));
+      e.appendChild(el("p", "rd-empty-title", "Pick a rule"));
+      e.appendChild(el("p", "rd-empty-text", "Its full text, where it's mapped" +
+        (kind === "sigma" ? ", and where it converts" : "") + " show here. ↑ ↓ move through the list, Space selects."));
+      host.appendChild(e);
+      return;
+    }
+    host.appendChild(el("p", "loading rd-loading", "Loading rule…"));
+    var key = k.openKey;
+    loadRuleFull(kind, key).then(function (rule) {
+      if (token !== rv.detailToken) return;
+      host.textContent = "";
+      host.appendChild(ruleDetail(kind, rule));
+    }, function (err) {
+      if (token !== rv.detailToken) return;
+      host.textContent = "";
+      var box = el("div", "load-error");
+      box.setAttribute("role", "alert");
+      box.appendChild(icon("alert"));
+      var b = el("div", "load-error-body");
+      b.appendChild(el("p", "load-error-title", "Couldn't open this rule"));
+      b.appendChild(el("p", "load-error-text", (err && err.message ? err.message + ". " : "") +
+        "It may have been deleted; pick another rule."));
+      box.appendChild(b);
+      host.appendChild(box);
+    });
+  }
+
+  function ruleDetail(kind, rule) {
+    var sigma = kind === "sigma";
+    var name = (sigma ? rule.title : rule.name) || rule.rule_id || "Untitled rule";
+    var node = el("article", "rd");
+    node.dataset.source = rule.source;
+    var head = el("header", "rd-head");
+    var kick = el("p", "rd-kicker");
+    kick.appendChild(el("span", "lang-badge " + (sigma ? "lang-sigma" : "lang-yara"), KIND_TEXT[kind]));
+    var src = el("span", "pill " + rulePillClass(kind, rule.source),
+      sigma ? (SIGMA_SOURCES[rule.source] || rule.source) : (YARA_SOURCES[rule.source] || rule.source));
+    kick.appendChild(src);
+    if (sigma && rule.level) {
+      var lvl = String(rule.level).toLowerCase();
+      kick.appendChild(el("span", "rule-level" + (LEVELS[lvl] ? " level-" + lvl : ""), rule.level));
+    }
+    if (sigma && rule.status) kick.appendChild(el("span", "rule-status", rule.status));
+    head.appendChild(kick);
+    var close = iconButton("close", "Close rule", function () { setRulesOverlay(false); });
+    close.classList.add("rd-close");
+    head.appendChild(close);
+    head.appendChild(el("h2", "rd-title" + (sigma ? "" : " mono"), name));
+    if (rule.description) head.appendChild(el("p", "rd-desc", rule.description));
+    node.appendChild(head);
+
+    var text = typeof rule.text === "string" ? rule.text : null;
+    var actions = el("div", "rd-actions");
+    var confirmHost = el("div", "rd-confirm");   // Delete is confirmed here, next to the button
+    if (text !== null) {
+      var copy = button("", "copy", "Copy", function () { copyWithFeedback(copy, text, "copy", "Copy"); });
+      copy.setAttribute("aria-label", "Copy rule " + name);
+      actions.appendChild(copy);
+      var save = button("", "download", sigma ? "Download .yml" : "Download .yar", function () {
+        if (sigma) saveYmlFile(rule); else saveYarFile(rule);
+      });
+      actions.appendChild(save);
+    }
+    var techs = rule.techniques || [];
+    var first = null;
+    for (var i = 0; i < techs.length && !first; i++) first = ruleTechniqueTarget(techs[i]);
+    if (!first && sigma) (rule.resolved_techniques || []).forEach(function (t) { if (!first) first = ruleTechniqueTarget(t); });
+    var openBtn = button("", "target", "Open technique", function () { openTechnique(first); });
+    openBtn.disabled = !first;
+    openBtn.title = first ? "Show " + first + " with its queries" : "None of this rule's techniques is in the list";
+    actions.appendChild(openBtn);
+    if (ruleIsMine(kind, rule)) {
+      var firstTech = first ? findTechnique(first) : null;
+      var edit = button("button-mine", "edit", "Edit", function () {
+        if (sigma) editSigma(rule.rule_id, false, edit, firstTech);
+        else openYaraLibraryEditor({ rule: rule, returnFocus: edit });
+      });
+      actions.appendChild(edit);
+      var dup = button("", "copy", "Duplicate", function () {
+        if (sigma) editSigma(rule.rule_id, true, dup, firstTech);
+        else openYaraLibraryEditor({ rule: rule, asCopy: true, returnFocus: dup });
+      });
+      actions.appendChild(dup);
+      var del = button("button-danger", "trash", "Delete", function () {
+        confirmDelete(confirmHost, sigma ? {
+          text: "Delete your Sigma rule “" + name + "”? It goes from every technique and platform.",
+          action: "Delete rule",
+          run: function () { return state.api.delete_sigma(rule.rule_id); },
+          done: function () { forgetRule(kind, rule.key); showToast("Sigma rule deleted"); }
+        } : {
+          text: "Delete your YARA rule “" + name + "”? It goes from " + plural(techs.length, "technique") + ".",
+          action: "Delete rule",
+          run: function () { return deleteYaraEverywhere(rule); },
+          done: function () { forgetRule(kind, rule.key); showToast("YARA rule deleted"); }
+        });
+      });
+      del.classList.add("rd-delete");
+      actions.appendChild(del);
+    }
+    node.appendChild(actions);
+    node.appendChild(confirmHost);
+
+    // Mapping: one line per technique, with the reason it is filed there.
+    var ms = rdSection(node, "Mapped to");
+    var ul = el("ul", "rd-map");
+    if (!techs.length) ul.appendChild(el("li", "rd-none", "No technique"));
+    techs.forEach(function (t) {
+      var li = el("li");
+      var target = ruleTechniqueTarget(t);
+      var b = el("button", "rd-tech mono", t);
+      b.type = "button";
+      b.disabled = !target;
+      b.title = target ? "Open " + target : t + " isn't in the technique list";
+      b.addEventListener("click", function () { openTechnique(target); });
+      li.appendChild(b);
+      var tech = target && findTechnique(target);
+      li.appendChild(el("span", "rd-tech-name", tech ? tech.name + (target !== t ? " (filed under " + target + ")" : "") : "not in the list"));
+      var why = sigma ? ((rule.mapping || {})[t] || "") : (rule.mapping || "");
+      li.appendChild(el("span", "rd-why", why || "reason not recorded"));
+      ul.appendChild(li);
+    });
+    ms.appendChild(ul);
+
+    if (sigma) {
+      var cs = rdSection(node, "Conversion");
+      if (rule.convert_error) {
+        var bad = el("div", "unavailable sigma-skip");
+        bad.appendChild(icon("block"));
+        var bp = el("p");
+        bp.appendChild(el("strong", null, "No query conversion. "));
+        bp.appendChild(document.createTextNode(rule.convert_error));
+        bad.appendChild(bp);
+        cs.appendChild(bad);
+      } else {
+        cs.appendChild(ruleConversion(rule, first));
+      }
+    } else if (rule.compiled_ok === false) {
+      var yb = el("div", "unavailable yara-bad");
+      yb.appendChild(icon("alert"));
+      yb.appendChild(el("p", null, "yara-python couldn't compile this rule. Check it before you run it."));
+      node.appendChild(yb);
+    }
+
+    var rs = rdSection(node, "Rule");
+    if (text !== null) {
+      var wrap = el("div", "query-block");
+      var bar = el("div", "query-bar");
+      bar.appendChild(el("span", "lang-badge " + (sigma ? "lang-sigma" : "lang-yara"), KIND_TEXT[kind]));
+      bar.appendChild(el("span", "query-meta", plural(text ? text.split("\n").length : 0, "line")));
+      wrap.appendChild(bar);
+      var pre = el("pre", "query rd-code " + (sigma ? "sigma-code" : "yara-code"));
+      pre.tabIndex = 0;
+      pre.setAttribute("aria-label", KIND_TEXT[kind] + " rule " + name);
+      var code = el("code");
+      code.appendChild(sigma ? highlightSigma(text) : highlightYara(text));
+      pre.appendChild(code);
+      wrap.appendChild(pre);
+      rs.appendChild(wrap);
+    } else {
+      var miss = el("p", "sigma-missing");
+      miss.appendChild(icon("file"));
+      miss.appendChild(el("span", null, SIGMA_TEXT_MISSING));
+      rs.appendChild(miss);
+    }
+
+    var ds = rdSection(node, "Details");
+    var dl = el("dl", "rd-facts");
+    var unset = "not stated";
+    rdFact(dl, "Source", RULE_SOURCE_TEXT[rule.source] || rule.source);
+    rdFact(dl, "Author", rule.author || unset);
+    rdFact(dl, "Licence", rule.license || unset);
+    if (rule.reference) rdFact(dl, "Reference", rule.reference, "mono rd-ref");
+    rdFact(dl, sigma ? "Rule ID" : "ID", rule.rule_id || "none", "mono");
+    if (!sigma) rdFact(dl, "Compiled", rule.compiled_ok === true ? "yes" : rule.compiled_ok === false ? "no" : "not checked");
+    if (sigma && rule.logsource) {
+      var ls = Object.keys(rule.logsource).map(function (x) { return x + ": " + rule.logsource[x]; }).join(", ");
+      if (ls) rdFact(dl, "Log source", ls, "mono");
+    }
+    var stamp = String(rule.modified || rule.created || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(stamp)) rdFact(dl, rule.modified ? "Changed" : "Added", stamp);
+    ds.appendChild(dl);
+    return node;
+  }
+
+  /* Every platform: converts or why not, with a button that opens the rule's technique there. */
+  function ruleConversion(rule, techId) {
+    var conv = rule.conversion || {};
+    var ul = el("ul", "conv-list rd-conv");
+    ul.setAttribute("aria-label", "Conversion per platform");
+    var ok = 0;
+    versions().forEach(function (v) {
+      var c = conv[v.id];
+      var good = !!(c && c.ok);
+      if (good) ok++;
+      var li = el("li", "conv-row " + (good ? "is-ok" : "is-no") + (v.id === state.versionId ? " is-current" : ""));
+      li.appendChild(icon(good ? "check" : "block"));
+      li.appendChild(el("span", "lang-badge", langOf(v)));
+      var txt = el("span", "rd-conv-text");
+      txt.appendChild(el("span", "conv-name", v.label));
+      txt.appendChild(el("span", "conv-why", good ? "converts" : ((c && c.reason) || "no query")));
+      li.appendChild(txt);
+      var go = el("button", "button button-ghost rd-open-on");
+      go.type = "button";
+      go.appendChild(icon("target"));
+      go.appendChild(el("span", "button-label", "Open"));
+      go.setAttribute("aria-label", "Open technique on " + v.label);
+      go.title = "Open technique on " + v.label;
+      go.disabled = !techId;
+      go.addEventListener("click", function () { openTechnique(techId, v.id); });
+      li.appendChild(go);
+      ul.appendChild(li);
+    });
+    var wrap = el("div");
+    var sum = el("p", "rd-conv-sum");
+    sum.appendChild(el("strong", null, ok + "/" + versions().length));
+    sum.appendChild(document.createTextNode(" platforms get a query from this rule"));
+    wrap.appendChild(sum);
+    wrap.appendChild(ul);
+    return wrap;
+  }
+
+  function forgetRule(kind, key) {
+    var k = rv.k[kind];
+    if (k.sel[key]) toggleRuleSel(k, key, false);
+    if (k.openKey === key) { k.openKey = null; setRulesOverlay(false); }
+  }
+
+  /* ---------- Rules view: filters ---------- */
+
+  function fillTechniqueList() {
+    if (rv.techListGen === state.generation) return;
+    rv.techListGen = state.generation;
+    var dl = document.getElementById("technique-ids");
+    if (!dl) return;
+    dl.textContent = "";
+    var frag = document.createDocumentFragment();
+    techniques().slice().sort(function (a, b) { return cmpStr(a.id, b.id); }).forEach(function (t) {
+      if (!t || !t.id || t.stub) return;
+      var o = document.createElement("option");
+      o.value = t.id;
+      o.label = t.name;
+      o.textContent = t.name;
+      frag.appendChild(o);
+    });
+    dl.appendChild(frag);
+  }
+
+  function filterGroup(host, title) {
+    var g = el("fieldset", "rf-group");
+    g.appendChild(el("legend", "rf-legend", title));
+    host.appendChild(g);
+    return g;
+  }
+
+  // Controls update in place (never rebuilt on a change), so focus and the pointer stay where they were.
+  function filterChange(fn) {
+    return function () {
+      var k = K();
+      fn(k);
+      k.qStart = performance.now();
+      rulesQuery(false);
+      syncRuleFilters();
+    };
+  }
+
+  function syncRuleFilters() {
+    if (!rv.dom.filterBody) return;
+    rv.dom.reset.hidden = !anyRuleFilter(K());
+    Array.prototype.forEach.call(rv.dom.filterBody.querySelectorAll("[data-fkey]"), function (n) { if (n._sync) n._sync(); });
+  }
+
+  function toggleIn(list2, v) {
+    var i = list2.indexOf(v);
+    if (i === -1) list2.push(v); else list2.splice(i, 1);
+  }
+
+  function segmented(host, label, options, get, onPick) {
+    var seg = el("div", "rf-seg");
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", label);
+    options.forEach(function (o) {
+      var b = el("button", "rf-seg-item", o[1]);
+      b.type = "button";
+      b.dataset.fkey = "seg-" + o[0];
+      b._sync = function () { b.setAttribute("aria-pressed", o[0] === get() ? "true" : "false"); };
+      b._sync();
+      b.addEventListener("click", function () { if (o[0] !== get()) onPick(o[0]); });
+      seg.appendChild(b);
+    });
+    host.appendChild(seg);
+  }
+
+  function resetRuleFilters(withSearch) {
+    var k = K();
+    k.filters = emptyRuleFilters();
+    if (withSearch) { k.query = ""; rv.dom.search.value = ""; }
+    k.qStart = performance.now();
+    rulesQuery(false);
+    syncRuleFilters();
+  }
+
+  /* The search box stays; the groups below it are rebuilt (cheap: a few dozen nodes). */
+  function renderRulesFilters(keepFocus) {
+    var k = K(), f = k.filters, host = rv.dom.filterBody;
+    var focusKey = keepFocus && document.activeElement && host.contains(document.activeElement)
+      ? document.activeElement.dataset.fkey : null;
+    host.textContent = "";
+    function current() { return K().filters; }
+    var sigma = k.kind === "sigma";
+    rv.dom.search.placeholder = "Search " + KIND_TEXT[k.kind] + " rules";
+    rv.dom.search.title = "Searches " + (sigma ? "titles" : "rule names") + ", IDs, techniques, tags, authors and rule text";
+    rv.dom.search.setAttribute("aria-label", "Search " + KIND_TEXT[k.kind] + " rules");
+    if (rv.dom.search.value !== k.query) rv.dom.search.value = k.query;
+    rv.dom.reset.hidden = !anyRuleFilter(k);
+
+    var counts = ruleCounts(k.kind).by;
+    var sg = filterGroup(host, "Source");
+    RULE_SOURCES[k.kind].forEach(function (s) {
+      if (!counts[s] && f.source.indexOf(s) === -1) return;
+      var lab = el("label", "pick rf-pick");
+      var cb = el("input");
+      cb.type = "checkbox";
+      cb.dataset.fkey = "src-" + s;
+      cb._sync = function () { cb.checked = current().source.indexOf(s) !== -1; };
+      cb._sync();
+      cb.addEventListener("change", filterChange(function (kk) { toggleIn(kk.filters.source, s); }));
+      lab.appendChild(cb);
+      lab.appendChild(el("span", "pill " + rulePillClass(k.kind, s), sigma ? SIGMA_SOURCES[s] : YARA_SOURCES[s]));
+      lab.appendChild(el("span", "rf-count", (counts[s] || 0).toLocaleString("en-US")));
+      sg.appendChild(lab);
+    });
+
+    var tg = filterGroup(host, "Tactic");
+    var sel = el("select", "input select rf-select");
+    sel.dataset.fkey = "tactic";
+    sel.setAttribute("aria-label", "Tactic");
+    var any = el("option", null, "Any tactic");
+    any.value = "";
+    sel.appendChild(any);
+    tacticNames().filter(function (n) { return n !== "Other"; }).forEach(function (n) {
+      var o = el("option", null, n);
+      o.value = n;
+      sel.appendChild(o);
+    });
+    sel._sync = function () { sel.value = current().tactic; };
+    sel._sync();
+    sel.addEventListener("change", filterChange(function (kk) { kk.filters.tactic = sel.value; }));
+    tg.appendChild(sel);
+
+    var teg = filterGroup(host, "Technique");
+    var tin = el("input", "input rf-tech mono");
+    tin.type = "text";
+    tin.dataset.fkey = "technique";
+    tin.setAttribute("list", "technique-ids");
+    tin.setAttribute("aria-label", "Technique ID");
+    tin.autocomplete = "off";
+    tin.spellcheck = false;
+    tin.placeholder = "T1059 or T1059.001";
+    tin._sync = function () { if (document.activeElement !== tin) tin.value = current().technique; };
+    tin.value = f.technique;
+    var terr = el("p", "field-error rf-err");
+    terr.hidden = true;
+    function applyTech() {
+      var v = tin.value.trim();
+      var m = /^(T\d{4}(?:\.\d{3})?)\b/i.exec(v);
+      if (v && !m) { terr.textContent = "Type a technique ID such as T1059 or T1059.001."; terr.hidden = false; return; }
+      terr.hidden = true;
+      var id = m ? m[1].toUpperCase() : "";
+      if (id === K().filters.technique) return;
+      if (m) tin.value = id;
+      filterChange(function (kk) { kk.filters.technique = id; })();
+    }
+    tin.addEventListener("change", applyTech);
+    tin.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyTech(); } });
+    teg.appendChild(tin);
+    teg.appendChild(el("p", "rf-hint", "Includes its sub-techniques."));
+    teg.appendChild(terr);
+
+    if (sigma) {
+      var lg = filterGroup(host, "Level");
+      var lw = el("div", "rf-toggles");
+      RULE_LEVELS.forEach(function (lv) {
+        var b = el("button", "rf-toggle level-" + lv, lv);
+        b.type = "button";
+        b.dataset.fkey = "lvl-" + lv;
+        b._sync = function () { b.setAttribute("aria-pressed", current().level.indexOf(lv) !== -1 ? "true" : "false"); };
+        b._sync();
+        b.addEventListener("click", filterChange(function (kk) { toggleIn(kk.filters.level, lv); }));
+        lw.appendChild(b);
+      });
+      lg.appendChild(lw);
+      var stg = filterGroup(host, "Status");
+      var sw = el("div", "rf-toggles");
+      RULE_STATUSES.forEach(function (s) {
+        var b = el("button", "rf-toggle", s);
+        b.type = "button";
+        b.dataset.fkey = "st-" + s;
+        b._sync = function () { b.setAttribute("aria-pressed", current().status.indexOf(s) !== -1 ? "true" : "false"); };
+        b._sync();
+        b.addEventListener("click", filterChange(function (kk) { toggleIn(kk.filters.status, s); }));
+        sw.appendChild(b);
+      });
+      stg.appendChild(sw);
+      var v = currentVersion();
+      var cg = filterGroup(host, "Converts on " + (v ? v.label : "this platform"));
+      segmented(cg, "Converts on " + (v ? v.label : "this platform"), [["", "Any"], ["yes", "Yes"], ["no", "No"]],
+        function () { return current().converts; },
+        function (val) { filterChange(function (kk) { kk.filters.converts = val; })(); });
+      cg.appendChild(el("p", "rf-hint", "Follows the platform picked in the header."));
+    } else {
+      var yg = filterGroup(host, "Compiled");
+      segmented(yg, "Compiled by yara-python", [["", "Any"], ["yes", "Yes"], ["no", "No"], ["unknown", "Unknown"]],
+        function () { return current().compiled; }, function (val) { filterChange(function (kk) { kk.filters.compiled = val; })(); });
+    }
+    if (focusKey) {
+      var again = host.querySelector("[data-fkey=\"" + focusKey + "\"]");
+      if (again) again.focus();
+    }
+  }
+
+  /* ---------- Rules view: build, switch, keyboard ---------- */
+
+  function buildRulesView() {
+    if (rv.built) return;
+    rv.built = true;
+    var root = els.rulesView;
+    root.textContent = "";
+    var d = rv.dom;
+
+    var filters = el("aside", "rules-filters");
+    filters.id = "rules-filters";
+    filters.setAttribute("aria-label", "Filter rules");
+    var fh = el("div", "rf-head");
+    fh.appendChild(el("h2", "rf-title", "Filters"));
+    d.reset = button("button-ghost rf-reset", "close", "Reset", function () { resetRuleFilters(false); });
+    fh.appendChild(d.reset);
+    var fclose = iconButton("close", "Close filters", function () { setRulesFilters(false); });
+    fclose.classList.add("rf-close");
+    fh.appendChild(fclose);
+    filters.appendChild(fh);
+    var search = el("div", "search rf-search");
+    search.appendChild(document.querySelector(".search .search-icon").cloneNode(true));
+    d.search = el("input");
+    d.search.id = "rules-search";
+    d.search.type = "search";
+    d.search.autocomplete = "off";
+    d.search.spellcheck = false;
+    search.appendChild(d.search);
+    var kbd = el("kbd", "search-key", "/");
+    kbd.setAttribute("aria-hidden", "true");
+    search.appendChild(kbd);
+    filters.appendChild(search);
+    d.filterBody = el("div", "rf-body");
+    filters.appendChild(d.filterBody);
+    root.appendChild(filters);
+    d.filters = filters;
+
+    var main = el("section", "rules-main");
+    main.setAttribute("aria-label", "Rules");
+    var tabs = el("div", "tabs rules-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Rule kind");
+    d.tabs = {};
+    ["yara", "sigma"].forEach(function (kind) {
+      var t = el("button", "tab rules-tab");
+      t.type = "button";
+      t.id = "rules-tab-" + kind;
+      t.setAttribute("role", "tab");
+      t.dataset.kind = kind;
+      var lab = el("span", "tab-label");
+      lab.appendChild(document.createTextNode(KIND_TEXT[kind] + " "));
+      lab.appendChild(el("span", "tab-count " + (kind === "yara" ? "yara-count" : "yara-count sigma-count")));
+      t.appendChild(lab);
+      t.appendChild(el("span", "tab-sub"));
+      t.addEventListener("click", function () { setRulesKind(kind); });
+      t.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          var other = kind === "yara" ? "sigma" : "yara";
+          setRulesKind(other);
+          d.tabs[other].focus();
+        }
+      });
+      tabs.appendChild(t);
+      d.tabs[kind] = t;
+    });
+    var top = el("div", "rules-top");
+    top.appendChild(tabs);
+    main.appendChild(top);
+
+    var tb = el("div", "rules-toolbar");
+    d.filtersButton = button("rules-filters-button", "filter", "Filters", function () { setRulesFilters(!rv.filtersOpen); });
+    d.filtersButton.setAttribute("aria-controls", "rules-filters");
+    d.filtersButton.setAttribute("aria-expanded", "false");
+    tb.appendChild(d.filtersButton);
+    d.status = el("div", "rules-status");
+    d.status.setAttribute("aria-live", "polite");
+    tb.appendChild(d.status);
+    var sortWrap = el("label", "rules-sort");
+    sortWrap.appendChild(el("span", "rules-sort-label", "Sort rules"));
+    d.sort = el("select", "input select rules-sort-select");
+    d.sort.addEventListener("change", function () {
+      var k = K();
+      k.sort = d.sort.value;
+      k.qStart = performance.now();
+      rulesQuery(false);
+    });
+    sortWrap.appendChild(d.sort);
+    tb.appendChild(sortWrap);
+    d.sortWrap = sortWrap;
+    d.add = button("button-mine rules-add", "plus", "Add Sigma", function () {
+      if (rv.kind === "yara") openYaraLibraryEditor({ returnFocus: d.add });
+      else openSigmaEditor({ returnFocus: d.add });
+    });
+    top.appendChild(d.add);
+    d.importBtn = button("rules-import", "upload", "Import", function () { openImport(d.importBtn); });
+    d.importBtn.title = "Import many hunts and rules from a spreadsheet, folder, pasted text or Artemis files";
+    top.appendChild(d.importBtn);
+    main.appendChild(tb);
+
+    var scroll = el("div", "rules-scroll");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "listbox");
+    scroll.setAttribute("aria-multiselectable", "true");
+    var head = el("div", "rules-head");
+    head.setAttribute("aria-hidden", "true");   // column labels for sighted users; rows carry their own labels
+    d.headCheck = el("input", "rule-check");
+    d.headCheck.type = "checkbox";
+    d.headCheck.tabIndex = -1;
+    d.headCheck.setAttribute("aria-label", "Select all filtered rules");
+    d.headCheck.addEventListener("click", function (e) {
+      e.preventDefault();
+      var k = K();
+      if (k.selN >= k.total && k.total > 0) clearRuleSelection(); else selectAllFiltered();
+    });
+    head.appendChild(d.headCheck);
+    d.headName = el("span", "rh-name", "Name");
+    head.appendChild(d.headName);
+    head.appendChild(el("span", "rh-source", "Source"));
+    head.appendChild(el("span", "rh-techs", "Techniques"));
+    d.headMeta = el("span", "rh-meta");
+    head.appendChild(d.headMeta);
+    scroll.appendChild(head);
+    d.canvas = el("div", "rules-canvas");
+    scroll.appendChild(d.canvas);
+    d.empty = el("div", "rules-empty");
+    d.empty.hidden = true;
+    scroll.appendChild(d.empty);
+    d.probe = el("div", "rule-probe");
+    d.probe.setAttribute("aria-hidden", "true");
+    scroll.appendChild(d.probe);
+    main.appendChild(scroll);
+    root.appendChild(main);
+    d.main = main;
+    d.scroll = scroll;
+    d.head = head;
+
+    var detail = el("aside", "rules-detail");
+    detail.setAttribute("aria-label", "Rule details");
+    detail.tabIndex = -1;
+    d.detailBody = el("div", "rules-detail-body");
+    detail.appendChild(d.detailBody);
+    root.appendChild(detail);
+    d.detail = detail;
+    var scrim = el("div", "rules-scrim");
+    scrim.addEventListener("click", function () { if (rv.filtersOpen) setRulesFilters(false); else setRulesOverlay(false); });
+    root.appendChild(scrim);
+
+    var raf = 0;
+    scroll.addEventListener("scroll", function () {
+      if (raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; renderRuleRows(); });
+    });
+    d.search.addEventListener("input", function () {
+      var k = K();
+      k.query = d.search.value;
+      k.qStart = performance.now();
+      rulesQuery(false);
+      d.reset.hidden = !anyRuleFilter(k);
+    });
+    d.search.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && d.search.value) {
+        e.preventDefault();
+        e.stopPropagation();
+        d.search.value = "";
+        K().query = "";
+        rulesQuery(false);
+      }
+    });
+    scroll.addEventListener("mousedown", function (e) {
+      if (e.shiftKey && e.target.closest && e.target.closest(".rule-row")) e.preventDefault();  // no text selection
+    });
+    d.canvas.addEventListener("click", function (e) {
+      var node = e.target.closest ? e.target.closest(".rule-row") : null;
+      if (!node || node.classList.contains("is-placeholder")) return;
+      var k = K(), i = Number(node.dataset.index), row = k.rows[i];
+      if (!row || k.rowsSeq !== k.seq) return;   // rows from the previous query, still on screen until the reply
+      var onBox = e.target.classList.contains("rule-check");
+      if (onBox || e.shiftKey || e.ctrlKey || e.metaKey) {
+        if (e.shiftKey && k.anchor >= 0 && k.anchor !== i) {
+          selectRuleRange(k, k.anchor, i, true);
+        } else {
+          toggleRuleSel(k, row.key);
+          k.anchor = i;
+        }
+        k.cursor = i;
+        renderRuleRows();
+        renderRulesBar();
+        if (!onBox) scroll.focus({ preventScroll: true });
+        return;
+      }
+      k.cursor = i;
+      k.anchor = i;
+      scroll.focus({ preventScroll: true });
+      openRule(row.key, true);
+    });
+    detail.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && rv.overlay && !e.defaultPrevented) { e.preventDefault(); setRulesOverlay(false); }
+    });
+    renderRulesTabs();
+  }
+
+  function setRulesKind(kind) {
+    if (kind !== "yara" && kind !== "sigma") return;
+    var prev = K();
+    if (rv.dom.scroll) prev.scroll = rv.dom.scroll.scrollTop;
+    var changed = kind !== rv.kind;
+    rv.kind = kind;
+    Object.keys(rv.pool).forEach(function (i) { if (rv.pool[i].parentNode) rv.dom.canvas.removeChild(rv.pool[i]); });
+    rv.pool = {};
+    var k = K();
+    renderRulesTabs();
+    renderSortOptions();
+    renderRulesFilters(false);
+    rv.dom.headName.textContent = kind === "yara" ? "Rule name" : "Title";
+    rv.dom.headMeta.textContent = kind === "yara" ? "Compiled" : "Level · converts";
+    if (k.stale) rulesQuery(false);
+    else {
+      rv.dom.scroll.scrollTop = k.scroll;
+      renderRuleRows();
+      renderRulesBar();
+    }
+    if (changed) { setRulesOverlay(false); renderRuleDetail(); }
+  }
+
+  function renderSortOptions() {
+    var k = K(), s = rv.dom.sort;
+    s.textContent = "";
+    RULE_SORTS.forEach(function (o) {
+      if (o[0] === "level" && k.kind !== "sigma") return;
+      var opt = el("option", null, o[1]);
+      opt.value = o[0];
+      s.appendChild(opt);
+    });
+    if (k.sort === "level" && k.kind !== "sigma") k.sort = "name";
+    s.value = k.sort;
+  }
+
+  function setView(view) {
+    view = view === "rules" ? "rules" : "techniques";
+    var was = state.view;
+    state.view = view;
+    var rules = view === "rules";
+    document.documentElement.classList.toggle("view-rules", rules);
+    els.layout.hidden = rules;
+    els.rulesView.hidden = !rules;
+    [els.viewTechniques, els.viewRules].forEach(function (b) {
+      var on = b.dataset.view === view;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    });
+    if (rules) {
+      if (state.drawerOpen) setDrawer(false);
+      fillTechniqueList();
+      var fresh = !rv.built;
+      buildRulesView();
+      rv.rowH = 0;
+      if (fresh) { setRulesKind(rv.kind); renderRuleDetail(); }
+      else if (K().stale) rulesQuery(true);
+      else { renderRulesTabs(); renderRulesFilters(false); renderRuleRows(); renderRulesBar(); renderRuleDetail(); }
+    } else {
+      setRulesOverlay(false);
+      setRulesFiltersQuiet(false);
+    }
+    if (was !== view && rules) rv.dom.scroll.focus({ preventScroll: true });
+  }
+
+  function setRulesFiltersQuiet(open) {
+    rv.filtersOpen = open;
+    document.documentElement.classList.toggle("rules-filters-open", open);
+    if (rv.dom.main) rv.dom.main.inert = false;
+  }
+
+  /* After an edit the rule's library key changes (mine YARA keys hash the text). The Api reports the key of the
+     row it wrote (res.keys, matched by name and the chosen techniques: mine rules may share a name under other
+     techniques). An older Api without keys: look the name up and keep only rows filed under exactly the chosen
+     techniques, else ones that overlap them. Without a match the prune drops the old key. */
+  function remapRuleKey(kind, oldKey, name, keys, techniques) {
+    var k = rv.k[kind];
+    if (!oldKey || !(k.sel[oldKey] || k.openKey === oldKey)) return Promise.resolve();
+    function move(newKey) {
+      if (!newKey || newKey === oldKey) return;
+      if (k.sel[oldKey]) { delete k.sel[oldKey]; if (!k.sel[newKey]) k.sel[newKey] = true; else k.selN--; }
+      if (k.openKey === oldKey) k.openKey = newKey;
+    }
+    if (keys && Object.prototype.hasOwnProperty.call(keys, name)) { move(keys[name]); return Promise.resolve(); }
+    if (!hasApi("list_rules")) return Promise.resolve();
+    var want = (techniques || []).slice().sort().join(",");
+    return Promise.resolve().then(function () {
+      return state.api.list_rules(kind, name, { source: ["mine"] }, "name", 0, 1000);
+    }).then(function (res) {
+      var rows = res && Array.isArray(res.items) ? res.items.filter(function (r) { return r.name === name; }) : [];
+      var exact = rows.filter(function (r) { return (r.techniques || []).slice().sort().join(",") === want; });
+      var near = rows.filter(function (r) { return (r.techniques || []).some(function (t) { return (techniques || []).indexOf(t) !== -1; }); });
+      var hit = exact[0] || near[0];
+      if (hit) move(hit.key);
+    }, function () {});
+  }
+
+  /* Keys the rebuilt library no longer has leave the selection and the detail pane. */
+  function pruneRuleKeys() {
+    if (!hasApi("rules_exist")) return;
+    ["yara", "sigma"].forEach(function (kind) {
+      var k = rv.k[kind];
+      var keys = Object.keys(k.sel);
+      if (k.openKey && keys.indexOf(k.openKey) === -1) keys.push(k.openKey);
+      if (!keys.length) return;
+      var generation = state.generation;
+      Promise.resolve().then(function () { return state.api.rules_exist(kind, keys); }).then(function (res) {
+        if (!res || !Array.isArray(res.existing) || generation !== state.generation) return;
+        var ok = {};
+        res.existing.forEach(function (x) { ok[x] = 1; });
+        var changed = false;
+        Object.keys(k.sel).forEach(function (x) { if (!ok[x]) { delete k.sel[x]; k.selN--; changed = true; } });
+        if (k.openKey && !ok[k.openKey]) {
+          k.openKey = null;
+          changed = true;
+          if (K() === k) setRulesOverlay(false);
+        }
+        if (changed && rv.built && K() === k && state.view === "rules") { renderRuleRows(); renderRulesBar(); renderRuleDetail(); }
+      }, function () {});
+    });
+  }
+
+  /* After setPayload: counts, filter lists and the open result set follow the new payload. */
+  function rulesOnPayload() {
+    ["yara", "sigma"].forEach(function (kind) { rv.k[kind].stale = true; rv.k[kind].detail = {}; });
+    pruneRuleKeys();
+    if (!rv.built) return;
+    renderRulesTabs();
+    if (state.view !== "rules") return;
+    fillTechniqueList();
+    renderRulesFilters(false);
+    rulesQuery(true);
+    renderRuleDetail();
+  }
+
+  function rulesOnVersion() {
+    if (!rv.built) return;
+    var k = K();
+    if (state.view === "rules") renderRulesFilters(true);
+    if (k.kind === "sigma" && k.filters.converts) { rulesQuery(false); }
+    else renderRuleRows();
+    if (k.kind === "sigma") renderRuleDetail();
+  }
+
+  function rulesOnResize() {
+    if (!rv.built) return;
+    rv.rowH = 0;
+    if (rv.overlay && !drawerMode()) setRulesOverlay(false);
+    if (rv.filtersOpen && !document.documentElement.classList.contains("stack")) setRulesFiltersQuiet(false);
+    if (state.view === "rules") renderRuleRows();
+  }
+
+  function moveRuleCursor(k, to) {
+    if (k.total <= 0) return;
+    var i = Math.max(0, Math.min(k.total - 1, to));
+    k.cursor = i;
+    var d = rv.dom, h = ruleRowH();
+    var rowTop = d.canvas.offsetTop + i * h;
+    var headH = d.head.offsetHeight;
+    if (rowTop - headH < d.scroll.scrollTop) d.scroll.scrollTop = rowTop - headH;
+    else if (rowTop + h > d.scroll.scrollTop + d.scroll.clientHeight) d.scroll.scrollTop = rowTop + h - d.scroll.clientHeight;
+    renderRuleRows();
+    var row = k.rows[i];
+    // Wide layout: the detail pane follows the cursor. Narrow: Enter opens it.
+    if (row && !drawerMode()) openRule(row.key, false);
+  }
+
+  function rulesKey(e) {
+    var k = K(), d = rv.dom, t = e.target;
+    var inSearch = t === d.search;
+    var typing = isTyping(t) && !inSearch;
+    if (e.key === "Escape") {
+      if (rv.filtersOpen) { e.preventDefault(); setRulesFilters(false); return; }
+      if (rv.overlay) { e.preventDefault(); setRulesOverlay(false); return; }
+      return;
+    }
+    if (e.key === "/" && !isTyping(t)) {
+      e.preventDefault();
+      if (document.documentElement.classList.contains("stack") && !rv.filtersOpen) setRulesFilters(true);
+      d.search.focus();
+      d.search.select();
+      return;
+    }
+    if (typing || (t && t.classList && t.classList.contains("query")) || rv.overlay) return;
+    if (d.detail.contains(t) || d.filters.contains(t) && !inSearch) return;
+    var page = Math.max(1, Math.floor(d.scroll.clientHeight / ruleRowH()) - 1);
+    var moves = { ArrowDown: 1, ArrowUp: -1, PageDown: page, PageUp: -page };
+    if (Object.prototype.hasOwnProperty.call(moves, e.key)) {
+      e.preventDefault();
+      var from = k.cursor < 0 ? (moves[e.key] > 0 ? -1 : k.total) : k.cursor;
+      var to = from + moves[e.key];
+      if (e.shiftKey && k.cursor >= 0) {
+        if (k.anchor < 0) k.anchor = k.cursor;
+        selectRuleRange(k, k.anchor, Math.max(0, Math.min(k.total - 1, to)), true);
+      }
+      moveRuleCursor(k, to);
+      if (inSearch) d.scroll.focus({ preventScroll: true });
+      return;
+    }
+    if ((e.key === "Home" || e.key === "End") && !inSearch) {
+      e.preventDefault();
+      moveRuleCursor(k, e.key === "Home" ? 0 : k.total - 1);
+      return;
+    }
+    if (e.key === "Enter" && (t === d.scroll || inSearch)) {
+      e.preventDefault();
+      if (k.cursor < 0) { moveRuleCursor(k, 0); if (!drawerMode()) return; }
+      var row = k.rows[k.cursor];
+      if (!row) return;
+      openRule(row.key, true);
+      if (!drawerMode()) d.detail.focus({ preventScroll: true });
+      return;
+    }
+    if (e.key === " " && t === d.scroll) {
+      e.preventDefault();
+      var r2 = k.rows[k.cursor];
+      if (!r2) return;
+      if (e.shiftKey && k.anchor >= 0) selectRuleRange(k, k.anchor, k.cursor, true);
+      else { toggleRuleSel(k, r2.key); k.anchor = k.cursor; }
+      renderRuleRows();
+      renderRulesBar();
+    }
+  }
+
+  /* ---------- Technique chips (library editors) ---------- */
+
+  function techPicker(initial, labelText, hint) {
+    var p = { ids: [], removed: {} };
+    var wrap = el("div", "field");
+    var id = "tp-" + Math.random().toString(36).slice(2, 9);
+    var lab = el("label", "field-label", labelText);
+    lab.htmlFor = id;
+    wrap.appendChild(lab);
+    var chips = el("div", "chips-input tech-chips");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", labelText);
+    var entry = el("input", "chip-entry");
+    entry.id = id;
+    entry.type = "text";
+    entry.spellcheck = false;
+    entry.autocomplete = "off";
+    entry.setAttribute("list", "technique-ids");
+    chips.appendChild(entry);
+    wrap.appendChild(chips);
+    if (hint) wrap.appendChild(el("p", "field-hint", hint));
+    var err = el("p", "field-error");
+    err.hidden = true;
+    wrap.appendChild(err);
+    function render() {
+      Array.prototype.slice.call(chips.querySelectorAll(".value-chip")).forEach(function (n) { chips.removeChild(n); });
+      p.ids.forEach(function (t, k) {
+        var chip = el("span", "value-chip tech-chip");
+        var tech = findTechnique(t);
+        chip.title = tech ? t + " " + tech.name : t;
+        chip.appendChild(el("span", "value-text", t));
+        var x = el("button", "value-remove");
+        x.type = "button";
+        x.setAttribute("aria-label", "Remove technique " + t);
+        x.appendChild(icon("close"));
+        x.addEventListener("click", function () { remove(k); entry.focus(); });
+        chip.appendChild(x);
+        chips.insertBefore(chip, entry);
+      });
+      entry.placeholder = p.ids.length ? "Add an ID" : "Add a technique ID, e.g. T1059.001";
+      entry.setAttribute("aria-label", "Add a technique ID");
+    }
+    function add() {
+      var v = entry.value.trim();
+      if (!v) return true;
+      var m = /^(T\d{4}(?:\.\d{3})?)\b/i.exec(v);
+      if (!m) {
+        err.textContent = "“" + v + "” isn't an ATT&CK technique ID. Use T1059 or T1059.001.";
+        err.hidden = false;
+        chips.classList.add("is-invalid");
+        return false;
+      }
+      var t = m[1].toUpperCase();
+      entry.value = "";
+      if (p.ids.indexOf(t) === -1) p.ids.push(t);
+      err.hidden = true;
+      chips.classList.remove("is-invalid");
+      render();
+      if (p.onChange) p.onChange();
+      return true;
+    }
+    function remove(k) {
+      p.ids.splice(k, 1);
+      render();
+      if (p.onChange) p.onChange();
+    }
+    entry.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === "," || e.key === " ") {
+        if (entry.value.trim() || e.key === "Enter") { e.preventDefault(); add(); }
+      } else if (e.key === "Backspace" && entry.value === "" && p.ids.length) {
+        e.preventDefault();
+        remove(p.ids.length - 1);
+      }
+    });
+    entry.addEventListener("input", function (e) {
+      chips.classList.remove("is-invalid");
+      err.hidden = true;
+      // A pick from the technique list arrives as one replacement, not as typing: take it at once.
+      var v = entry.value.trim().toUpperCase();
+      var picked = !e.inputType || e.inputType === "insertReplacementText";
+      if (picked && TECHNIQUE_ID.test(v) && findTechnique(v)) add();
+    });
+    entry.addEventListener("blur", function () { if (entry.value.trim()) add(); });
+    chips.addEventListener("mousedown", function (e) { if (e.target === chips) { e.preventDefault(); entry.focus(); } });
+    (initial || []).forEach(function (t) { if (t && p.ids.indexOf(t) === -1) p.ids.push(t); });
+    render();
+    p.node = wrap;
+    p.entry = entry;
+    p.get = function () { return add() ? p.ids.slice() : null; };
+    return p;
+  }
+
+  /* Rules tab Add / Edit / Duplicate YARA: one text, filed under every chosen technique (save_yara_multi). */
+  function openYaraLibraryEditor(opts) {
+    var rule = opts.rule || null;
+    var editing = !!(rule && !opts.asCopy);
+    var original = rule ? String(rule.text || "") : "";
+    var text = original;
+    yed = { technique: null, returnFocus: opts.returnFocus || document.activeElement, dirty: !!opts.asCopy };
+    var d = els.yaraEditor;
+    d.textContent = "";
+    d.classList.add("is-library");
+    d.appendChild(modalHead("yara-editor-title", null, editing ? "Edit YARA" : rule ? "Duplicate YARA" : "Add YARA", requestCloseYara));
+    var body = el("div", "modal-body");
+    var ta = el("textarea", "input query-input yara-input");
+    ta.rows = 14;
+    ta.spellcheck = false;
+    ta.value = original;
+    ta.placeholder = "rule My_Rule\n{\n    meta:\n        mitre_attack = \"T1059.001\"\n    strings:\n        $a = \"suspicious string\" ascii wide\n    condition:\n        $a\n}";
+    ta.addEventListener("input", function () { text = ta.value; yed.dirty = true; setFieldError(ta, ""); yed.discard.hidden = true; formErr.hidden = true; });
+    body.appendChild(field("Rules", ta, editing
+      ? "Saved exactly as written under each technique below. Renaming the rule replaces your old one."
+      : rule ? "Give the copy a new rule name; a rule with the same name replaces yours."
+      : "Paste one or more rules; imports such as pe or math are kept. A rule named like one of yours replaces it."));
+    var picker = techPicker(rule ? rule.techniques || [] : [], "Techniques",
+      "Leave empty to file each rule under the ATT&CK IDs in its meta or tags.");
+    picker.onChange = function () { yed.dirty = true; };
+    var pf = picker.node;
+    pf.classList.add("yara-techs");
+    body.appendChild(pf);
+    d.appendChild(body);
+    var foot = el("footer", "modal-foot");
+    var discard = el("div", "discard");
+    discard.hidden = true;
+    discard.appendChild(el("span", "discard-text", editing ? "Discard your changes?" : "Discard this rule?"));
+    var keep = button("button-ghost", "edit", "Keep editing", function () { discard.hidden = true; ta.focus(); });
+    discard.appendChild(keep);
+    discard.appendChild(button("button-danger", "close", "Discard", closeYara));
+    foot.appendChild(discard);
+    var formErr = el("p", "form-error");
+    formErr.setAttribute("role", "alert");
+    formErr.hidden = true;
+    foot.appendChild(formErr);
+    var actions = el("div", "modal-actions");
+    actions.appendChild(button("", "close", "Cancel", requestCloseYara));
+    var label = editing ? "Save changes" : "Save";
+    var save = button("button-primary", "check", label, function () {
+      if (!text.trim()) { setFieldError(ta, "Paste a YARA rule first."); ta.focus(); return; }
+      var ids = picker.get();
+      if (ids === null) { picker.entry.focus(); return; }
+      save.disabled = true;
+      formErr.hidden = true;
+      setButtonContent(save, "check", "Saving…");
+      function fail(why) {
+        save.disabled = false;
+        setButtonContent(save, "check", label);
+        formErr.textContent = "Not saved: " + why;
+        formErr.hidden = false;
+      }
+      var want = ids.length ? ids : null;
+      // Edit is one Api call (save, then the old rule leaves the techniques it no longer has, or all of them if
+      // renamed), rolled back as a whole on any failure (Ruling T8-R2).
+      var call = editing ? function () { return state.api.replace_yara(rule.name, (rule.techniques || []).slice(), text, want); }
+        : function () { return state.api.save_yara_multi(text, want); };
+      Promise.resolve().then(call).then(function (res) {
+        if (!res || res.error || !res.payload) {
+          if (res && res.error && res.payload) setPayload(res.payload);   // files were restored: show what is stored
+          fail(((res && res.error) || "no answer from Artemis") + (editing ? ". Your rule is unchanged." : ""));
+          return;
+        }
+        var names = Array.isArray(res.saved) ? res.saved : [];
+        var filed = res.techniques || ids;
+        // The edited text has a new library key: move the open rule and the selection to it before the refresh.
+        var moved = editing && names.length ? remapRuleKey("yara", rule.key, names.indexOf(rule.name) !== -1 ? rule.name : names[0], res.keys, filed)
+          : Promise.resolve();
+        moved.then(function () {
+          closeYara();
+          setPayload(res.payload);
+          var r = Array.isArray(res.replaced) ? res.replaced.length : 0;
+          var clash = editing && Array.isArray(res.clash) ? res.clash : [];
+          showToast((editing ? "Updated " : "Saved ") + plural(names.length, "YARA rule") + " under " +
+            plural(filed.length, "technique") + (r && !editing ? ", replaced " + r : "") +
+            (clash.length ? "; replaced the existing rule '" + clash[0].name + "' under " + clash[0].technique +
+              (clash.length > 1 ? " (and " + (clash.length - 1) + " more)" : "") : ""));
+        });
+      }, function (err) { fail(err && err.message ? err.message : String(err)); });
+    });
+    actions.appendChild(save);
+    foot.appendChild(actions);
+    d.appendChild(foot);
+    yed.discard = discard;
+    yed.keep = keep;
+    fillTechniqueList();
+    showDialog(d);
+    ta.focus();
+  }
+
+  /* ---------- Bulk import window ----------
+     Four sources (spreadsheet, folder, paste, Artemis files) feed one preview (Api.bulk_parse); nothing is written
+     until Import (Api.bulk_apply, a worker thread polled through Api.bulk_progress). Every cell goes in through
+     textContent: titles, reasons and rule text are untrusted. While an import runs the window cannot close, so
+     the rest of the app (edit, save, delete) stays inert until bulk_progress reports running = false. */
+
+  var IMPORT_TABS = [
+    { id: "sheet", label: "Spreadsheet", sub: ".csv or .xlsx, a row per platform" },
+    { id: "folder", label: "Folder", sub: "Sigma .yml and YARA .yar files" },
+    { id: "paste", label: "Paste many", sub: "Items split by ### lines" },
+    { id: "artemis", label: "Artemis files", sub: ".artemis-hunts.yaml exports" }
+  ];
+  var IMPORT_SLOW_TEXT = "This can take a while for large imports";
+  var IMPORT_REPORT_FILE = "import-report.txt";
+  var IMPORT_KIND_TEXT = { hunt: "Hunt", sigma: "Sigma", yara: "YARA" };
+  var IMPORT_CHOICE_TEXT = { skip: "Skip", replace: "Replace", keep_both: "Keep both" };
+  var IMPORT_OVERSCAN = 8;
+  var IMPORT_POLL_MS = 250;
+  var IMPORT_POLL_FAIL_MAX = 20;    // about 5 s of failed bulk_progress calls
+  var IMPORT_MARKERS = [
+    ["### T1059.001 | splunk_spl | Encoded PowerShell", "a hunting query (technique | platform | title)"],
+    ["### T1059.001 | sigma", "a Sigma rule"],
+    ["### T1059.001 | yara", "YARA"]
+  ];
+  var imp = null;
+  var impMemory = { tab: "sheet", paste: "" };   // the last tab and pasted text, kept between openings
+
+  function fmtN(n) { return Number(n || 0).toLocaleString("en-US"); }
+
+  function importPreview() { return imp && imp.res[imp.tab]; }
+
+  function impItems(p) { return (p && p.items) || []; }
+
+  // What the row will do: ready | assigned | duplicate (choice) | rejected.
+  function impStatus(p, it) {
+    if (it.status === "rejected") return it.needs_technique && (p.assigned[it.key] || []).length ? "assigned" : "rejected";
+    return it.status === "duplicate" ? "duplicate" : "ready";
+  }
+
+  function impChoice(p, it) { return p.choices[it.key] || it.default_choice || "skip"; }
+
+  function impWill(p, it) {
+    var s = impStatus(p, it);
+    return s === "ready" || s === "assigned" || (s === "duplicate" && impChoice(p, it) !== "skip");
+  }
+
+  function impChoiceText(it, c) {
+    // A rule bundled from SigmaHQ offers Skip / Keep both; keeping it imports your own copy.
+    if (c === "keep_both" && (it.choices || []).indexOf("replace") === -1) return "Import anyway";
+    return IMPORT_CHOICE_TEXT[c] || c;
+  }
+
+  function impCounts(p) {
+    var c = { all: 0, ready: 0, duplicate: 0, rejected: 0, assign: 0, will: 0, dupWill: 0 };
+    impItems(p).forEach(function (it) {
+      var s = impStatus(p, it);
+      c.all++;
+      if (s === "ready" || s === "assigned") c.ready++;
+      else if (s === "duplicate") { c.duplicate++; if (impChoice(p, it) !== "skip") c.dupWill++; }
+      else c.rejected++;
+      if (it.needs_technique && !(p.assigned[it.key] || []).length) c.assign++;
+      if (impWill(p, it)) c.will++;
+    });
+    return c;
+  }
+
+  function impFilterAccepts(p, it, f) {
+    if (f === "all") return true;
+    var s = impStatus(p, it);
+    if (f === "ready") return s === "ready" || s === "assigned";
+    if (f === "assign") return it.needs_technique && s === "rejected";
+    return s === f;
+  }
+
+  function impReorder(p) {
+    var order = [];
+    impItems(p).forEach(function (it, i) { if (impFilterAccepts(p, it, p.filter)) order.push(i); });
+    p.order = order;
+  }
+
+  function newPreview(res) {
+    var p = { items: res.items || [], ignored: res.ignored || {}, warnings: res.warnings || [], error: res.error || null,
+      choices: {}, assigned: {}, filter: "all", order: [], cursor: -1, openKey: null, note: "", touched: false };
+    p.byKey = {};
+    p.items.forEach(function (it) { p.byKey[it.key] = it; });
+    impReorder(p);
+    return p;
+  }
+
+  // After a reload while the bulk worker still runs: reopen the window on its progress (the app stays locked).
+  function resumeImport() {
+    if (imp || !hasApi("bulk_progress") || !hasApi("bulk_parse")) return;
+    Promise.resolve(state.api.bulk_progress()).then(function (pr) {
+      if (pr && pr.running && !imp) openImport(null);
+    }, function () {});
+  }
+
+  function openImport(returnFocus) {
+    if (!hasApi("bulk_parse")) return;
+    closePopover(false);
+    var d = els.importWin;
+    imp = { tab: impMemory.tab, res: {}, busy: false, running: false, pool: {}, dom: {},
+      returnFocus: returnFocus || document.activeElement, paste: impMemory.paste, pasteParsed: null,
+      phase: "preview" };
+    buildImport(d);
+    fillTechniqueList();
+    showDialog(d);
+    imp.dom.tabs[imp.tab].focus();
+    // An import started earlier (window reloaded) is still running: show its progress, keep the app locked.
+    if (hasApi("bulk_progress")) {
+      Promise.resolve(state.api.bulk_progress()).then(function (pr) {
+        if (pr && pr.running && imp) { imp.running = true; showImportProgress(pr); pollImport(); }
+      }, function () {});
+    }
+  }
+
+  function buildImport(d) {
+    var dom = imp.dom;
+    d.textContent = "";
+    dom.head = modalHead("import-title", "My hunts and rules", "Import", requestCloseImport);
+    dom.close = dom.head.querySelector(".icon-button");
+    dom.title = dom.head.querySelector(".modal-title");
+    dom.title.tabIndex = -1;
+    d.appendChild(dom.head);
+
+    var tabs = el("div", "tabs import-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Import from");
+    dom.tabs = {};
+    IMPORT_TABS.forEach(function (t, i) {
+      var b = el("button", "tab");
+      b.type = "button";
+      b.id = "import-tab-" + t.id;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-controls", "import-source");
+      b.appendChild(el("span", "tab-label", t.label));
+      b.appendChild(el("span", "tab-sub", t.sub));
+      b.addEventListener("click", function () { setImportTab(t.id); });
+      b.addEventListener("keydown", function (e) {
+        var step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        var next = IMPORT_TABS[(i + step + IMPORT_TABS.length) % IMPORT_TABS.length].id;
+        setImportTab(next);
+        dom.tabs[next].focus();
+      });
+      tabs.appendChild(b);
+      dom.tabs[t.id] = b;
+    });
+    d.appendChild(tabs);
+    dom.tablist = tabs;
+
+    var body = el("div", "modal-body import-body");
+    dom.body = body;
+    dom.source = el("section", "import-source");
+    dom.source.id = "import-source";
+    dom.source.setAttribute("role", "tabpanel");
+    body.appendChild(dom.source);
+    dom.notices = el("ul", "import-notices");
+    body.appendChild(dom.notices);
+
+    var tb = el("div", "import-toolbar");
+    dom.filter = el("div", "rf-seg import-filter");
+    dom.filter.setAttribute("role", "group");
+    dom.filter.setAttribute("aria-label", "Show rows");
+    tb.appendChild(dom.filter);
+    var all = el("label", "import-all");
+    all.appendChild(el("span", "import-all-label", "Apply to all duplicates"));
+    dom.applyAll = el("select", "input select import-all-select");
+    [["", "Choose…"], ["skip", "Skip"], ["replace", "Replace"], ["keep_both", "Keep both"]].forEach(function (o) {
+      var opt = el("option", null, o[1]);
+      opt.value = o[0];
+      dom.applyAll.appendChild(opt);
+    });
+    dom.applyAll.addEventListener("change", function () {
+      var v = dom.applyAll.value;
+      dom.applyAll.value = "";
+      if (v) applyChoiceToAll(v);
+    });
+    all.appendChild(dom.applyAll);
+    dom.applyAllWrap = all;
+    tb.appendChild(all);
+    body.appendChild(tb);
+    dom.toolbar = tb;
+    dom.toolNote = el("p", "import-toolnote");
+    dom.toolNote.setAttribute("aria-live", "polite");
+    body.appendChild(dom.toolNote);
+
+    var wrap = el("div", "import-table-wrap");
+    var scroll = el("div", "import-scroll");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "grid");
+    scroll.setAttribute("aria-readonly", "true");
+    scroll.setAttribute("aria-label", "Preview");
+    var head = el("div", "import-head");
+    head.setAttribute("role", "row");
+    head.setAttribute("aria-rowindex", "1");
+    [["ih-status", "Status"], ["ih-kind", "Kind"], ["ih-title", "Title / name"], ["ih-techs", "Techniques"],
+     ["ih-platform", "Platform"], ["ih-action", "If already yours"]].forEach(function (c) {
+      var s = el("span", c[0]);
+      s.setAttribute("role", "columnheader");
+      s.appendChild(el("span", c[0] === "ih-status" ? "sr-only-text" : null, c[1]));
+      head.appendChild(s);
+    });
+    scroll.appendChild(head);
+    dom.canvas = el("div", "import-canvas");
+    dom.canvas.setAttribute("role", "rowgroup");
+    scroll.appendChild(dom.canvas);
+    dom.probe = el("div", "import-probe");
+    dom.probe.setAttribute("aria-hidden", "true");
+    scroll.appendChild(dom.probe);
+    dom.empty = el("div", "import-empty");
+    var raf = 0;
+    scroll.addEventListener("scroll", function () {
+      if (raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; renderImportRows(); });
+    });
+    scroll.addEventListener("click", function (e) {
+      if (e.target.closest("select, button, input")) return;
+      var row = e.target.closest(".import-row");
+      if (row) openImportRow(Number(row.dataset.pos), false);
+    });
+    scroll.addEventListener("keydown", importTableKey);
+    wrap.appendChild(scroll);
+    wrap.appendChild(dom.empty);      // outside the grid: a message, not a row
+    dom.scroll = scroll;
+    dom.detail = el("aside", "import-detail");
+    dom.detail.setAttribute("aria-label", "Item details");
+    dom.detail.tabIndex = -1;
+    dom.detail.hidden = true;
+    wrap.appendChild(dom.detail);
+    body.appendChild(wrap);
+    dom.tableWrap = wrap;
+
+    dom.stage = el("section", "import-stage");     // progress, then the result
+    dom.stage.hidden = true;
+    body.appendChild(dom.stage);
+    dom.announce = el("p", "sr-only-text");
+    dom.announce.setAttribute("role", "status");
+    body.appendChild(dom.announce);
+    d.appendChild(body);
+
+    var foot = el("footer", "modal-foot import-foot");
+    dom.discard = el("div", "discard");
+    dom.discard.hidden = true;
+    dom.discard.appendChild(el("span", "discard-text", "Close and lose this preview and your choices?"));
+    dom.keep = button("button-ghost", "edit", "Keep it open", function () { dom.discard.hidden = true; dom.go.focus(); });
+    dom.discard.appendChild(dom.keep);
+    dom.discard.appendChild(button("button-danger", "close", "Close", closeImport));
+    foot.appendChild(dom.discard);
+    dom.summary = el("p", "import-summary");
+    dom.summary.setAttribute("aria-live", "polite");
+    foot.appendChild(dom.summary);
+    dom.error = el("p", "form-error");
+    dom.error.setAttribute("role", "alert");
+    dom.error.hidden = true;
+    foot.appendChild(dom.error);
+    var actions = el("div", "modal-actions");
+    dom.cancel = button("", "close", "Close", requestCloseImport);
+    actions.appendChild(dom.cancel);
+    dom.go = button("button-primary import-go", "upload", "Import 0 items", startImport);
+    actions.appendChild(dom.go);
+    foot.appendChild(actions);
+    d.appendChild(foot);
+    dom.actions = actions;
+    setImportTab(imp.tab);
+  }
+
+  function setImportTab(id) {
+    imp.tab = id;
+    Object.keys(imp.dom.tabs).forEach(function (k) {
+      var on = k === id;
+      imp.dom.tabs[k].setAttribute("aria-selected", on ? "true" : "false");
+      imp.dom.tabs[k].tabIndex = on ? 0 : -1;
+    });
+    imp.dom.source.setAttribute("aria-labelledby", "import-tab-" + id);
+    renderImportSource();
+    imp.dom.detail.hidden = true;
+    renderImportPreview(true);
+  }
+
+  function importSourceButton(iconName, label, source, arg) {
+    var b = button("import-choose", iconName, label, function () { runBulkParse(source, arg, b); });
+    b.disabled = !!imp.busy;
+    return b;
+  }
+
+  function renderImportSource() {
+    var src = imp.dom.source;
+    src.textContent = "";
+    var row = el("div", "import-source-row");
+    var hint = el("p", "field-hint import-hint");
+    if (imp.tab === "sheet") {
+      row.appendChild(importSourceButton("file", "Choose .csv file…", "csv"));
+      row.appendChild(importSourceButton("file", "Choose .xlsx file…", "xlsx"));
+      var tpl = el("span", "import-template");
+      tpl.appendChild(el("span", "import-template-label", "Download template"));
+      ["csv", "xlsx"].forEach(function (fmt) {
+        var b = button("button-ghost", "download", fmt.toUpperCase(), function () { saveImportTemplate(fmt, b); });
+        b.title = "Save artemis-hunts-template." + fmt + " with the columns and two example rows";
+        tpl.appendChild(b);
+      });
+      row.appendChild(tpl);
+      hint.appendChild(document.createTextNode("Columns "));
+      ["technique_id", "platform", "title", "query"].forEach(function (c, i) {
+        if (i) hint.appendChild(document.createTextNode(", "));
+        hint.appendChild(el("code", null, c));
+      });
+      hint.appendChild(document.createTextNode(" are required; "));
+      ["description", "false_positives", "author"].forEach(function (c, i) {
+        if (i) hint.appendChild(document.createTextNode(", "));
+        hint.appendChild(el("code", null, c));
+      });
+      hint.appendChild(document.createTextNode(" are optional. Rows with the same technique and title become one hunt with a query per platform."));
+    } else if (imp.tab === "folder") {
+      row.appendChild(importSourceButton("folder", "Choose folder…", "folder"));
+      hint.textContent = "Reads Sigma (.yml, .yaml) and YARA (.yar, .yara) files in the folder and its sub-folders, up to 5,000 rules at a time. Other files are counted and skipped.";
+    } else if (imp.tab === "artemis") {
+      row.appendChild(importSourceButton("file", "Choose files…", "artemis"));
+      hint.textContent = "One or more .artemis-hunts.yaml files from Export my hunts. Their hunts, YARA and Sigma rules are merged into one preview.";
+    } else {
+      renderPasteSource(src);
+      return;
+    }
+    src.appendChild(row);
+    src.appendChild(hint);
+    imp.dom.sourceNote = el("p", "import-source-note");
+    imp.dom.sourceNote.setAttribute("aria-live", "polite");
+    imp.dom.sourceNote.hidden = true;
+    src.appendChild(imp.dom.sourceNote);
+  }
+
+  function renderPasteSource(src) {
+    var ta = el("textarea", "input query-input import-paste");
+    ta.spellcheck = false;
+    ta.rows = 6;
+    ta.value = imp.paste;
+    ta.placeholder = "### T1059.001 | splunk_spl | Encoded PowerShell\nindex=wineventlog EventCode=4688 CommandLine=\"*-enc*\"\n\n### T1059.001 | sigma\ntitle: Encoded PowerShell\n…";
+    ta.setAttribute("aria-label", "Paste many items");
+    ta.setAttribute("aria-describedby", "import-marker-help");
+    ta.addEventListener("input", function () {
+      imp.paste = ta.value;
+      syncPasteStale();
+    });
+    ta.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); previewPaste(); }
+    });
+    src.appendChild(ta);
+    imp.dom.paste = ta;
+    var row = el("div", "import-source-row import-paste-row");
+    var help = el("p", "field-hint import-marker-help");
+    help.id = "import-marker-help";
+    help.appendChild(document.createTextNode("Start each item with a marker line: "));
+    IMPORT_MARKERS.forEach(function (m, i) {
+      if (i) help.appendChild(document.createTextNode(i === IMPORT_MARKERS.length - 1 ? ", or " : ", "));
+      help.appendChild(el("code", null, m[0]));
+      help.appendChild(document.createTextNode(" for " + m[1]));
+    });
+    help.appendChild(document.createTextNode(". Markers with the same technique and title merge into one hunt."));
+    row.appendChild(help);
+    imp.dom.pasteGo = button("import-choose", "scan", "Preview items", previewPaste);
+    imp.dom.pasteGo.title = "Read the pasted text (Ctrl+Enter)";
+    imp.dom.pasteGo.disabled = !!imp.busy;
+    row.appendChild(imp.dom.pasteGo);
+    src.appendChild(row);
+    imp.dom.sourceNote = el("p", "import-source-note");
+    imp.dom.sourceNote.setAttribute("aria-live", "polite");
+    imp.dom.sourceNote.hidden = true;
+    src.appendChild(imp.dom.sourceNote);
+    syncPasteStale();
+  }
+
+  function previewPaste() {
+    if (!imp.paste.trim()) {
+      setImportSourceNote("Paste some items first, each starting with a ### marker line.", true);
+      imp.dom.paste.focus();
+      return;
+    }
+    runBulkParse("paste", imp.paste, imp.dom.pasteGo);
+  }
+
+  // The paste preview no longer matches the text box (computed each time; other tabs never reset it).
+  function pasteStale() { return !!(imp && imp.res.paste) && imp.pasteParsed !== imp.paste; }
+
+  function syncPasteStale() {
+    var stale = imp.tab === "paste" && pasteStale();
+    if (stale) setImportSourceNote("The text changed since the preview. Preview it again to import it.", false);
+    else if (imp.dom.sourceNote) imp.dom.sourceNote.hidden = true;
+    renderImportFoot();
+  }
+
+  function setImportSourceNote(text, isError) {
+    var n = imp.dom.sourceNote;
+    if (!n) return;
+    n.textContent = text || "";
+    n.classList.toggle("is-error", !!isError);
+    n.hidden = !text;
+  }
+
+  function saveImportTemplate(fmt, btn) {
+    btn.disabled = true;
+    Promise.resolve(state.api.save_template(fmt)).then(function (res) {
+      btn.disabled = false;
+      if (!imp || !res || res.cancelled) return;
+      if (res.error) setImportSourceNote("Template not saved: " + res.error, true);
+      else setImportSourceNote("Template saved" + (res.path ? " to " + res.path : ""), false);
+    }, function (err) {
+      btn.disabled = false;
+      if (imp) setImportSourceNote("Template not saved: " + (err && err.message ? err.message : err), true);
+    });
+  }
+
+  function setImportBusy(on, btn) {
+    imp.busy = on;
+    Array.prototype.forEach.call(imp.dom.source.querySelectorAll(".import-choose"), function (b) { b.disabled = on; });
+    if (btn) {
+      if (on) { btn._label = btn.querySelector(".button-label").textContent; btn.querySelector(".button-label").textContent = "Reading…"; }
+      else if (btn._label) btn.querySelector(".button-label").textContent = btn._label;
+    }
+    renderImportFoot();
+    if (on) keepImportFocus();
+  }
+
+  function runBulkParse(source, arg, btn) {
+    if (imp.busy || imp.running) return;
+    var tab = imp.tab;
+    setImportSourceNote("", false);
+    setImportBusy(true, btn);
+    if (imp.res[tab]) imp.dom.empty.hidden = true;
+    Promise.resolve(state.api.bulk_parse(source, arg === undefined ? null : arg)).then(function (res) {
+      if (!imp) return;
+      setImportBusy(false, btn);
+      if (!res || res.cancelled) return;
+      imp.res[tab] = newPreview(res.error && !res.items ? { items: [], error: res.error } : res);
+      if (tab === "paste") imp.pasteParsed = arg;
+      if (imp.tab !== tab) return;
+      if (tab === "paste") syncPasteStale();
+      imp.dom.detail.hidden = true;
+      renderImportPreview(true);
+    }, function (err) {
+      if (!imp) return;
+      setImportBusy(false, btn);
+      imp.res[tab] = newPreview({ items: [], error: err && err.message ? err.message : String(err) });
+      if (imp.tab === tab) renderImportPreview(true);
+    });
+  }
+
+  /* Preview: notices, filter, table, footer. */
+
+  function renderImportPreview(resetScroll) {
+    var p = importPreview(), dom = imp.dom;
+    dom.source.classList.toggle("has-preview", !!(p && !p.error && p.items.length));
+    dom.notices.textContent = "";
+    if (p && !p.error) {
+      (p.warnings || []).forEach(function (w) { dom.notices.appendChild(importNotice("alert", w, "is-warning")); });
+      var cols = (p.ignored && p.ignored.columns) || [];
+      if (cols.length) {
+        dom.notices.appendChild(importNotice("info", (cols.length === 1 ? "Ignored column: " : "Ignored columns: ") +
+          cols.map(function (c) { return String(c); }).join(", ")));
+      }
+      var nf = (p.ignored && p.ignored.files) || 0;
+      if (nf) dom.notices.appendChild(importNotice("info", fmtN(nf) + (nf === 1 ? " file" : " files") + " skipped: not Sigma or YARA rules"));
+    }
+    dom.notices.hidden = !dom.notices.childNodes.length;
+    var has = !!(p && !p.error && p.items.length);
+    dom.toolbar.hidden = !has;
+    dom.toolNote.textContent = p ? p.note || "" : "";
+    dom.toolNote.hidden = !has || !dom.toolNote.textContent;
+    if (has) renderImportFilter(p);
+    imp.pool = {};
+    dom.canvas.textContent = "";
+    if (resetScroll) dom.scroll.scrollTop = 0;
+    renderImportEmpty(p);
+    renderImportRows();
+    renderImportFoot();
+  }
+
+  function importNotice(iconName, text, cls) {
+    var li = el("li", "import-notice" + (cls ? " " + cls : ""));
+    li.appendChild(icon(iconName));
+    li.appendChild(el("span", null, text));
+    return li;
+  }
+
+  function renderImportFilter(p) {
+    var c = impCounts(p), dom = imp.dom;
+    var hadFocus = dom.filter.contains(document.activeElement) ? document.activeElement.dataset.f : null;
+    dom.filter.textContent = "";
+    var opts = [["all", "All", c.all], ["ready", "Ready", c.ready], ["duplicate", "Duplicates", c.duplicate],
+      ["rejected", "Rejected", c.rejected]];
+    if (c.assign) opts.push(["assign", "Need a technique", c.assign]);
+    if (p.filter === "assign" && !c.assign) p.filter = "all";
+    opts.forEach(function (o) {
+      var b = el("button", "rf-seg-item import-filter-item is-" + o[0]);
+      b.type = "button";
+      b.dataset.f = o[0];
+      b.appendChild(el("span", null, o[1] + " "));
+      b.appendChild(el("strong", "import-filter-n", fmtN(o[2])));
+      b.setAttribute("aria-pressed", p.filter === o[0] ? "true" : "false");
+      b.disabled = !o[2] && o[0] !== "all";
+      b.addEventListener("click", function () {
+        if (p.filter === o[0]) return;
+        p.filter = o[0];
+        impReorder(p);
+        p.cursor = -1;
+        imp.dom.detail.hidden = true;
+        renderImportPreview(true);
+      });
+      dom.filter.appendChild(b);
+    });
+    dom.applyAllWrap.hidden = !c.duplicate;
+    if (hadFocus) {
+      var again = dom.filter.querySelector("[data-f='" + hadFocus + "']:not(:disabled)") || dom.filter.querySelector("[data-f='all']");
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+
+  function renderImportEmpty(p) {
+    var e = imp.dom.empty;
+    e.textContent = "";
+    var tab = IMPORT_TABS.filter(function (t) { return t.id === imp.tab; })[0];
+    if (imp.busy) {
+      e.appendChild(el("p", "rules-empty-title", "Reading…"));
+      e.appendChild(el("p", "rules-empty-text", imp.tab === "folder" ? "A folder with thousands of rules takes a few seconds." : "Checking every item against what you already have."));
+    } else if (!p) {
+      e.appendChild(el("p", "rules-empty-title", imp.tab === "paste" ? "Paste items, then preview them" :
+        imp.tab === "folder" ? "Choose a folder to preview its rules" :
+        imp.tab === "artemis" ? "Choose Artemis files to preview them" : "Choose a spreadsheet to preview its rows"));
+      e.appendChild(el("p", "rules-empty-text", "Every item is listed here first, with what Artemis will do with it. Nothing is saved until you press Import."));
+    } else if (p.error) {
+      e.classList.add("is-error");
+      e.appendChild(el("p", "rules-empty-title", "Nothing to preview"));
+      e.appendChild(el("p", "rules-empty-text", p.error));
+    } else if (!p.items.length) {
+      e.appendChild(el("p", "rules-empty-title", "No items found"));
+      e.appendChild(el("p", "rules-empty-text", imp.tab === "paste" ? "Start each item with a ### marker line, as shown under the text box." :
+        "The " + tab.label.toLowerCase() + " held nothing Artemis could read as a hunt or rule."));
+    } else if (!p.order.length) {
+      e.appendChild(el("p", "rules-empty-title", "No rows in this view"));
+    }
+    if (!(p && p.error)) e.classList.remove("is-error");
+    e.hidden = !e.childNodes.length;
+  }
+
+  // Measured on every render (one read): zoom and window size change the row height.
+  function importRowH() {
+    var h = imp.dom.probe.getBoundingClientRect().height || 0;
+    if (h && h !== imp.rowH) { imp.rowH = h; imp.pool = {}; imp.dom.canvas.textContent = ""; }
+    return imp.rowH || 48;
+  }
+
+  function platformLabel(id) {
+    var v = findVersion(id);
+    return v ? v.label : id;
+  }
+
+  function impStatusIcon(s) {
+    var ic = icon(s === "ready" || s === "assigned" ? "check" : s === "duplicate" ? "alert" : "block");
+    return ic;
+  }
+
+  function impStatusText(p, it) {
+    var s = impStatus(p, it);
+    if (s === "assigned") return "Ready (technique assigned by you)";
+    if (s === "ready") return "Ready";
+    if (s === "duplicate") return "Duplicate: " + impChoiceText(it, impChoice(p, it));
+    return "Rejected";
+  }
+
+  function impTechs(p, it) {
+    var a = p.assigned[it.key];
+    return a && a.length ? a : (it.techniques || []);
+  }
+
+  function buildImportRow(p, pos) {
+    var idx = p.order[pos], it = p.items[idx], s = impStatus(p, it);
+    var row = el("div", "import-row is-" + s + (pos === p.cursor ? " is-cursor" : "") + (it.key === p.openKey ? " is-open" : "") +
+      (s === "duplicate" && impChoice(p, it) === "skip" ? " is-skipped" : ""));
+    row.setAttribute("role", "row");
+    row.setAttribute("aria-rowindex", String(pos + 2));
+    row.setAttribute("aria-selected", pos === p.cursor ? "true" : "false");
+    row.id = "import-row-" + pos;
+    row.dataset.pos = pos;
+    var st = el("span", "ic-status");
+    st.setAttribute("role", "gridcell");
+    st.appendChild(impStatusIcon(s));
+    st.title = impStatusText(p, it);
+    st.appendChild(el("span", "sr-only-text", impStatusText(p, it)));
+    row.appendChild(st);
+    var kind = el("span", "ic-kind");
+    kind.setAttribute("role", "gridcell");
+    kind.appendChild(el("span", "imp-kind imp-kind-" + it.kind, IMPORT_KIND_TEXT[it.kind] || it.kind));
+    row.appendChild(kind);
+    var main = el("span", "ic-main");
+    main.setAttribute("role", "gridcell");
+    var title = el("span", "imp-title" + (it.kind === "yara" ? " mono" : ""), oneLine(it.title) || "(no title)");
+    title.title = String(it.title || "");
+    main.appendChild(title);
+    var sub = el("span", "imp-sub");
+    var reason = s === "assigned" ? "technique assigned by you" : it.reason;
+    if (reason) {
+      var r = el("span", "imp-reason", oneLine(reason));
+      sub.appendChild(r);
+    }
+    if (it.origin) sub.appendChild(el("span", "imp-origin", oneLine(it.origin)));
+    sub.title = [reason, it.origin].filter(Boolean).join(" — ");
+    main.appendChild(sub);
+    row.appendChild(main);
+    var techs = el("span", "ic-techs");
+    techs.setAttribute("role", "gridcell");
+    var ids = impTechs(p, it);
+    ids.slice(0, 2).forEach(function (t) { techs.appendChild(el("span", "imp-tech" + (s === "assigned" ? " is-assigned" : ""), t)); });
+    if (ids.length > 2) techs.appendChild(el("span", "imp-more", "+" + (ids.length - 2)));
+    if (!ids.length) techs.appendChild(el("span", "imp-none", "none"));
+    techs.title = ids.map(function (t) { var tt = findTechnique(t); return tt ? t + " " + tt.name : t; }).join("\n");
+    row.appendChild(techs);
+    var plat = el("span", "ic-platform");
+    plat.setAttribute("role", "gridcell");
+    var ps = it.platforms || [];
+    if (ps.length === 1) plat.textContent = platformLabel(ps[0]);
+    else if (ps.length > 1) plat.textContent = ps.length + " platforms";
+    else { plat.textContent = "\u2014"; plat.classList.add("is-muted"); }
+    plat.title = ps.map(platformLabel).join("\n");
+    row.appendChild(plat);
+    var act = el("span", "ic-action");
+    act.setAttribute("role", "gridcell");
+    if (s === "duplicate" && (it.choices || []).length) {
+      var sel = el("select", "input select import-choice");
+      sel.setAttribute("aria-label", "If already yours: " + oneLine(it.title));
+      it.choices.forEach(function (c) {
+        var o = el("option", null, impChoiceText(it, c));
+        o.value = c;
+        sel.appendChild(o);
+      });
+      sel.value = impChoice(p, it);
+      sel.addEventListener("change", function () {
+        p.choices[it.key] = sel.value;
+        p.touched = true;
+        row.classList.toggle("is-skipped", sel.value === "skip");
+        st.title = impStatusText(p, it);
+        row._sig = importRowSig(p, pos);
+        renderImportFilter(p);
+        renderImportFoot();
+        if (p.openKey === it.key) renderImportDetail();
+      });
+      act.appendChild(sel);
+    } else if (it.needs_technique) {
+      var b = button("button-ghost import-assign", s === "assigned" ? "edit" : "target", s === "assigned" ? "Change" : "Assign technique", function () {
+        openImportRow(pos, true);
+      });
+      act.appendChild(b);
+    }
+    row.appendChild(act);
+    return row;
+  }
+
+  function importRowSig(p, pos) {
+    var it = p.items[p.order[pos]];
+    return it.key + "|" + (pos === p.cursor ? 1 : 0) + "|" + (it.key === p.openKey ? 1 : 0) + "|" + impChoice(p, it) + "|" +
+      (p.assigned[it.key] || []).join(",");
+  }
+
+  function renderImportRows() {
+    if (!imp) return;
+    var p = importPreview(), dom = imp.dom;
+    var n = p && !p.error ? p.order.length : 0;
+    var h = importRowH();
+    dom.canvas.style.height = (n * h) + "px";
+    dom.scroll.setAttribute("aria-rowcount", String(n + 1));
+    var top = dom.scroll.scrollTop - dom.canvas.offsetTop;
+    var first = Math.max(0, Math.floor(top / h) - IMPORT_OVERSCAN);
+    var last = Math.min(n - 1, Math.ceil((top + dom.scroll.clientHeight) / h) + IMPORT_OVERSCAN);
+    var keep = {};
+    for (var i = first; i <= last; i++) {
+      var sig = importRowSig(p, i);
+      var node = imp.pool[i];
+      if (!node || node._sig !== sig) {
+        var fresh = buildImportRow(p, i);
+        fresh._sig = sig;
+        // Keep a focused control (a choice select) in place instead of rebuilding under the user.
+        if (node && node.contains(document.activeElement)) { node._sig = sig; fresh = node; }
+        else if (node) dom.canvas.replaceChild(fresh, node);
+        else dom.canvas.appendChild(fresh);
+        node = fresh;
+        imp.pool[i] = node;
+      }
+      node.style.transform = "translateY(" + (i * h) + "px)";
+      keep[i] = 1;
+    }
+    Object.keys(imp.pool).forEach(function (k) {
+      if (!keep[k]) { if (imp.pool[k].parentNode) dom.canvas.removeChild(imp.pool[k]); delete imp.pool[k]; }
+    });
+    var cur = p && p.cursor >= 0 && imp.pool[p.cursor];
+    if (cur) dom.scroll.setAttribute("aria-activedescendant", cur.id); else dom.scroll.removeAttribute("aria-activedescendant");
+  }
+
+  function scrollImportTo(pos) {
+    var h = importRowH(), s = imp.dom.scroll;
+    var head = imp.dom.canvas.offsetTop;
+    var y = pos * h + head;
+    if (y < s.scrollTop + head) s.scrollTop = y - head;
+    else if (y + h > s.scrollTop + s.clientHeight) s.scrollTop = y + h - s.clientHeight;
+  }
+
+  function importTableKey(e) {
+    var p = importPreview();
+    if (!p || !p.order.length || e.target !== imp.dom.scroll) return;
+    var n = p.order.length, page = Math.max(1, Math.floor(imp.dom.scroll.clientHeight / importRowH()) - 1);
+    var to = { ArrowDown: p.cursor + 1, ArrowUp: p.cursor - 1, PageDown: p.cursor + page, PageUp: p.cursor - page,
+      Home: 0, End: n - 1 }[e.key];
+    if (to !== undefined) {
+      e.preventDefault();
+      p.cursor = Math.max(0, Math.min(n - 1, to < 0 && p.cursor < 0 ? 0 : to));
+      scrollImportTo(p.cursor);
+      if (!imp.dom.detail.hidden) openImportRow(p.cursor, false, true);
+      renderImportRows();
+    } else if (e.key === "Enter" && p.cursor >= 0) {
+      e.preventDefault();
+      openImportRow(p.cursor, false);
+    }
+  }
+
+  /* Detail panel: the full text of one item (exactly as read) and, for a rule with no technique, the picker. */
+
+  function openImportRow(pos, focusPicker, keepFocus) {
+    var p = importPreview();
+    if (!p || pos < 0 || pos >= p.order.length) return;
+    p.cursor = pos;
+    p.openKey = p.items[p.order[pos]].key;
+    renderImportDetail();
+    renderImportRows();
+    if (focusPicker && imp.dom.picker) imp.dom.picker.entry.focus();
+    else if (!keepFocus) imp.dom.detail.focus({ preventScroll: true });
+  }
+
+  function closeImportDetail() {
+    var p = importPreview();
+    imp.dom.detail.hidden = true;
+    imp.dom.picker = null;
+    if (p) { p.openKey = null; renderImportRows(); }
+    imp.dom.scroll.focus({ preventScroll: true });
+  }
+
+  function idFact(dl, term, value) {
+    if (value === null || value === undefined || value === "") return;
+    dl.appendChild(el("dt", null, term));
+    dl.appendChild(el("dd", null, value));
+  }
+
+  function duplicateOfText(p, d) {
+    if (!d) return "";
+    d = String(d);
+    if (d.indexOf("stored:") === 0) return "already saved: " + d.slice(7);
+    if (d.indexOf("sigmahq:") === 0) return "bundled SigmaHQ rule " + d.slice(8);
+    var other = p.byKey[d];
+    return other ? "an earlier item in this import (" + oneLine(other.origin || other.title) + ")" : d;
+  }
+
+  function renderImportDetail() {
+    var p = importPreview(), d = imp.dom.detail;
+    var it = p && p.byKey[p.openKey];
+    d.textContent = "";
+    imp.dom.picker = null;
+    if (!it) { d.hidden = true; return; }
+    var s = impStatus(p, it);
+    var head = el("header", "imp-d-head is-" + s);
+    head.appendChild(impStatusIcon(s));
+    var ht = el("div", "imp-d-titles");
+    ht.appendChild(el("p", "imp-d-kicker", (IMPORT_KIND_TEXT[it.kind] || it.kind) + " · " + impStatusText(p, it)));
+    ht.appendChild(el("h3", "imp-d-title" + (it.kind === "yara" ? " mono" : ""), it.title || "(no title)"));
+    head.appendChild(ht);
+    head.appendChild(iconButton("close", "Close details", closeImportDetail));
+    d.appendChild(head);
+    var body = el("div", "imp-d-body");
+    if (it.reason && !it.needs_technique) body.appendChild(el("p", "imp-d-reason is-" + s, it.reason));
+    var assignAt = body.childNodes.length;
+    var dl = el("dl", "imp-d-facts");
+    var ids = impTechs(p, it);
+    idFact(dl, "Techniques", ids.length ? ids.map(function (t) { var tt = findTechnique(t); return tt ? t + " " + tt.name : t; }).join(", ") : "none");
+    if ((it.platforms || []).length) idFact(dl, "Platforms", it.platforms.map(platformLabel).join(", "));
+    idFact(dl, "From", it.origin);
+    idFact(dl, "Duplicate of", duplicateOfText(p, it.duplicate_of));
+    var pl = it.payload || {};
+    if (it.kind === "hunt") {
+      idFact(dl, "Author", pl.author);
+      idFact(dl, "Description", pl.description);
+      idFact(dl, "False positives", pl.false_positives);
+    } else {
+      idFact(dl, "Author", pl.author);
+    }
+    body.appendChild(dl);
+
+    if (it.needs_technique) {
+      var box = el("div", "imp-assign");
+      var picker = techPicker(p.assigned[it.key] || [], "Assign techniques", "This rule names no ATT&CK technique. Pick where to file it.");
+      box.appendChild(picker.node);
+      var others = 0;
+      p.items.forEach(function (x) { if (x !== it && x.needs_technique && !(p.assigned[x.key] || []).length) others++; });
+      var also = null;
+      if (others) {
+        var lab = el("label", "imp-also");
+        also = el("input");
+        also.type = "checkbox";
+        lab.appendChild(also);
+        lab.appendChild(el("span", null, "Also assign to the other " + plural(others, "rule") + " that need a technique"));
+        box.appendChild(lab);
+      }
+      var acts = el("div", "imp-assign-actions");
+      acts.appendChild(button("button-primary", "check", "Assign", function () {
+        var got = picker.get();
+        if (got === null) { picker.entry.focus(); return; }
+        if (!got.length) { picker.entry.focus(); setFieldErrorText(picker, "Add at least one technique ID."); return; }
+        assignTechniques(p, it, got, also && also.checked);
+      }));
+      if ((p.assigned[it.key] || []).length) {
+        acts.appendChild(button("button-ghost", "close", "Remove", function () {
+          delete p.assigned[it.key];
+          p.touched = true;
+          afterAssign(p, it, false);
+        }));
+      }
+      box.appendChild(acts);
+      body.insertBefore(box, body.childNodes[assignAt] || null);
+      imp.dom.picker = picker;
+      picker.entry.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); acts.firstChild.click(); }
+      });
+    }
+
+    var texts = [];
+    if (it.kind === "hunt") {
+      var rq = pl.raw_queries || {};
+      Object.keys(rq).forEach(function (t) { texts.push([platformLabel(t), rq[t]]); });
+      if (!texts.length && pl.mode === "build") body.appendChild(el("p", "field-hint", "Built once in Artemis: its queries are generated for every platform after import."));
+    } else if (typeof pl.text === "string") {
+      texts.push([it.kind === "yara" ? "Rule" : "Rule text", pl.text]);
+    }
+    texts.forEach(function (t) {
+      var sec = el("section", "imp-d-text");
+      var th = el("div", "imp-d-text-head");
+      th.appendChild(el("h4", null, t[0]));
+      th.appendChild(button("button-ghost", "copy", "Copy", function (e) { copyWithFeedback(e.currentTarget, String(t[1]), "copy", "Copy"); }));
+      sec.appendChild(th);
+      var pre = el("pre", "imp-d-pre");
+      pre.appendChild(el("code", null, String(t[1])));
+      sec.appendChild(pre);
+      body.appendChild(sec);
+    });
+    if (!texts.length && it.status === "rejected" && it.kind !== "hunt") body.appendChild(el("p", "field-hint", "Nothing readable to show."));
+    d.appendChild(body);
+    d.hidden = false;
+  }
+
+  function setFieldErrorText(picker, text) {
+    var err = picker.node.querySelector(".field-error");
+    if (err) { err.textContent = text; err.hidden = false; }
+  }
+
+  function assignTechniques(p, it, ids, toOthers) {
+    var n = 0;
+    p.items.forEach(function (x) {
+      if (x === it || (toOthers && x.needs_technique && !(p.assigned[x.key] || []).length)) { p.assigned[x.key] = ids.slice(); n++; }
+    });
+    p.touched = true;
+    p.note = n > 1 ? "Assigned " + ids.join(", ") + " to " + plural(n, "rule") : "";
+    afterAssign(p, it, true);
+  }
+
+  // The row turns ready; with the "Need a technique" view on it leaves the list and the next one opens.
+  function afterAssign(p, it, assigned) {
+    var pos = p.cursor;
+    impReorder(p);
+    renderImportPreview(false);
+    if (p.filter === "assign" || p.filter === "rejected") {
+      if (p.order.length && assigned) {
+        var next = Math.min(pos, p.order.length - 1);
+        var nx = p.items[p.order[next]];
+        if (nx && nx.needs_technique && !(p.assigned[nx.key] || []).length) { openImportRow(next, true); return; }
+      }
+      closeImportDetail();
+      return;
+    }
+    var at = p.order.indexOf(p.items.indexOf(it));
+    if (at >= 0) openImportRow(at, false); else closeImportDetail();
+  }
+
+  function applyChoiceToAll(choice) {
+    var p = importPreview();
+    if (!p) return;
+    var set = 0, kept = 0;
+    p.items.forEach(function (it) {
+      if (it.status !== "duplicate") return;
+      if ((it.choices || []).indexOf(choice) !== -1) { p.choices[it.key] = choice; set++; } else kept++;
+    });
+    p.touched = true;
+    p.note = "Set " + fmtN(set) + (set === 1 ? " duplicate" : " duplicates") + " to " + IMPORT_CHOICE_TEXT[choice] +
+      (kept ? "; " + fmtN(kept) + " can't be " + (choice === "replace" ? "replaced" : "kept twice") +
+        " (" + (choice === "replace" ? "bundled SigmaHQ rules" : "YARA rule names must be unique") + ") and kept their choice" : "");
+    renderImportPreview(false);
+    if (p.openKey) renderImportDetail();
+  }
+
+  function renderImportFoot() {
+    if (!imp) return;
+    var dom = imp.dom, p = importPreview();
+    dom.summary.textContent = "";
+    if (imp.phase !== "preview") return;
+    var c = p && !p.error ? impCounts(p) : null;
+    if (c && c.all) {
+      var parts = [fmtN(c.ready) + " ready"];
+      if (c.duplicate) parts.push(plural(c.duplicate, "duplicate") + " (" + fmtN(c.dupWill) + " to import)");
+      if (c.rejected) parts.push(fmtN(c.rejected) + " rejected");
+      dom.summary.textContent = parts.join(" · ");
+    }
+    var n = c ? c.will : 0;
+    setButtonContent(dom.go, "upload", "Import " + fmtN(n) + (n === 1 ? " item" : " items"));
+    var stale = imp.tab === "paste" && pasteStale();
+    dom.go.disabled = !n || imp.busy || imp.running || stale;
+    dom.go.title = stale ? "The pasted text changed: preview it again first" : "";
+  }
+
+  /* Import: start, poll, result. */
+
+  function startImport() {
+    var p = importPreview();
+    if (!p || imp.running || imp.busy || !impCounts(p).will || (imp.tab === "paste" && pasteStale())) return;
+    var items = p.items.map(function (it) {
+      var a = p.assigned[it.key];
+      if (!(a && a.length)) return it;
+      var copy = {};
+      Object.keys(it).forEach(function (k) { copy[k] = it[k]; });
+      copy.techniques = a.slice();
+      return copy;
+    });
+    var choices = {};
+    p.items.forEach(function (it) { if (it.status === "duplicate") choices[it.key] = impChoice(p, it); });
+    imp.dom.error.hidden = true;
+    imp.dom.go.disabled = true;
+    keepImportFocus();
+    imp.willN = impCounts(p).will;
+    Promise.resolve(state.api.bulk_apply(items, choices)).then(function (res) {
+      if (!imp) return;
+      if (!res || res.error || !res.started) {
+        imp.dom.error.textContent = "Not imported: " + ((res && res.error) || "no answer from Artemis");
+        imp.dom.error.hidden = false;
+        renderImportFoot();
+        return;
+      }
+      imp.running = true;
+      showImportProgress({ running: true, done: 0, total: res.total || items.length, current: "" });
+      pollImport();
+    }, function (err) {
+      if (!imp) return;
+      imp.dom.error.textContent = "Not imported: " + (err && err.message ? err.message : err);
+      imp.dom.error.hidden = false;
+      renderImportFoot();
+    });
+  }
+
+  // Focus never falls to <body> while the window is open: there Esc reaches the dialog only as a `cancel`,
+  // which the engine lets the page refuse just once without a user gesture, and the dialog would close.
+  function keepImportFocus() {
+    if (!imp || !els.importWin.open) return;
+    var a = document.activeElement;
+    if (a && els.importWin.contains(a) && !a.disabled && a.getClientRects().length) return;
+    var home = imp.phase === "running" && imp.dom.stageTitle ? imp.dom.stageTitle : imp.dom.title;
+    if (home) home.focus({ preventScroll: true });
+  }
+
+  function setImportLocked(on) {
+    var dom = imp.dom;
+    state.bulkRunning = on;
+    dom.close.disabled = on;
+    dom.close.title = on ? "The import is still running" : "Close";
+    Object.keys(dom.tabs).forEach(function (k) { dom.tabs[k].disabled = on; });
+  }
+
+  function showImportProgress(pr) {
+    var dom = imp.dom;
+    imp.phase = "running";
+    setImportLocked(true);
+    dom.detail.hidden = true;
+    dom.tablist.hidden = true;
+    [dom.source, dom.notices, dom.toolbar, dom.toolNote, dom.tableWrap].forEach(function (n) { n.hidden = true; });
+    dom.discard.hidden = true;
+    dom.error.hidden = true;
+    dom.stage.hidden = false;
+    dom.stage.textContent = "";
+    dom.stage.className = "import-stage is-running";
+    // Every previewed row goes to the worker (skipped and rejected ones too, so the report lists them all).
+    dom.stageTitle = el("h3", "imp-stage-title", imp.willN ? "Importing " + fmtN(imp.willN) + (imp.willN === 1 ? " item" : " items") : "Importing");
+    dom.stageTitle.tabIndex = -1;
+    dom.stage.appendChild(dom.stageTitle);
+    var bar = el("div", "imp-bar");
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-label", "Import progress");
+    dom.barFill = el("div", "imp-bar-fill");
+    bar.appendChild(dom.barFill);
+    dom.bar = bar;
+    dom.stage.appendChild(bar);
+    dom.progress = el("p", "imp-progress");
+    dom.progressN = el("span", "imp-progress-n");
+    dom.progressCur = el("span", "imp-progress-cur");
+    dom.progress.appendChild(dom.progressN);
+    dom.progress.appendChild(dom.progressCur);
+    dom.stage.appendChild(dom.progress);
+    dom.stage.appendChild(el("p", "imp-stage-note", IMPORT_SLOW_TEXT + ". Every previewed row is checked, skipped and rejected ones included, so the report can list them. Editing and saving elsewhere in Artemis waits until the import finishes."));
+    dom.cancel.hidden = true;
+    dom.go.disabled = true;
+    setButtonContent(dom.go, "upload", "Importing…");
+    dom.go.title = "Wait for the import to finish";
+    dom.summary.textContent = "";
+    updateImportProgress(pr);
+    announceImport(dom.stageTitle.textContent + ". " + IMPORT_SLOW_TEXT + ".");
+    dom.stageTitle.focus({ preventScroll: true });
+  }
+
+  // One polite announcement at a time (start, result); the progress bar carries the running count.
+  function announceImport(text) {
+    if (!imp || !imp.dom.announce) return;
+    imp.dom.announce.textContent = "";
+    setTimeout(function () { if (imp) imp.dom.announce.textContent = text; }, 30);
+  }
+
+  function updateImportProgress(pr) {
+    var dom = imp.dom, total = pr.total || 0, done = Math.min(pr.done || 0, total);
+    dom.bar.setAttribute("aria-valuemax", String(total));
+    dom.bar.setAttribute("aria-valuenow", String(done));
+    dom.barFill.style.width = (total ? (done / total) * 100 : 0).toFixed(2) + "%";
+    dom.progressN.textContent = fmtN(done) + " of " + fmtN(total);
+    dom.progressCur.textContent = pr.current ? "  ·  " + oneLine(pr.current) : "";
+    dom.progressCur.title = pr.current ? String(pr.current) : "";
+  }
+
+  function pollImport() {
+    clearTimeout(imp.pollTimer);
+    imp.pollTimer = setTimeout(function () {
+      if (!imp || !imp.running) return;
+      Promise.resolve(state.api.bulk_progress()).then(function (pr) {
+        if (!imp || !imp.running) return;
+        pr = pr || {};
+        imp.pollFails = 0;
+        if (pr.running) { updateImportProgress(pr); pollImport(); return; }
+        imp.running = false;
+        finishImport(pr.result || { error: "the import stopped without a result" }, pr);
+      }, function () {
+        if (!imp || !imp.running) return;
+        imp.pollFails = (imp.pollFails || 0) + 1;
+        if (imp.pollFails >= IMPORT_POLL_FAIL_MAX) lostImport(); else pollImport();
+      });
+    }, IMPORT_POLL_MS);
+  }
+
+  // The bridge stopped answering: unlock (the Api refuses saves while its worker runs) and offer Retry.
+  function lostImport() {
+    var dom = imp.dom;
+    imp.running = false;
+    imp.phase = "lost";
+    setImportLocked(false);
+    dom.stage.className = "import-stage is-lost";
+    dom.lost = el("p", "imp-result-text is-warning", "Lost contact with the import; it may still be running. Retry to keep watching it, or close this window and open Import again later.");
+    dom.stage.appendChild(dom.lost);
+    dom.actions.textContent = "";
+    dom.cancel.hidden = false;
+    dom.actions.appendChild(dom.cancel);
+    var retry = button("button-primary", "retry", "Retry", function () {
+      if (dom.lost && dom.lost.parentNode) dom.lost.parentNode.removeChild(dom.lost);
+      dom.actions.textContent = "";
+      dom.actions.appendChild(dom.cancel);
+      dom.actions.appendChild(dom.go);
+      imp.running = true;
+      imp.pollFails = 0;
+      imp.phase = "running";
+      setImportLocked(true);
+      dom.cancel.hidden = true;
+      dom.stage.className = "import-stage is-running";
+      dom.stageTitle.focus({ preventScroll: true });
+      pollImport();
+    });
+    dom.actions.appendChild(retry);
+    announceImport("Lost contact with the import; it may still be running.");
+    retry.focus();
+  }
+
+  function importResultLine(r) {
+    var im = r.imported || {};
+    var n = (im.hunt || 0) + (im.sigma || 0) + (im.yara || 0);
+    var parts = [];
+    function count(n, word) { return fmtN(n) + " " + word + (n === 1 ? "" : "s"); }
+    if (im.hunt) parts.push(count(im.hunt, "hunt"));
+    if (im.sigma) parts.push(count(im.sigma, "Sigma rule"));
+    if (im.yara) parts.push(count(im.yara, "YARA rule"));
+    return { n: n, text: "Imported " + (parts.length ? parts.join(", ") : "nothing") };
+  }
+
+  function finishImport(r, pr) {
+    var dom = imp.dom;
+    setImportLocked(false);
+    imp.phase = "result";
+    imp.result = r;
+    if (r.payload) setPayload(r.payload);
+    dom.stage.textContent = "";
+    dom.stage.className = "import-stage is-result";
+    dom.actions.textContent = "";
+    dom.cancel.hidden = false;
+    var failed = (r.outcomes || []).filter(function (o) { return o.outcome === "failed"; }).length;
+    var bad = !!r.error || !!r.stopped || failed > 0;
+    var line = importResultLine(r);
+    var head = el("div", "imp-result-head" + (bad ? " is-warning" : ""));
+    head.appendChild(icon(bad ? "alert" : "check"));
+    var ht = el("h3", "imp-stage-title", r.error ? "Import failed" : r.stopped ? "Import stopped early" : line.text);
+    head.appendChild(ht);
+    dom.stage.appendChild(head);
+    if (r.error) {
+      dom.stage.appendChild(el("p", "imp-result-text", r.error + ". Items saved before the failure stay saved."));
+    } else {
+      var dl = el("dl", "imp-result-grid");
+      var im = r.imported || {};
+      [["Hunts", im.hunt], ["Sigma rules", im.sigma], ["YARA rules", im.yara], ["Skipped", r.skipped], ["Rejected", r.rejected],
+       ["Failed", failed]].forEach(function (f, i) {
+        var cell = el("div", "imp-result-cell" + (i < 3 ? " is-imported" : "") + (f[0] === "Failed" && f[1] ? " is-failed" : ""));
+        cell.appendChild(el("dd", null, fmtN(f[1] || 0)));
+        cell.appendChild(el("dt", null, f[0]));
+        dl.appendChild(cell);
+      });
+      dom.stage.appendChild(dl);
+      if (r.stopped) dom.stage.appendChild(el("p", "imp-result-text is-warning", r.stopped));
+      if (r.total && r.processed !== undefined && r.processed < r.total && !r.stopped) {
+        dom.stage.appendChild(el("p", "imp-result-text is-warning", "Processed " + fmtN(r.processed) + " of " + fmtN(r.total) + "."));
+      }
+      var errs = r.errors || [];
+      if (errs.length) {
+        var ul = el("ul", "imp-result-errors");
+        errs.slice(0, 6).forEach(function (e) { ul.appendChild(el("li", null, oneLine(e))); });
+        if (errs.length > 6) ul.appendChild(el("li", "is-more", "and " + fmtN(errs.length - 6) + " more in the report"));
+        dom.stage.appendChild(ul);
+      }
+      if (r.payload_error) dom.stage.appendChild(el("p", "imp-result-text is-warning", "Saved, but the list didn't refresh (" + r.payload_error + "). Restart Artemis to see the new items."));
+      dom.stage.appendChild(el("p", "imp-stage-note", "The report lists every item: imported, skipped and rejected, with the reason."));
+    }
+    if (typeof r.report === "string" && r.report) {
+      var save = button("", "download", "Save report", function () {
+        save.disabled = true;
+        Promise.resolve(state.api.save_text(IMPORT_REPORT_FILE, r.report)).then(function (res) {
+          save.disabled = false;
+          if (!res || res.cancelled) return;
+          dom.summary.textContent = res.error ? "" : "Report saved" + (res.path ? " to " + res.path : "");
+          if (res.error) { dom.error.textContent = "Report not saved: " + res.error; dom.error.hidden = false; }
+          else dom.error.hidden = true;
+        }, function (err) { save.disabled = false; dom.error.textContent = "Report not saved: " + (err && err.message ? err.message : err); dom.error.hidden = false; });
+      });
+      save.classList.add("import-save-report");
+      dom.actions.appendChild(save);
+    }
+    dom.actions.appendChild(button("", "plus", "Import more", function () {
+      var tab = imp.tab, ret = imp.returnFocus;
+      imp.res = {};
+      imp.phase = "preview";
+      dom.stage.hidden = true;
+      dom.tablist.hidden = false;
+      [dom.source, dom.tableWrap].forEach(function (n) { n.hidden = false; });
+      dom.actions.textContent = "";
+      dom.actions.appendChild(dom.cancel);
+      dom.actions.appendChild(dom.go);
+      dom.summary.textContent = "";
+      dom.error.hidden = true;
+      imp.returnFocus = ret;
+      setImportTab(tab);
+      dom.tabs[tab].focus();
+    }));
+    var done = button("button-primary import-done", "check", "Done", closeImport);
+    dom.actions.appendChild(done);
+    done.focus();
+    announceImport(ht.textContent);
+  }
+
+  function importToast() {
+    var r = imp && imp.result;
+    if (!r) return;
+    if (r.error) { showToast("Import failed: " + r.error, true); return; }
+    var line = importResultLine(r);
+    var extra = [];
+    if (r.skipped) extra.push(fmtN(r.skipped) + " skipped");
+    if (r.rejected) extra.push(fmtN(r.rejected) + " rejected");
+    showToast(line.text + (extra.length ? " (" + extra.join(", ") + ")" : ""), !!r.stopped);
+  }
+
+  function requestCloseImport() {
+    if (!imp) return;
+    if (imp.running) return;          // locked until bulk_progress reports running = false
+    if (!imp.dom.detail.hidden && imp.phase === "preview") { closeImportDetail(); return; }
+    var touched = Object.keys(imp.res).some(function (k) { return imp.res[k] && imp.res[k].touched; });
+    if (imp.phase === "preview" && touched && imp.dom.discard.hidden) {
+      imp.dom.discard.hidden = false;
+      imp.dom.keep.focus();
+      return;
+    }
+    closeImport();
+  }
+
+  function closeImport() {
+    if (!imp || imp.running) return;
+    clearTimeout(imp.pollTimer);
+    var ret = imp.returnFocus;
+    if (imp.phase === "result") importToast();
+    impMemory = { tab: imp.tab, paste: imp.paste };
+    imp = null;
+    state.bulkRunning = false;
+    hideDialog(els.importWin);
+    els.importWin.textContent = "";
+    if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
+  }
+
+  /* ---------- Settings (gear) menu ---------- */
+
+  function renderSettingsMenu(view) {
+    var menu = els.settingsMenu;
+    menu.textContent = "";
+    if (view === "import") {
+      menu.appendChild(el("p", "popover-label", "When a hunt in the file is already yours"));
+      [["keep_both", "Keep both", "Add the file's copy next to yours"],
+       ["replace", "Replace", "The file's copy wins"],
+       ["skip", "Skip", "Keep yours, ignore the file's copy"]].forEach(function (o) {
+        var item = menuItem(o[0] === "replace" ? "retry" : o[0] === "skip" ? "block" : "copy", o[1], function () {
+          closePopover(true);
+          runImport(o[0]);
+        });
+        item.appendChild(el("span", "popover-sub", o[2]));
+        menu.appendChild(item);
+      });
+      menu.appendChild(el("div", "popover-sep"));
+      menu.appendChild(menuItem("chevron", "Back", function () {
+        renderSettingsMenu();
+        var items = popoverItems(menu);
+        if (items[1]) items[1].focus();
+      }, "is-back"));
+      return;
+    }
+    if (hasApi("export_hunts")) {
+      menu.appendChild(el("p", "popover-label", "My hunts and YARA"));
+      menu.appendChild(menuItem("download", "Export my hunts", function () { closePopover(true); runExport(); }));
+      menu.appendChild(menuItem("upload", "Import hunts…", function () {
+        renderSettingsMenu("import");
+        var items = popoverItems(menu);
+        if (items[0]) items[0].focus();
+      }));
+      if (hasApi("bulk_parse")) {
+        var bulkItem = menuItem("upload", "Import…", function () { closePopover(false); openImport(els.settingsButton); });
+        bulkItem.appendChild(el("span", "popover-sub", "Many hunts and rules from a spreadsheet, folder, pasted text or Artemis files"));
+        menu.appendChild(bulkItem);
+      }
+      menu.appendChild(el("div", "popover-sep"));
+      menu.appendChild(menuItem("folder", "Open data folder", function () { closePopover(true); runOpenFolder(); }));
+      menu.appendChild(el("div", "popover-sep"));
+    }
+    if (hasApi("import_sigma")) {
+      var trySigma = menuItem("folder", SESSION_IMPORT_LABEL, function () { closePopover(true); importSigma(); });
+      trySigma.appendChild(el("span", "popover-sub", "Shows its queries until you close Artemis; nothing is saved"));
+      menu.appendChild(trySigma);
+      menu.appendChild(el("div", "popover-sep"));
+    }
+    menu.appendChild(zoomRow());
+  }
+
+  /* ---------- Zoom ---------- */
+
+  function clampZoom(v) {
+    var n = Math.round(Number(v) * 10) / 10;
+    if (!isFinite(n)) return 1;
+    return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, n));
+  }
+
+  function zoomText(v) { return Math.round(v * 100) + " %"; }
+
+  function zoomStep(cls, iconName, label, onPick) {
+    var b = el("button", "zoom-step " + cls);
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.tabIndex = -1;
+    if (iconName) b.appendChild(icon(iconName));
+    // Stays open: the stepper is pressed several times in a row.
+    b.addEventListener("click", function (e) { e.stopPropagation(); onPick(); });
+    return b;
+  }
+
+  function zoomRow() {
+    var row = el("div", "zoom-row");
+    row.appendChild(icon("zoom"));
+    var label = el("span", "zoom-label");
+    label.appendChild(el("span", null, "Zoom"));
+    label.appendChild(el("span", "zoom-keys", "Ctrl + / − / 0"));
+    row.appendChild(label);
+    var stepper = el("div", "zoom-stepper");
+    stepper.setAttribute("role", "group");
+    stepper.setAttribute("aria-label", "Zoom");
+    var out = zoomStep("zoom-out", "minus", "Zoom out", function () { setZoom(state.zoom - ZOOM_STEP, true); });
+    var value = zoomStep("zoom-value", null, "Reset zoom to 100 %", function () { setZoom(1, true); });
+    var inn = zoomStep("zoom-in", "plus", "Zoom in", function () { setZoom(state.zoom + ZOOM_STEP, true); });
+    stepper.appendChild(out);
+    stepper.appendChild(value);
+    stepper.appendChild(inn);
+    row.appendChild(stepper);
+    els.zoomOut = out;
+    els.zoomValue = value;
+    els.zoomIn = inn;
+    renderZoom();
+    return row;
+  }
+
+  function renderZoom() {
+    if (!els.zoomValue) return;
+    els.zoomValue.textContent = zoomText(state.zoom);
+    // Disabled steps stay focusable through their neighbours only; keep focus inside the menu.
+    var focused = document.activeElement;
+    els.zoomOut.disabled = state.zoom <= ZOOM_MIN + 1e-9;
+    els.zoomIn.disabled = state.zoom >= ZOOM_MAX - 1e-9;
+    if ((focused === els.zoomOut || focused === els.zoomIn) && focused.disabled) els.zoomValue.focus();
+  }
+
+  function applyZoom(v) {
+    state.zoom = clampZoom(v);
+    document.documentElement.style.setProperty("--zoom", String(state.zoom));
+    renderZoom();
+    updateLayoutClasses();
+  }
+
+  /* html.narrow (technique list is a drawer) and html.stack (panes stack) from the zoom-adjusted width,
+     so 150 % zoom on a 1366 px window lays out like a 910 px one. */
+  function updateLayoutClasses() {
+    var root = document.documentElement;
+    var effective = (window.innerWidth || root.clientWidth || 0) / (state.zoom || 1);
+    root.classList.toggle("narrow", effective < NARROW_BELOW);
+    root.classList.toggle("stack", effective < STACK_BELOW);
+    if (state.drawerOpen && !drawerMode() && els.drawerButton) setDrawer(false);
+    rulesOnResize();
+    if (imp && imp.dom && imp.dom.canvas && els.importWin && els.importWin.open) renderImportRows();
+  }
+
+  function storedZoom(payload) {
+    // Desktop: settings.json, sent in the payload. Exported page: this browser's localStorage.
+    if (payload && payload.settings && typeof payload.settings === "object") {
+      return typeof payload.settings.zoom === "number" ? payload.settings.zoom : 1;
+    }
+    try {
+      var v = window.localStorage ? window.localStorage.getItem(ZOOM_STORAGE_KEY) : null;
+      return v === null ? 1 : Number(v);
+    } catch (e) {
+      return 1;
+    }
+  }
+
+  function saveZoom() {
+    clearTimeout(saveZoom._timer);
+    saveZoom._timer = setTimeout(function () {
+      var v = state.zoom;
+      if (hasApi("save_setting")) {
+        Promise.resolve().then(function () { return state.api.save_setting("zoom", v); }).then(function (res) {
+          if (res && res.error) showToast("Couldn't remember the zoom: " + res.error, true);
+        }, function () { showToast("Couldn't remember the zoom", true); });
+        return;
+      }
+      try { if (window.localStorage) window.localStorage.setItem(ZOOM_STORAGE_KEY, String(v)); } catch (e) { /* private mode */ }
+    }, 250);
+  }
+
+  function setZoom(v, announce) {
+    var next = clampZoom(v);
+    if (next === state.zoom) {
+      if (announce) showToast("Zoom " + zoomText(next));
+      return;
+    }
+    applyZoom(next);
+    saveZoom();
+    if (announce) showToast("Zoom " + zoomText(next));
+    syncSelection(true);
+  }
+
+  function zoomKey(e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return 0;
+    var k = e.key, c = e.code;
+    if (k === "+" || k === "=" || c === "NumpadAdd") return 1;
+    if (k === "-" || k === "_" || c === "NumpadSubtract") return -1;
+    if (k === "0" || c === "Numpad0" || c === "Digit0") return 2;
+    return 0;
+  }
+
+  /* ---------- Technique drawer (below 1100 px) ---------- */
+
+  function drawerMode() { return document.documentElement.classList.contains("narrow"); }
+
+  function setDrawer(open, focusAfter) {
+    open = !!open && drawerMode();
+    state.drawerOpen = open;
+    document.documentElement.classList.toggle("drawer-open", open);
+    els.drawerButton.setAttribute("aria-expanded", open ? "true" : "false");
+    els.drawerButton.setAttribute("aria-label", open ? "Hide techniques" : "Show techniques");
+    els.content.inert = open;
+    if (open) {
+      var row = els.techniques.querySelector(".technique.is-selected");
+      (row && !row.closest("[hidden]") ? row : els.search).focus({ preventScroll: false });
+    } else if (focusAfter) {
+      focusAfter.focus({ preventScroll: true });
+    }
+  }
+
+  function apiCall(fn, onOk, failText) {
+    Promise.resolve().then(fn).then(function (res) {
+      if (!res || res.cancelled) return;
+      if (res.error) { showToast(failText + ": " + res.error, true); return; }
+      onOk(res);
+    }, function (err) { showToast(failText + ": " + (err && err.message ? err.message : err), true); });
+  }
+
+  function runExport() {
+    apiCall(function () { return state.api.export_hunts(); }, function (res) {
+      var parts = [plural(res.count || 0, "hunt")];
+      if (res.yara_count) parts.push(plural(res.yara_count, "YARA rule"));
+      showToast("Exported " + parts.join(" and ") + (res.path ? " to " + res.path : ""));
+    }, "Export failed");
+  }
+
+  // Api.import_hunts returns duplicates and yara_duplicates as lists (ids / rule names).
+  function countOf(x) { return Array.isArray(x) ? x.length : 0; }
+
+  function runImport(mode) {
+    apiCall(function () { return state.api.import_hunts(mode); }, function (res) {
+      if (res.payload) setPayload(res.payload);
+      var parts = ["Imported " + plural(res.imported || 0, "hunt")];
+      if (res.yara_imported) parts.push(plural(res.yara_imported, "YARA rule"));
+      var msg = parts.join(" and ");
+      var notes = [];
+      var dup = countOf(res.duplicates);
+      if (dup) {
+        notes.push(plural(dup, "duplicate hunt") +
+          (mode === "skip" ? " skipped" : mode === "replace" ? " replaced" : " kept as copies"));
+      }
+      var ydup = countOf(res.yara_duplicates);
+      if (ydup) {
+        // A YARA rule name is unique per technique: replace overwrites yours, otherwise yours is kept.
+        notes.push(plural(ydup, "duplicate YARA rule") + (mode === "replace" ? " replaced" : " skipped, yours kept"));
+      }
+      if (notes.length) msg += " (" + notes.join(", ") + ")";
+      var errs = res.errors || [];
+      if (errs.length) msg += ". " + plural(errs.length, "entry", "entries") + " not imported: " + errs[0];
+      showToast(msg, errs.length > 0);
+    }, "Import failed");
+  }
+
+  function runOpenFolder() {
+    apiCall(function () { return state.api.open_data_folder(); }, function () {
+      showToast("Opened your Artemis data folder");
+    }, "Couldn't open the data folder");
+  }
+
+  /* ---------- State changes ---------- */
+
+  function selectTechnique(id, scroll, rowIndex) {
+    if (rowIndex !== undefined) state.cursor = rowIndex;
+    if (id === state.techniqueId) { syncSelection(scroll); return; }
+    state.techniqueId = id;
+    syncSelection(scroll);
+    renderDetail();
+    els.content.scrollTop = 0;
+  }
+
+  function moveSelection(step) {
+    var vis = [];
+    list.rows.forEach(function (r, i) { if (rowVisible(r)) vis.push(i); });
+    if (!vis.length) return;
+    var pos = vis.indexOf(state.cursor);
+    var next = pos === -1 ? (step > 0 ? 0 : vis.length - 1) : Math.max(0, Math.min(vis.length - 1, pos + step));
+    var idx = vis[next];
+    selectTechnique(list.rows[idx].t.id, true, idx);
+  }
+
+  function setVersion(id) {
+    enterRuleView(null);   // picking a platform always shows its queries
+    state.versionId = id;
+    renderPlatformButton();
+    renderStatus();
+    applyCoverage();
+    syncSelection(false);
+    renderDetail();
+    rulesOnVersion();
+  }
+
+  function initialTechnique() {
+    if (findTechnique(state.techniqueId)) return state.techniqueId;
+    for (var i = 0; i < list.rows.length; i++) if (list.rows[i].kind === "curated") return list.rows[i].t.id;
+    return list.rows.length ? list.rows[0].t.id : null;
+  }
+
+  function setPayload(payload) {
+    state.payload = payload;
+    state.cache = {};
+    state.yaraCache = {};
+    state.sigmaCache = {};
+    state.generation++;
+    var vs = versions();
+    if (!vs.some(function (v) { return v.id === state.versionId; })) {
+      var firstSupported = vs.filter(function (v) { return v.supported; })[0] || vs[0];
+      state.versionId = firstSupported ? firstSupported.id : null;
+    }
+    renderVersions();
+    renderBanner();
+    buildList();
+    var keep = state.techniqueId;
+    state.techniqueId = initialTechnique();
+    if (keep !== state.techniqueId) state.cursor = null;
+    syncSelection(true);
+    renderDetail();
+    rulesOnPayload();
+  }
+
+  /* ---------- Wiring ---------- */
+
+  function isTyping(target) {
+    if (!target) return false;
+    var tag = target.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+  }
+
+  function onMenuKey(e) {
+    var opts = menuOptions();
+    if (e.key === "ArrowDown") { e.preventDefault(); setMenuActive(state.menuIndex + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setMenuActive(state.menuIndex - 1); }
+    else if (e.key === "Home") { e.preventDefault(); setMenuActive(0); }
+    else if (e.key === "End") { e.preventDefault(); setMenuActive(opts.length - 1); }
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (opts[state.menuIndex]) chooseOption(opts[state.menuIndex]);
+    } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+    else if (e.key === "Tab") closeMenu(false);
+    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      typeahead(e.key, opts);
+    }
+  }
+
+  function typeahead(ch, opts) {
+    var now = Date.now();
+    var c = ch.toLowerCase();
+    state.typeBuf = (now - (state.typeAt || 0) < 700 ? (state.typeBuf || "") : "") + c;
+    state.typeAt = now;
+    var buf = state.typeBuf;
+    // One letter, or the same letter repeated, cycles through options starting with it (native select parity).
+    var cycling = buf.split("").every(function (x) { return x === c; });
+    var prefix = cycling ? c : buf;
+    var start = cycling ? state.menuIndex + 1 : state.menuIndex;
+    for (var k = 0; k < opts.length; k++) {
+      var idx = (start + k + opts.length) % opts.length;
+      var label = opts[idx].querySelector(".menu-option-label").textContent.toLowerCase();
+      if (label.indexOf(prefix) === 0) { setMenuActive(idx); return; }
+    }
+  }
+
+  function bindOnce() {
+    if (bindOnce.done) return;
+    bindOnce.done = true;
+    ["version", "status", "banner", "search", "techniques", "detail", "toast", "summary", "filters",
+     "content", "about"].forEach(function (id) { els[id] = document.getElementById(id); });
+    els.platformButton = document.getElementById("platform-button");
+    els.platformMenu = document.getElementById("platform-menu");
+    els.platformLang = document.getElementById("platform-lang");
+    els.platformName = document.getElementById("platform-name");
+    els.aboutButton = document.getElementById("about-button");
+    els.brandMark = document.querySelector(".brand-mark");
+    els.editor = document.getElementById("editor");
+    els.yaraEditor = document.getElementById("yara-editor");
+    els.sigmaEditor = document.getElementById("sigma-editor");
+    els.importWin = document.getElementById("import-window");
+    els.settings = document.getElementById("settings");
+    els.settingsButton = document.getElementById("settings-button");
+    els.settingsMenu = document.getElementById("settings-menu");
+    els.drawerButton = document.getElementById("drawer-button");
+    els.drawerScrim = document.getElementById("drawer-scrim");
+    els.layout = document.getElementById("techniques-view");
+    els.rulesView = document.getElementById("rules-view");
+    els.viewTechniques = document.getElementById("view-techniques");
+    els.viewRules = document.getElementById("view-rules");
+    els.content.tabIndex = -1;
+    [els.viewTechniques, els.viewRules].forEach(function (b) {
+      b.addEventListener("click", function () { setView(b.dataset.view); });
+      b.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        var other = b === els.viewTechniques ? els.viewRules : els.viewTechniques;
+        setView(other.dataset.view);
+        other.focus();
+      });
+    });
+
+    updateLayoutClasses();
+    window.addEventListener("resize", updateLayoutClasses);
+    els.drawerButton.addEventListener("click", function () { setDrawer(!state.drawerOpen, els.drawerButton); });
+    els.drawerScrim.addEventListener("click", function () { setDrawer(false, els.drawerButton); });
+
+    // Zoom: Ctrl + / Ctrl - / Ctrl 0 and Ctrl + wheel, everywhere (also over dialogs), instead of browser zoom.
+    document.addEventListener("keydown", function (e) {
+      var z = zoomKey(e);
+      if (!z) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setZoom(z === 2 ? 1 : state.zoom + z * ZOOM_STEP, true);
+    }, true);
+    var wheelAcc = 0;
+    document.addEventListener("wheel", function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      wheelAcc += e.deltaY;
+      if (Math.abs(wheelAcc) < 100) return;
+      setZoom(state.zoom + (wheelAcc < 0 ? 1 : -1) * ZOOM_STEP, true);
+      wheelAcc = 0;
+    }, { passive: false });
+
+    renderSettingsMenu();
+    wirePopover(els.settingsButton, els.settingsMenu);
+    document.addEventListener("mousedown", function (e) {
+      var p = state.popover;
+      if (p && !p.menu.contains(e.target) && !p.trigger.contains(e.target)) closePopover(false);
+    });
+    [[els.editor, function () { requestCloseEditor(); }], [els.yaraEditor, requestCloseYara],
+     [els.sigmaEditor, requestCloseSigma], [els.importWin, requestCloseImport]].forEach(function (pair) {
+      var d = pair[0];
+      d.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          pair[1]();
+        } else {
+          trapTab(d, e);
+        }
+      });
+      // Esc reaches some engines as a dialog cancel only: same path, never a silent close.
+      d.addEventListener("cancel", function (e) { e.preventDefault(); pair[1](); });
+    });
+
+    // Safety net: if the engine closes the Import window anyway (an Esc it wouldn't let us cancel), a running
+    // import reopens it at once; otherwise the normal close path runs (ask about a changed preview, clean up).
+    els.importWin.addEventListener("close", function () {
+      if (!imp) return;
+      if (imp.running) { showDialog(els.importWin); keepImportFocus(); return; }
+      var touched = imp.phase === "preview" && Object.keys(imp.res).some(function (k) { return imp.res[k] && imp.res[k].touched; });
+      if (touched) { showDialog(els.importWin); imp.dom.discard.hidden = true; requestCloseImport(); return; }
+      closeImport();
+    });
+
+    els.version.addEventListener("change", function () { setVersion(els.version.value); });
+
+    els.platformButton.addEventListener("click", function () {
+      if (els.platformMenu.hidden) openMenu(); else closeMenu(true);
+    });
+    els.platformButton.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); openMenu(); }
+    });
+    els.platformMenu.addEventListener("keydown", onMenuKey);
+    els.platformMenu.addEventListener("click", function (e) {
+      var opt = e.target.closest ? e.target.closest("[role=option]") : null;
+      if (opt) chooseOption(opt);
+    });
+    els.platformMenu.addEventListener("mousemove", function (e) {
+      var opt = e.target.closest ? e.target.closest("[role=option]") : null;
+      if (!opt) return;
+      var idx = menuOptions().indexOf(opt);
+      if (idx !== state.menuIndex) setMenuActive(idx);
+    });
+    document.addEventListener("mousedown", function (e) {
+      if (!els.platformMenu.hidden && !document.getElementById("platform").contains(e.target)) closeMenu(false);
+    });
+
+    els.aboutButton.addEventListener("click", openAbout);
+    els.about.addEventListener("click", function (e) { if (e.target === els.about) closeAbout(); });
+    els.about.addEventListener("cancel", function (e) { e.preventDefault(); closeAbout(); });
+
+    els.techniques.addEventListener("click", function (e) {
+      var head = e.target.closest ? e.target.closest(".tactic-head") : null;
+      if (head) { toggleTactic(head.dataset.tactic); return; }
+      var row = e.target.closest ? e.target.closest(".technique") : null;
+      if (row) {
+        selectTechnique(row.dataset.id, false, Number(row.dataset.row));
+        if (state.drawerOpen) setDrawer(false, els.content);
+      }
+    });
+    els.filters.addEventListener("click", function (e) {
+      var chip = e.target.closest ? e.target.closest(".chip") : null;
+      if (!chip || chip.dataset.filter === state.filter) return;
+      state.filter = chip.dataset.filter;
+      applyFilter();
+      syncSelection(false);
+    });
+    els.search.addEventListener("input", function () {
+      state.query = els.search.value;
+      applyFilter();
+      syncSelection(false);
+    });
+    els.search.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && els.search.value) {
+        e.preventDefault();
+        els.search.value = "";
+        state.query = "";
+        applyFilter();
+        syncSelection(true);
+      } else if (e.key === "Enter") {
+        var cur = list.rows[state.cursor];
+        if (!cur || !rowVisible(cur)) moveSelection(1);
+        if (state.drawerOpen) setDrawer(false, els.content);
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!els.platformMenu.hidden || (els.about && els.about.open) || modalOpen() || state.popover) return;
+      // g t / g r: switch view (a two-key sequence, like a list app's go-to keys).
+      if (!isTyping(e.target) && !e.shiftKey) {
+        if (state.gAt && Date.now() - state.gAt < 1200 && (e.key === "t" || e.key === "r")) {
+          e.preventDefault();
+          state.gAt = 0;
+          setView(e.key === "r" ? "rules" : "techniques");
+          if (state.view === "techniques") {
+            (drawerMode() ? els.content : els.techniques.querySelector(".technique.is-selected") || els.search).focus({ preventScroll: true });
+          }
+          return;
+        }
+        state.gAt = e.key === "g" ? Date.now() : 0;
+        if (e.key === "g") return;
+      }
+      if (state.view === "rules") { rulesKey(e); return; }
+      if (e.key === "Escape" && state.drawerOpen && !e.defaultPrevented) {
+        e.preventDefault();
+        setDrawer(false, els.drawerButton);
+        return;
+      }
+      if (e.key === "/" && !isTyping(e.target)) {
+        e.preventDefault();
+        if (drawerMode() && !state.drawerOpen) setDrawer(true);
+        els.search.focus();
+        els.search.select();
+        return;
+      }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") &&
+          (!isTyping(e.target) || e.target === els.search) &&
+          !(e.target && e.target.classList && e.target.classList.contains("query"))) {
+        e.preventDefault();
+        moveSelection(e.key === "ArrowDown" ? 1 : -1);
+      }
+    });
+  }
+
+  function init(payload, api) {
+    bindOnce();
+    state.api = api || null;
+    if (!state.zoomReady) {
+      state.zoomReady = true;
+      applyZoom(storedZoom(payload));
+    }
+    if (!state.ruleViewReady) {
+      state.ruleViewReady = true;
+      state.ruleView = storedRuleView(payload);
+      syncRuleViewClass();
+    }
+    // Desktop-only items need the API; the exported page's gear menu holds Zoom only.
+    if (!(state.popover && state.popover.menu === els.settingsMenu)) renderSettingsMenu();
+    setPayload(payload || null);
+    resumeImport();
+  }
+
+  window.Artemis = { init: init, renderTime: function () { return state.lastRenderMs; } };
+
+  function boot() {
+    var payload = window.__ARTEMIS_PAYLOAD__;
+    var api = (window.pywebview && window.pywebview.api) || null;
+    init(payload, api);
+    // Late web fonts change row metrics; keep the selected row in view once they settle.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { syncSelection(true); });
+    // In the desktop window, pywebview injects its API a little later.
+    window.addEventListener("pywebviewready", function () {
+      init(state.payload || payload, (window.pywebview && window.pywebview.api) || null);
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

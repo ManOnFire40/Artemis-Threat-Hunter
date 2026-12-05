@@ -1,0 +1,11 @@
+title: Aggregation Rule
+id: 44444444-4444-4444-8444-444444444444
+tags:
+    - attack.credential-access
+    - attack.t1110
+logsource:
+    category: process_creation
+detection:
+    selection:
+        Image|endswith: '\net.exe'
+    condition: selection | count() by User > 5

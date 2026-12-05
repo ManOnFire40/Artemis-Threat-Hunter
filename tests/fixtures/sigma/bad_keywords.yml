@@ -1,0 +1,12 @@
+title: Keyword Rule
+id: 55555555-5555-4555-8555-555555555555
+tags:
+    - attack.execution
+    - attack.t1059
+logsource:
+    category: process_creation
+detection:
+    keywords:
+        - mimikatz
+        - sekurlsa
+    condition: keywords

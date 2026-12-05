@@ -1,0 +1,13 @@
+id: T9999.001
+name: Fixture technique
+tactic: Persistence
+detections:
+  - title: Fixture detection
+    description: Used by loader tests.
+    false_positives: none
+    event: process_start
+    detection:
+      sel:
+        process.image|endswith: '\schtasks.exe'
+        process.command_line|contains: '/create'
+      condition: sel

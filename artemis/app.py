@@ -1,0 +1,1242 @@
+"""Native desktop window (pywebview). `webview` is imported lazily so this
+module imports cleanly, and the non-GUI logic is testable, without pywebview."""
+import gc
+import io
+import json
+import math
+import os
+import re
+import sys
+import tempfile
+import threading
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+from artemis import bulk
+from artemis.bundle import (APP_NAME, build_payload, load_taxonomy, override_dir, resolve_mine_techniques,
+                            resource_path)
+from artemis.compiler import compile_card
+from artemis.exporter import render_html
+from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
+                             delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
+from artemis.mysigma import DuplicateError, _atomic_write_bytes, _file_stem as _safe_stem, delete_sigma, export_sigma_entries, get_sigma, \
+    save_sigma
+from artemis.sigma import convert_text, import_sigma_folder
+from artemis.sigma_rules import parse_sigma, techniques_from_tags, text_rule_id
+from artemis.store import KINDS, NO_CONVERSION
+from artemis.versions import load_versions, load_vocabulary
+from artemis.yara import map_rule, parse_yara
+
+INSTALL_HINT = "pywebview is not installed. Run: py -m pip install pywebview"
+
+
+def _first(result):
+    """pywebview returns a path, a tuple/list of paths, or None/empty on cancel."""
+    if not result:
+        return None
+    if isinstance(result, (list, tuple)):
+        return result[0] if result else None
+    return result
+
+
+def _gui_dialog(window, kind: str, filename: str = ""):
+    import webview
+    if kind == "folder":
+        return window.create_file_dialog(webview.FOLDER_DIALOG)
+    if kind == "open":
+        return window.create_file_dialog(webview.OPEN_DIALOG)
+    if kind == "open_many":
+        return window.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=True)
+    return window.create_file_dialog(webview.SAVE_DIALOG, save_filename=filename)
+
+
+IMPORT_BUSY = {"error": "an import is running — wait for it to finish"}
+
+
+class Api:
+    """Exposed to the page as window.pywebview.api. Public methods only; keep
+    helpers underscored (pywebview exposes every public attribute)."""
+
+    def __init__(self, dialog=None, store=None, data_dir=None):
+        # dialog(kind: "folder" | "save" | "open", filename="") -> path | sequence | None
+        # data_dir: where My hunts live (None = My hunts disabled, as in tests that don't need it)
+        self._dialog = dialog
+        self._data_dir = Path(data_dir) if data_dir is not None else None
+        self._window = None
+        self._sigma = None
+        self._store = store
+        if store is not None:
+            _settle_heap()
+        self._bulk_state = None  # the current/last bulk import: see bulk_apply / bulk_progress
+        self._bulk_lock = threading.Lock()
+
+    def _bind(self, window):
+        self._window = window
+
+    def _import_busy(self):
+        """While the bulk worker writes, saves and deletes from the UI are refused (the Import window also stays
+        modal): two writers on the same technique file would race. None when nothing is running."""
+        st = self._bulk_state
+        return dict(IMPORT_BUSY) if st is not None and st.get("running") else None
+
+    def _ask(self, kind, filename=""):
+        if self._dialog is not None:
+            return _first(self._dialog(kind, filename))
+        return _first(_gui_dialog(self._window, kind, filename))
+
+    def _ask_many(self, kind, filename=""):
+        """Like _ask, but every chosen path (a list; [] on cancel)."""
+        got = self._dialog(kind, filename) if self._dialog is not None else _gui_dialog(self._window, kind, filename)
+        if not got:
+            return []
+        return [str(p) for p in (got if isinstance(got, (list, tuple)) else [got])]
+
+    def save_text(self, name: str, text: str) -> dict:
+        try:
+            path = self._ask("save", name)
+            if path is None:
+                return {"cancelled": True}
+            # newline="": the text is written byte for byte (no CRLF translation on Windows).
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(text)
+            return {"path": str(path)}
+        except Exception as exc:  # surfaced as a toast by the UI
+            return {"error": str(exc)}
+
+    def get_cards(self, target_id: str, technique_id: str) -> "list[dict] | dict":
+        try:
+            if self._store is None:
+                self._store = build_payload(resource_path("content"), override_dir())[1]
+            return self._store.get_cards(target_id, technique_id)
+        except Exception as exc:  # non-list result: the UI shows "Couldn't load queries"
+            return {"error": str(exc)}
+
+    def import_sigma(self) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            folder = self._ask("folder")
+            if folder is None:
+                return {"cancelled": True}
+            content = resource_path("content")
+            vocab = load_vocabulary(content)[0]
+            self._sigma = import_sigma_folder(
+                Path(folder), resource_path("content/sigma_taxonomy.yaml"), vocab)
+            payload, self._store = self._rebuild()
+            return payload
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ My hunts
+
+    def _rebuild(self):
+        gc.unfreeze()  # the previous store may go now
+        try:
+            payload, self._store = build_payload(resource_path("content"), override_dir(),
+                                                 sigma=self._sigma, my_dir=self._data_dir)
+        finally:
+            _settle_heap()
+        return payload, self._store
+
+    def _hunts_dir(self) -> Path:
+        if self._data_dir is None:
+            raise ValueError("My hunts storage is not available")
+        return self._data_dir / "my-hunts"
+
+    def _yara_dir(self) -> Path:
+        if self._data_dir is None:
+            raise ValueError("My YARA storage is not available")
+        return self._data_dir / "my-yara"
+
+    def get_yara(self, technique_id: str) -> "list[dict] | dict":
+        try:
+            if self._store is None:
+                self._store = self._rebuild()[1]
+            return self._store.yara(technique_id)
+        except Exception as exc:  # non-list result: the UI shows "Couldn't load YARA rules"
+            return {"error": str(exc)}
+
+    def get_technique_sigma(self, technique_id: str) -> "list[dict] | dict":
+        """Sigma rules filed under a technique for its Sigma section (CardStore.sigma): mine, then SigmaHQ,
+        then generated; each with text, conversion for all 12 targets, mapping and the rest."""
+        try:
+            if not isinstance(technique_id, str) or not technique_id:
+                raise ValueError("technique_id is required")
+            return self._lib().sigma(technique_id)
+        except Exception as exc:  # non-list result: the UI shows "Couldn't load Sigma rules"
+            return {"error": str(exc)}
+
+    def save_yara(self, technique_id: str, text: str) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            res = save_yara(self._yara_dir(), technique_id, text)
+            return {"payload": self._rebuild()[0], "saved": res["rules"], "replaced": res["replaced"]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def delete_yara(self, technique_id: str, rule_name: str) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            if not isinstance(rule_name, str) or not rule_name:
+                raise ValueError("rule name is required")
+            if not delete_yara(self._yara_dir(), technique_id, rule_name):
+                raise ValueError(f"rule {rule_name} not found under {technique_id}")
+            return {"payload": self._rebuild()[0]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def save_hunt(self, hunt: dict) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            save_hunt(self._hunts_dir(), hunt)
+            return {"payload": self._rebuild()[0]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def get_hunt(self, hunt_id: str) -> dict:
+        """The stored hunt for the editor, `modified` included (send it back on save)."""
+        try:
+            if not isinstance(hunt_id, str) or not hunt_id:
+                raise ValueError("hunt_id is required")
+            hunt = get_hunt(self._hunts_dir(), hunt_id)
+            if hunt is None:
+                raise ValueError(f"hunt {hunt_id} not found; it may have been deleted")
+            return {"hunt": hunt}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def delete_hunt(self, hunt_id: str) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            if not isinstance(hunt_id, str) or not hunt_id:
+                raise ValueError("hunt_id is required")
+            report = delete_hunt_report(self._hunts_dir(), hunt_id)
+            out = {"payload": self._rebuild()[0]}
+            if report["unreadable"]:
+                out["warnings"] = [f"{name} is unreadable and may still contain this hunt; "
+                                   f"fix or remove that file" for name in report["unreadable"]]
+            return out
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def preview_hunt(self, hunt: dict, target_id: str) -> dict:
+        """Compile a hunt for one platform without saving it."""
+        try:
+            content = resource_path("content")
+            # The same targets build_payload uses, overrides beside the exe included, so preview == saved card.
+            versions = {v.id: v for v in load_versions(content, override_dir())}
+            if target_id not in versions:
+                raise ValueError(f"unknown target {target_id!r}")
+            vocab, kinds = load_vocabulary(content)
+            norm, ast = _validate(hunt, vocab, kinds, set(versions))
+            norm["hunt_id"] = norm["hunt_id"] or "preview"
+            card = compile_card(_to_detection(norm, ast), norm["technique_id"], versions[target_id])
+            if card is None:
+                return {"query": None, "unavailable_reason": "no query for this platform", "notes": []}
+            return {"query": card.query, "unavailable_reason": card.unavailable_reason,
+                    "notes": list(card.notes)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def export_hunts(self) -> dict:
+        try:
+            path = self._ask("save", "my-hunts.artemis-hunts.yaml")
+            if path is None:
+                return {"cancelled": True}
+            count = export_hunts(self._hunts_dir(), Path(path), yara_dir=self._yara_dir(),
+                                 sigma_dir=self._sigma_dir())
+            out = {"path": str(path), "count": count}
+            if n := count_yara(self._yara_dir()):  # absent when there is none, so the old shape holds
+                out["yara_count"] = n
+            if n := len(export_sigma_entries(self._sigma_dir())):
+                out["sigma_count"] = n
+            return out
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def import_hunts(self, on_duplicate: str) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            if on_duplicate not in ("keep_both", "replace", "skip"):
+                raise ValueError("on_duplicate must be keep_both, replace or skip")
+            path = self._ask("open")
+            if path is None:
+                return {"cancelled": True}
+            res = import_hunts(self._hunts_dir(), Path(path), on_duplicate, yara_dir=self._yara_dir(),
+                               sigma_dir=self._sigma_dir())
+            return {"payload": self._rebuild()[0], "imported": res["imported"],
+                    "duplicates": res["duplicates"], "errors": res["errors"],
+                    "yara_imported": res["yara_imported"], "yara_duplicates": res["yara_duplicates"],
+                    "sigma_imported": res["sigma_imported"], "sigma_duplicates": res["sigma_duplicates"]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Sigma and the rules library
+
+    def _sigma_dir(self) -> Path:
+        if self._data_dir is None:
+            raise ValueError("My Sigma storage is not available")
+        return self._data_dir / "my-sigma"
+
+    def _catalog_warnings(self, ids: list[str]) -> list[str]:
+        try:
+            return resolve_mine_techniques(ids, self._lib().catalog_ids)[1]
+        except Exception:  # a preview never fails over a warning
+            return []
+
+    def _lib(self):
+        if self._store is None:
+            self._store = self._rebuild()[1]
+        return self._store
+
+    def list_rules(self, kind: str, query: str = "", filters: dict | None = None, sort: str = "name",
+                   offset: int = 0, limit: int = 100) -> dict:
+        """{"total": n, "items": [row]}: one page of the YARA or Sigma library (see CardStore.list_rules)."""
+        try:
+            return self._lib().list_rules(kind, query, filters, sort, offset, limit)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def get_rule(self, kind: str, rule_id: str) -> dict:
+        """{"rule": full rule}. `rule_id` is the library `key` from list_rules ("<source>:<rule id>"; a key
+        only changes when two rules of one source share an id and text differs, then "#2" is added). A bare
+        rule id also works and resolves mine first, then SigmaHQ / curated, then the rest."""
+        try:
+            if kind not in KINDS:
+                raise ValueError(f"kind must be one of {KINDS}")
+            rule = self._lib().get_rule(kind, rule_id)
+            if rule is None:
+                raise ValueError(f"rule {rule_id} not found")
+            return {"rule": rule}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def save_sigma(self, text: str, techniques: list | None, on_duplicate: str = "error",
+                   rule_id: str | None = None) -> dict:
+        """Store a Sigma rule exactly as given (source mine). `techniques` is the chosen list (None = the
+        rule's attack.tNNNN tags). With `rule_id` it edits that stored rule (its technique list is replaced by
+        `techniques`, or kept when None). on_duplicate: error | replace | keep_both; a clash under "error"
+        returns {"error", "duplicate": storage id} so the UI can offer Replace / Keep both / Cancel.
+        Returns {"payload", "saved": storage id, "replaced", "techniques" (as stored), "sigmahq_copy",
+        "warnings" (ids not in the ATT&CK catalog and where the rule is filed instead)}."""
+        try:
+            if busy := self._import_busy():
+                return busy
+            if on_duplicate not in ("error", "replace", "keep_both"):
+                raise ValueError("on_duplicate must be error, replace or keep_both")
+            if techniques is not None and not isinstance(techniques, list):
+                raise ValueError("techniques must be a list of technique ids")
+            if not isinstance(text, str):
+                raise ValueError("no Sigma rule text")
+            sdir = self._sigma_dir()
+            if rule_id is not None:
+                if not isinstance(rule_id, str) or not rule_id:
+                    raise ValueError("rule_id must be a non-empty string")
+                stored = get_sigma(sdir, rule_id)
+                if stored is None:
+                    raise ValueError(f"rule {rule_id} not found; it may have been deleted")
+                techniques = techniques if techniques is not None else stored["techniques"]
+                on_duplicate = "replace"
+            try:
+                res = save_sigma(sdir, text, techniques, rule_id=rule_id, on_duplicate=on_duplicate)
+            except DuplicateError as exc:
+                rule = parse_sigma(text, "Untitled")[0] or {}
+                rid = str(rule["id"]) if rule.get("id") is not None else text_rule_id(text)
+                return {"error": str(exc), "duplicate": rid}
+            payload, store = self._rebuild()
+            own = (parse_sigma(text, "Untitled")[0] or {}).get("id")
+            return {"payload": payload, "saved": res["rule_id"], "replaced": res["replaced"],
+                    "techniques": res["techniques"],
+                    "sigmahq_copy": own is not None and store.get_rule("sigma", f"sigmahq:{own}") is not None,
+                    "warnings": resolve_mine_techniques(res["techniques"], store.catalog_ids)[1]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def delete_sigma(self, rule_id: str) -> dict:
+        """Delete a stored rule by its My Sigma storage id (`saved` from save_sigma, or `rule_id` of a mine
+        library row), not by library key."""
+        try:
+            if busy := self._import_busy():
+                return busy
+            if not isinstance(rule_id, str) or not rule_id:
+                raise ValueError("rule_id is required")
+            if not delete_sigma(self._sigma_dir(), rule_id):
+                raise ValueError(f"rule {rule_id} not found")
+            return {"payload": self._rebuild()[0]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def get_sigma(self, rule_id: str) -> dict:
+        """{"rule": {rule_id, text, techniques, author, created, modified}} for the editor, by My Sigma
+        storage id (the `rule_id` of a mine library row), not by library key."""
+        try:
+            if not isinstance(rule_id, str) or not rule_id:
+                raise ValueError("rule_id is required")
+            got = get_sigma(self._sigma_dir(), rule_id)
+            if got is None:
+                raise ValueError(f"rule {rule_id} not found; it may have been deleted")
+            return {"rule": got}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def preview_sigma(self, text: str, techniques: list | None, target_id: str) -> dict:
+        """Convert a Sigma text without saving: {"conversion": {target: {ok, reason}}, "query",
+        "unavailable_reason", "errors", "warnings"} for `target_id`. `errors` are the line-numbered parse
+        errors (then conversion is {} and query None); `warnings` name technique ids (chosen, or the tags
+        when `techniques` is None) that are not in the ATT&CK catalog and where the rule will be filed."""
+        try:
+            if not isinstance(text, str):
+                raise ValueError("no Sigma rule text")
+            if techniques is not None and (not isinstance(techniques, list)
+                                           or not all(isinstance(t, str) for t in techniques)):
+                raise ValueError("techniques must be a list of technique ids")
+            content = resource_path("content")
+            versions = load_versions(content, override_dir())
+            if target_id not in {v.id for v in versions}:
+                raise ValueError(f"unknown target {target_id!r}")
+            rule, errors = parse_sigma(text, "Untitled")
+            if rule is None:
+                return {"conversion": {}, "query": None, "unavailable_reason": None, "errors": errors,
+                        "warnings": []}
+            chosen = [t.strip().upper() for t in techniques if t.strip()] if techniques is not None \
+                else techniques_from_tags(rule)
+            warnings = self._catalog_warnings(chosen)
+            vocab = load_vocabulary(content)[0]
+            try:
+                ids, det = convert_text(text, "preview", load_taxonomy(content), vocab, None, (),
+                                        require_tags=False)
+            except Exception as exc:
+                reason = f"{NO_CONVERSION}: {str(exc) or type(exc).__name__}"
+                return {"conversion": {v.id: {"ok": False, "reason": reason} for v in versions},
+                        "query": None, "unavailable_reason": reason, "errors": [], "warnings": warnings}
+            tid = next((t.strip().upper() for t in techniques or [] if t.strip()), None) or \
+                (ids[0] if ids else "T0000")
+            conversion, query, reason = {}, None, None
+            for v in versions:
+                card = compile_card(det, tid, v)
+                ok, why = (card.query is not None, card.unavailable_reason) if card is not None else \
+                    (False, NO_CONVERSION)
+                conversion[v.id] = {"ok": ok, "reason": why}
+                if v.id == target_id:
+                    query, reason = (card.query if card is not None else None), why
+            return {"conversion": conversion, "query": query, "unavailable_reason": reason, "errors": [],
+                    "warnings": warnings}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def download_rules(self, kind: str, rule_ids: list) -> dict:
+        """Write the chosen library rules through a save dialog: YARA as one .yar (de-duplicated by name,
+        imports once, a header listing sources and licences); Sigma as a .zip of <rule id>.yml files plus
+        LICENSES.txt. `rule_ids` are library keys from list_rules (a bare rule id also works, mine first).
+        Keys that no longer resolve are skipped and listed in "missing"; with none left it is an error.
+        Returns {"saved": path[, "missing": [keys]]} | {"cancelled": True} | {"error"}."""
+        try:
+            if kind not in KINDS:
+                raise ValueError(f"kind must be one of {KINDS}")
+            if not isinstance(rule_ids, list) or not rule_ids or not all(isinstance(r, str) for r in rule_ids):
+                raise ValueError("choose at least one rule")
+            store = self._lib()
+            rules, seen, missing = [], set(), []
+            for rid in rule_ids:
+                r = store.get_rule(kind, rid)
+                if r is None:  # deleted or changed since the UI listed it: skipped and reported
+                    if rid not in missing:
+                        missing.append(rid)
+                    continue
+                if r["key"] not in seen:
+                    seen.add(r["key"])
+                    rules.append(r)
+            if not rules:
+                raise ValueError("none of the chosen rules exists any more" if len(missing) > 1
+                                 else f"rule {missing[0]} not found")
+            if kind == "yara":
+                data, name = _yara_file(rules).encode("utf-8"), "artemis-yara-rules.yar"
+            else:
+                data, name = _sigma_zip(rules), "artemis-sigma-rules.zip"
+            path = self._ask("save", name)
+            if path is None:
+                return {"cancelled": True}
+            _atomic_write_bytes(Path(path), data)
+            return {"saved": str(path), "missing": missing} if missing else {"saved": str(path)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def save_yara_multi(self, text: str, techniques: list | None) -> dict:
+        """Rules-tab Add YARA: store the text under every chosen technique (Ruling P1: the same text in each
+        technique's file). With no technique given, the ATT&CK ids named in the rules' meta/tags are used.
+        All or nothing: a failure under one technique restores every file. Returns {"payload", "saved",
+        "replaced", "techniques"}."""
+        try:
+            if busy := self._import_busy():
+                return busy
+            ydir = self._yara_dir()
+            if techniques is not None and not isinstance(techniques, list):
+                raise ValueError("techniques must be a list of technique ids")
+            chosen: list[str] = []
+            for t in techniques or []:
+                u = t.strip().upper() if isinstance(t, str) else ""
+                if not TECH_ID.fullmatch(u):
+                    raise ValueError(f"bad technique id {t!r} (expected like T1059 or T1059.001)")
+                if u not in chosen:
+                    chosen.append(u)
+            if not chosen and isinstance(text, str):
+                for r in parse_yara(text, "mine")[0]:
+                    map_rule(r, {}, None)
+                    chosen += [t for t in r.techniques if t not in chosen]
+            if not chosen:
+                raise ValueError("pick at least one technique (no ATT&CK id in the rule's meta)")
+            before = {}
+            for tid in chosen:
+                p = ydir / f"{tid}.yar"
+                before[tid] = p.read_bytes() if p.exists() else None
+            saved, replaced = [], []
+            try:
+                for tid in chosen:
+                    res = save_yara(ydir, tid, text)
+                    saved += [n for n in res["rules"] if n not in saved]
+                    replaced += [n for n in res["replaced"] if n not in replaced]
+            except Exception:
+                for tid, old in before.items():
+                    p = ydir / f"{tid}.yar"
+                    if old is None:
+                        if p.exists():
+                            p.unlink()
+                    elif not p.exists() or p.read_bytes() != old:
+                        _atomic_write_bytes(p, old)
+                raise
+            payload = self._rebuild()[0]
+            return {"payload": payload, "saved": saved, "replaced": replaced, "techniques": chosen,
+                    "keys": self._mine_yara_keys(saved, chosen)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def rules_exist(self, kind: str, keys: list) -> dict:
+        """{"existing": [keys]}: which of these library keys (or bare rule ids) the current library still has,
+        so the Rules view can prune its selection after a rebuild."""
+        try:
+            if kind not in KINDS:
+                raise ValueError(f"kind must be one of {KINDS}")
+            if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+                raise ValueError("keys must be a list of text")
+            store = self._lib()
+            return {"existing": [k for k in keys if store.has_rule(kind, k)]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _mine_yara_keys(self, names, techniques) -> dict:
+        """{name: library key} of the mine rows just written. Several mine rules may share a name under
+        different techniques, so the row whose techniques equal the chosen ones wins, then one that overlaps
+        them; a name with no such row is left out (the UI then drops its old key)."""
+        out, want = {}, set(techniques)
+        store = self._lib()
+        for name in names:
+            rows = [r for r in store.list_rules("yara", name, {"source": ["mine"]}, "name", 0, 1000)["items"]
+                    if r["name"] == name]
+            exact = [r for r in rows if set(r["techniques"]) == want]
+            near = [r for r in rows if want & set(r["techniques"])]
+            hit = (exact or near or [None])[0]
+            if hit is not None:
+                out[name] = hit["key"]
+        return out
+
+    @staticmethod
+    def _yara_techniques(techniques, text) -> list[str]:
+        if techniques is not None and not isinstance(techniques, list):
+            raise ValueError("techniques must be a list of technique ids")
+        chosen: list[str] = []
+        for t in techniques or []:
+            u = t.strip().upper() if isinstance(t, str) else ""
+            if not TECH_ID.fullmatch(u):
+                raise ValueError(f"bad technique id {t!r} (expected like T1059 or T1059.001)")
+            if u not in chosen:
+                chosen.append(u)
+        return chosen
+
+    def _yara_transaction(self, tids, work):
+        """Run work(ydir) on the my-yara files of `tids`; any exception restores every file byte for byte."""
+        ydir = self._yara_dir()
+        before = {}
+        for tid in tids:
+            p = ydir / f"{tid}.yar"
+            before[tid] = p.read_bytes() if p.exists() else None
+        try:
+            return work(ydir)
+        except Exception:
+            for tid, old in before.items():
+                p = ydir / f"{tid}.yar"
+                if old is None:
+                    if p.exists():
+                        p.unlink()
+                elif not p.exists() or p.read_bytes() != old:
+                    _atomic_write_bytes(p, old)
+            raise
+
+    def _error_with_payload(self, exc) -> dict:
+        out = {"error": str(exc)}
+        try:
+            out["payload"] = self._rebuild()[0]  # files were restored: the UI refreshes to what is stored
+        except Exception:
+            pass
+        return out
+
+    def replace_yara(self, old_name: str, old_techniques: list, text: str, techniques: list | None) -> dict:
+        """Rules-tab Edit YARA: store `text` under `techniques` (None/[] = the ids in the rules' meta) and take
+        the old rule `old_name` away from the techniques it no longer has (from all of them when the edit
+        renamed it), as one change: any failure (a parse error, a delete refused because another rule uses
+        it) restores every file and returns {"error", "payload"}. Returns {"payload", "saved", "replaced",
+        "techniques", "removed_from", "clash"} (clash: [{technique, name}] same-named rules already under a
+        target technique that the save overwrote)."""
+        try:
+            if busy := self._import_busy():
+                return busy
+            if not isinstance(old_name, str) or not old_name:
+                raise ValueError("the rule being edited has no name")
+            olds = self._yara_techniques(old_techniques, None)
+            chosen = self._yara_techniques(techniques, text)
+            if not chosen and isinstance(text, str):
+                for r in parse_yara(text, "mine")[0]:
+                    map_rule(r, {}, None)
+                    chosen += [t for t in r.techniques if t not in chosen]
+            if not chosen:
+                raise ValueError("pick at least one technique (no ATT&CK id in the rule's meta)")
+
+            def work(ydir):
+                saved, replaced, removed, clash = [], [], [], []
+                for tid in chosen:
+                    res = save_yara(ydir, tid, text)
+                    # A same-named rule that was already here, other than the one being edited, was overwritten.
+                    clash += [{"technique": tid, "name": n} for n in res["replaced"]
+                              if not (tid in olds and n == old_name)]
+                    saved += [n for n in res["rules"] if n not in saved]
+                    replaced += [n for n in res["replaced"] if n not in replaced]
+                renamed = old_name not in saved
+                for tid in olds:
+                    if (renamed or tid not in chosen) and delete_yara(ydir, tid, old_name):
+                        removed.append(tid)
+                return saved, replaced, removed, clash
+            try:
+                saved, replaced, removed, clash = self._yara_transaction(list(dict.fromkeys(chosen + olds)), work)
+            except Exception as exc:
+                return self._error_with_payload(exc)
+            payload = self._rebuild()[0]
+            return {"payload": payload, "saved": saved, "replaced": replaced, "techniques": chosen,
+                    "removed_from": removed, "clash": clash, "keys": self._mine_yara_keys(saved, chosen)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def delete_yara_everywhere(self, rule_name: str, techniques: list) -> dict:
+        """Delete one of my YARA rules from every listed technique as one change: if any technique refuses (another
+        rule there uses it), every file is restored and {"error", "payload"} returned. {"payload", "removed"}."""
+        try:
+            if busy := self._import_busy():
+                return busy
+            if not isinstance(rule_name, str) or not rule_name:
+                raise ValueError("rule name is required")
+            tids = self._yara_techniques(techniques, None)
+
+            def work(ydir):
+                removed = [t for t in tids if delete_yara(ydir, t, rule_name)]
+                if not removed:
+                    raise ValueError(f"rule {rule_name} not found")
+                return removed
+            try:
+                removed = self._yara_transaction(tids, work)
+            except Exception as exc:
+                return self._error_with_payload(exc)
+            return {"payload": self._rebuild()[0], "removed": removed}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ bulk import
+
+    def _bulk_ctx(self):
+        """What a bulk parse/apply validates against: the catalog and targets exactly as the app shows them now."""
+        payload = self._rebuild()[0]
+        return bulk.Context.load(resource_path("content"), override=override_dir(), data_dir=self._data_dir,
+                                 catalog_ids={t["id"] for t in payload["techniques"]})
+
+    def bulk_parse(self, source: str, arg=None) -> dict:
+        """Preview a bulk import; nothing is written. source: csv | xlsx | folder | paste | artemis. `arg` is the
+        path (csv, xlsx, folder), the pasted text (paste) or a list of paths (artemis); None opens the right
+        dialog. Returns the ParseResult {"items", "ignored": {"columns", "files"}, "error"} (see artemis.bulk),
+        {"cancelled": True}, or {"error"}."""
+        try:
+            if source not in ("csv", "xlsx", "folder", "paste", "artemis"):
+                raise ValueError("source must be csv, xlsx, folder, paste or artemis")
+            self._hunts_dir()  # storage must exist to check duplicates against it
+            if source == "paste":
+                if not isinstance(arg, str):
+                    raise ValueError("no text to parse")
+            elif source == "artemis":
+                arg = [str(p) for p in arg] if isinstance(arg, (list, tuple)) else \
+                    ([str(arg)] if arg else self._ask_many("open_many"))
+                if not arg:
+                    return {"cancelled": True}
+            else:
+                arg = str(arg) if arg else self._ask("folder" if source == "folder" else "open")
+                if arg is None:
+                    return {"cancelled": True}
+            ctx = self._bulk_ctx()
+            parse = {"csv": bulk.parse_csv, "xlsx": bulk.parse_xlsx, "folder": bulk.parse_folder,
+                     "paste": bulk.parse_paste, "artemis": bulk.parse_artemis_files}[source]
+            return parse(arg, ctx=ctx)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def bulk_apply(self, items: list, choices: dict) -> dict:
+        """Start writing the previewed items on a worker thread and return at once with {"started": True,
+        "total": n}; poll bulk_progress(). `choices`: {item key: "skip" | "replace" | "keep_both"} for duplicates
+        (no choice = skip); send the items back as previewed (a "needs_technique" item with `techniques` filled in
+        is imported). One import at a time: {"error": "an import is already running"}. Other errors (bad arguments,
+        no data folder) are {"error"}."""
+        try:
+            if not isinstance(items, list) or not isinstance(choices, dict):
+                raise ValueError("items must be a list and choices a mapping")
+            dirs = {"hunts": self._hunts_dir(), "sigma": self._sigma_dir(), "yara": self._yara_dir()}
+            with self._bulk_lock:
+                if self._bulk_state is not None and self._bulk_state["running"]:
+                    return {"error": "an import is already running"}
+                state = {"running": True, "done": 0, "total": len(items), "current": "", "result": None}
+                self._bulk_state = state
+            try:
+                ctx = self._bulk_ctx()
+                threading.Thread(target=self._bulk_run, args=(state, items, choices, dirs, ctx),
+                                 name="artemis-bulk-apply", daemon=True).start()
+            except BaseException:
+                state["running"] = False
+                raise
+            return {"started": True, "total": len(items)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _bulk_run(self, state, items, choices, dirs, ctx) -> None:
+        def progress(done, total, current):
+            state["done"], state["current"] = done, current
+        try:
+            res = bulk.apply(items, choices, dirs, ctx=ctx, progress=progress)
+            try:
+                res["payload"] = self._rebuild()[0]
+            except Exception as exc:  # the rules are written; only the refresh failed
+                res["payload_error"] = str(exc)
+            state["result"] = res
+        except BaseException as exc:
+            state["result"] = {"error": str(exc) or type(exc).__name__}
+        finally:
+            state["running"] = False
+
+    def bulk_progress(self) -> dict:
+        """{"running": bool, "done": n, "total": n, "current": "<title of the last item>", "result": None |
+        the apply result {"imported": {hunt, sigma, yara}, "skipped", "rejected", "errors", "outcomes", "processed",
+        "total", "stopped", "report", "payload"} | {"error"}}. The result stays until the next bulk_apply."""
+        try:
+            st = self._bulk_state
+            if st is None:
+                return {"running": False, "done": 0, "total": 0, "current": "", "result": None}
+            running = st["running"]  # read first: result is set before running goes False
+            return {"running": running, "done": st["done"], "total": st["total"], "current": st["current"],
+                    "result": None if running else st["result"]}
+        except Exception as exc:
+            return {"running": False, "done": 0, "total": 0, "current": "", "result": {"error": str(exc)}}
+
+    def save_template(self, fmt: str) -> dict:
+        """Write artemis-hunts-template.csv / .xlsx (the columns and two example rows) through a save dialog."""
+        try:
+            if fmt not in ("csv", "xlsx"):
+                raise ValueError("fmt must be csv or xlsx")
+            path = self._ask("save", f"artemis-hunts-template.{fmt}")
+            if path is None:
+                return {"cancelled": True}
+            bulk.write_template(Path(path), fmt)
+            return {"path": str(path)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def save_setting(self, key: str, value) -> dict:
+        """Remember one UI setting in settings.json in the data dir. Only known keys with valid
+        values are stored (zoom: a number from 0.8 to 1.5; view: "platform", "sigma" or "yara"); other keys in the file are kept."""
+        try:
+            if self._data_dir is None:
+                raise ValueError("settings storage is not available")
+            if key not in SETTING_RULES:
+                raise ValueError(f"unknown setting {key!r}")
+            if not SETTING_RULES[key](value):
+                raise ValueError(f"invalid value for {key}")
+            current = _read_json_dict(self._data_dir / SETTINGS_FILE)
+            current[key] = value
+            save_settings(self._data_dir, current)
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def open_data_folder(self) -> dict:
+        try:
+            if self._data_dir is None:
+                raise ValueError("My hunts storage is not available")
+            if sys.platform != "win32":
+                return {"error": "only supported on Windows"}
+            os.startfile(str(self._data_dir))
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+
+def _settle_heap() -> None:
+    """Collect once, then move what survives (the long-lived rule store) out of the GC's view: a full
+    collection over a 5,000-rule library took 120-280 ms and could land inside a Rules-view keystroke."""
+    gc.collect()
+    gc.freeze()
+
+
+def _one_line(v) -> str:
+    return re.sub(r"[\r\n]+", " ", str(v)).strip() if v not in (None, "") else ""
+
+
+def _yara_credit(r: dict) -> str:
+    parts = [f"source {r['source']}", f"licence {_one_line(r.get('license')) or 'not stated'}"]
+    if r.get("author"):
+        parts.append(f"author {_one_line(r['author'])}")
+    if r.get("reference"):
+        parts.append(_one_line(r["reference"]))
+    return ", ".join(parts)
+
+
+def _yara_file(rules: list[dict]) -> str:
+    """One .yar: rules de-duplicated by name (helper rules they depend on first), imports hoisted once, a
+    header comment. A rule whose name, or whose helper's name, is already taken by different text is left
+    out and listed (a YARA ruleset needs unique names; reusing the other text would change its meaning)."""
+    imports: list[str] = []
+    blocks: dict[str, str] = {}
+    selected: list[dict] = []
+    helpers: list[str] = []
+    left_out: list[tuple[str, str]] = []
+    for r in rules:
+        own = r.get("own_text") or r["text"]
+        deps = list(zip(r.get("depends_on") or [], r.get("deps_text") or []))
+        if r["name"] in blocks and blocks[r["name"]] != own:
+            left_out.append((r["name"], f"another rule named {r['name']} is included"))
+            continue
+        clash = next((d for d, t in deps if d in blocks and blocks[d] != t), None)
+        if clash is not None:
+            left_out.append((r["name"], f"it depends on its own rule {clash}, and a different rule {clash} "
+                                        f"is included"))
+            continue
+        imports += [m for m in r.get("imports") or [] if m not in imports]
+        for d, t in deps:
+            if d not in blocks:
+                blocks[d] = t
+                helpers.append(d)
+        if r["name"] in blocks:  # already here as another rule's helper (same text): now selected too
+            if r["name"] in helpers:
+                helpers.remove(r["name"])
+            if any(s["name"] == r["name"] for s in selected):
+                continue
+        blocks[r["name"]] = own
+        selected.append(r)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    count = f"{len(selected)} YARA rule(s)" + (f" and {len(helpers)} helper rule(s) they use" if helpers else "")
+    head = [f"// {APP_NAME} — {count}, downloaded {stamp}",
+            "// Each rule keeps its own licence. Rule — source, licence, author, reference:"]
+    head += [f"//   {r['name']} — {_yara_credit(r)}" for r in selected]
+    if helpers:
+        head.append(f"// Helper rules included because a rule above uses them: {', '.join(helpers)}")
+    head += [f"// Left out: {name} — {why} (a YARA ruleset needs unique names)" for name, why in left_out]
+    out = "\n".join(head) + "\n\n"
+    if imports:
+        out += "".join(f'import "{m}"\n' for m in imports) + "\n"
+    return out + "\n\n".join(b.strip("\r\n") for b in blocks.values()) + "\n"
+
+
+def _file_stem(rule: dict) -> str:
+    """A Windows-safe stem (reserved device names such as con/nul/com1 are prefixed) from the rule id, else
+    a slug of the title."""
+    rid = str(rule.get("rule_id") or "")
+    if rid:
+        return _safe_stem(rid)
+    return _safe_stem(re.sub(r"[^a-z0-9]+", "-", str(rule.get("title") or "").lower()).strip("-")[:80] or "rule")
+
+
+def _sigma_zip(rules: list[dict]) -> bytes:
+    """A .zip of <rule id or slug>.yml (exact text) plus LICENSES.txt."""
+    buf = io.BytesIO()
+    used: set[str] = {"licenses.txt"}
+    lines = [f"{APP_NAME} — Sigma rules and their licences", ""]
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for r in rules:
+            if not isinstance(r.get("text"), str):
+                raise ValueError(f"rule {r.get('title')}: rule text not available")
+            stem, n = _file_stem(r), 2
+            name = f"{stem}.yml"
+            while name.lower() in used:
+                name, n = f"{stem}-{n}.yml", n + 1
+            used.add(name.lower())
+            z.writestr(name, r["text"].encode("utf-8"))
+            parts = [f"source {r['source']}", f"licence {_one_line(r.get('license')) or 'not stated'}"]
+            if r.get("author"):
+                parts.append(f"author {_one_line(r['author'])}")
+            if r.get("reference"):
+                parts.append(_one_line(r["reference"]))
+            lines.append(f"{name}: {_one_line(r.get('title'))} — " + ", ".join(parts))
+        if any(r["source"] == "sigmahq" for r in rules):
+            lines += ["", "SigmaHQ rules: Detection Rule License (DRL) 1.1, https://github.com/SigmaHQ/sigma"]
+        z.writestr("LICENSES.txt", ("\n".join(lines) + "\n").encode("utf-8"))
+    return buf.getvalue()
+
+
+# ---------- Window size and position, UI settings ----------
+
+DEFAULT_SIZE = (1280, 800)      # no screen information (headless, very old pywebview)
+MIN_SIZE = (1024, 640)
+SCREEN_FRACTION = 0.9           # of the primary screen's work area
+TITLE_GRIP = (120, 32)          # this much of the title bar must be on a screen to restore a saved position
+TOP_SLACK = 8                   # px a restored window may sit above a screen's top edge
+MINIMISED_AT = -30000           # Windows parks minimised windows at -32000
+WINDOW_FILE = "window.json"
+SETTINGS_FILE = "settings.json"
+ZOOM_RANGE = (0.8, 1.5)
+
+
+def _num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+VIEWS = ("platform", "sigma", "yara")   # the platform menu's queries view or one of its Rules views
+
+SETTING_RULES = {
+    "zoom": lambda v: _num(v) and ZOOM_RANGE[0] - 1e-9 <= v <= ZOOM_RANGE[1] + 1e-9,
+    "view": lambda v: isinstance(v, str) and v in VIEWS,
+}
+
+
+def _read_json_dict(path: Path) -> dict:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def load_settings(base) -> dict:
+    """Valid UI settings from settings.json in the data dir; unknown keys and bad values are dropped."""
+    data = _read_json_dict(Path(base) / SETTINGS_FILE)
+    return {k: v for k, v in data.items() if k in SETTING_RULES and SETTING_RULES[k](v)}
+
+
+def save_settings(base, settings: dict) -> None:
+    _atomic_write(Path(base) / SETTINGS_FILE, json.dumps(settings, indent=2, sort_keys=True) + "\n")
+
+
+def _rect(obj):
+    """(x, y, width, height) of a pywebview Screen, its work-area frame (WinForms Rectangle) or a
+    plain object; None when the attributes are missing or unreadable."""
+    if obj is None:
+        return None
+    try:
+        vals = []
+        for low, cap in (("x", "X"), ("y", "Y"), ("width", "Width"), ("height", "Height")):
+            v = getattr(obj, low, None)
+            if v is None:
+                v = getattr(obj, cap, None)
+            if not _num(v):
+                return None
+            vals.append(int(v))
+    except Exception:
+        return None
+    return tuple(vals) if vals[2] > 0 and vals[3] > 0 else None
+
+
+def _work_area(screen):
+    try:
+        frame = getattr(screen, "frame", None)
+    except Exception:
+        frame = None
+    return _rect(frame) or _rect(screen)
+
+
+def _saved_rect(saved):
+    """(x, y, width, height) of a saved geometry; x and y are None when only the size was saved
+    (position unknown). None when the size is missing or bad, or only one of x/y is set."""
+    if not isinstance(saved, dict):
+        return None
+    w, h, x, y = (saved.get(k) for k in ("width", "height", "x", "y"))
+    if not (_num(w) and _num(h)) or w <= 0 or h <= 0:
+        return None
+    if x is None and y is None:
+        return (None, None, int(w), int(h))
+    if not (_num(x) and _num(y)):
+        return None
+    return (int(x), int(y), int(w), int(h))
+
+
+def _grip_on(area, x, y, w) -> bool:
+    """The title-bar strip of a window at x, y (width w) overlaps `area` enough to drag it. A window
+    up to TOP_SLACK px above the top edge counts (Windows' invisible resize border)."""
+    ax, ay, aw, ah = area
+    overlap = min(x + w, ax + aw) - max(x, ax)
+    return overlap >= TITLE_GRIP[0] and ay - TOP_SLACK <= y <= ay + ah - TITLE_GRIP[1]
+
+
+def _centred(area, w, h):
+    ax, ay, aw, ah = area
+    return ax + (aw - w) // 2, ay + (ah - h) // 2
+
+
+def initial_geometry(screens, saved, screen_scale: float = 1.0) -> dict:
+    """Window geometry {x, y, width, height, maximized} in logical pixels. `screens` are in their own
+    units: logical (`screen_scale` 1) or physical (`screen_scale` = the DPI scale, released pywebview on a
+    DPI-aware process). A saved geometry wins while its title bar is still on one of the screens (clamped
+    to that screen and to MIN_SIZE, x/y moved back on when the size was clamped); a saved size without a
+    position is centred on the primary screen. Otherwise 90 % of the primary screen's work area, at least
+    MIN_SIZE but never larger than the screen, centred. No usable screen: DEFAULT_SIZE and x/y None. Pure."""
+    f = screen_scale if _num(screen_scale) and screen_scale > 0 else 1.0
+    areas = []
+    for s in screens or []:
+        a = _work_area(s)
+        if a:
+            areas.append(tuple(int(round(v / f)) for v in a))
+    rect = _saved_rect(saved)
+    if rect and areas:
+        x, y, w, h = rect
+        maximized = saved.get("maximized") is True
+        if x is None:
+            ax, ay, aw, ah = areas[0]
+            w, h = min(max(w, MIN_SIZE[0]), aw), min(max(h, MIN_SIZE[1]), ah)
+            cx, cy = _centred(areas[0], w, h)
+            return {"x": cx, "y": cy, "width": w, "height": h, "maximized": maximized}
+        for area in areas:
+            if _grip_on(area, x, y, w):
+                ax, ay, aw, ah = area
+                cw, ch = min(max(w, MIN_SIZE[0]), aw), min(max(h, MIN_SIZE[1]), ah)
+                if cw != w:
+                    x = max(ax, min(x, ax + aw - cw))
+                if ch != h:
+                    y = max(ay - TOP_SLACK, min(y, ay + ah - ch))
+                return {"x": x, "y": y, "width": cw, "height": ch, "maximized": maximized}
+    if not areas:
+        return {"x": None, "y": None, "width": DEFAULT_SIZE[0], "height": DEFAULT_SIZE[1], "maximized": False}
+    ax, ay, aw, ah = areas[0]
+    w = min(max(round(aw * SCREEN_FRACTION), MIN_SIZE[0]), aw)
+    h = min(max(round(ah * SCREEN_FRACTION), MIN_SIZE[1]), ah)
+    cx, cy = _centred(areas[0], w, h)
+    return {"x": cx, "y": cy, "width": w, "height": h, "maximized": False}
+
+
+def _detect_dpi():
+    """(scale, dpi_aware) of this process on Windows: scale from GetScaleFactorForDevice(0) / 100 (the
+    factor released pywebview multiplies positions by), None when unknown. Elsewhere (None, False)."""
+    if sys.platform != "win32":
+        return None, False
+    scale, aware = None, False
+    try:
+        import ctypes
+        try:
+            v = ctypes.windll.shcore.GetScaleFactorForDevice(0) / 100
+            scale = v if _num(v) and v > 0 else None
+        except Exception:
+            scale = None
+        try:
+            aware = bool(ctypes.windll.user32.IsProcessDPIAware())
+        except Exception:
+            aware = False
+    except Exception:
+        pass
+    return scale, aware
+
+
+def window_units(screens, platform: str, dpi) -> dict:
+    """How pywebview's numbers relate to logical pixels, as divisors: logical = native / factor.
+    - pywebview with Screen.scale (after 6.1): everything is logical.
+    - Released pywebview 5.x/6.x on Windows: screens are physical once the process is DPI-aware, the
+      window size goes in and comes out physical, the position goes in logical (pywebview multiplies it by
+      the scale) and comes out physical. `pos` None: the scale is unknown, so only the size is kept.
+    - Other platforms: logical."""
+    if any(_num(getattr(s, "scale", None)) for s in (screens or [])):
+        return {"screen": 1.0, "size": 1.0, "pos": 1.0, "legacy": False}
+    if platform != "win32":
+        return {"screen": 1.0, "size": 1.0, "pos": 1.0, "legacy": False}
+    scale, aware = dpi if isinstance(dpi, tuple) and len(dpi) == 2 else (None, False)
+    if not (_num(scale) and scale > 0):
+        return {"screen": 1.0, "size": 1.0, "pos": None, "legacy": True}
+    return {"screen": float(scale) if aware else 1.0, "size": float(scale), "pos": float(scale), "legacy": True}
+
+
+class WindowKeeper:
+    """Remembers the window's normal (not maximised) size and position, in logical pixels, and whether
+    it is maximised, in window.json in the data dir.
+    - `changed()` is wired to resized/moved and saves after `delay` seconds of quiet (None: read at
+      once, saved at flush); `close()` runs on closing.
+    - Maximised and minimised come from the maximized/restored/minimized events, never from
+      `window.maximized`: released pywebview sets that attribute once and never updates it.
+    - `units` (from window_units) turns pywebview's numbers into logical pixels; on released pywebview
+      the window's own scale (native.scale_factor) is preferred. With an unknown scale the position is
+      not kept (x/y null), only the size, so a restore can never drift.
+    Never raises: a window that is gone or a data dir that can't be written just isn't saved."""
+
+    def __init__(self, base, delay: float | None = 0.6, units: dict | None = None):
+        self._path = Path(base) / WINDOW_FILE
+        self._delay = delay
+        self._units = units or {"screen": 1.0, "size": 1.0, "pos": 1.0, "legacy": False}
+        self._window = None
+        self._normal = None
+        self._maximized = False
+        self._minimized = False
+        self._timer = None
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def load(base):
+        data = _read_json_dict(Path(base) / WINDOW_FILE)
+        return data if _saved_rect(data) else None
+
+    def attach(self, window) -> None:
+        self._window = window
+
+    def start_from(self, geo: dict) -> None:
+        """The geometry the window was created with (logical), saved again if nothing changes."""
+        if geo.get("width") and geo.get("height"):
+            known = geo.get("x") is not None and self._units.get("pos") is not None
+            self._normal = (geo["x"] if known else None, geo["y"] if known else None, geo["width"], geo["height"])
+            self._maximized = bool(geo.get("maximized"))
+
+    def on_maximized(self) -> None:
+        self._maximized, self._minimized = True, False
+        self.changed()
+
+    def on_restored(self) -> None:
+        self._maximized, self._minimized = False, False
+        self.changed()
+
+    def on_minimized(self) -> None:
+        self._minimized = True
+
+    def _scale(self, key):
+        f = self._units.get(key)
+        if f is None:
+            return None
+        if self._units.get("legacy"):
+            try:
+                native = getattr(self._window, "native", None)
+                v = getattr(native, "scale_factor", None)
+                if _num(v) and v > 0:
+                    return float(v)
+            except Exception:
+                pass
+        return float(f)
+
+    def _capture(self) -> None:
+        if self._maximized or self._minimized:
+            return
+        try:
+            rect = _rect(self._window)
+        except Exception:
+            rect = None
+        if not rect or rect[0] <= MINIMISED_AT or rect[1] <= MINIMISED_AT:
+            return
+        x, y, w, h = rect
+        size_f = self._scale("size") or 1.0
+        pos_f = self._scale("pos")
+        lw, lh = int(round(w / size_f)), int(round(h / size_f))
+        if pos_f is None:
+            self._normal = (None, None, lw, lh)
+        else:
+            self._normal = (int(round(x / pos_f)), int(round(y / pos_f)), lw, lh)
+
+    def _settled(self) -> None:
+        self._capture()
+        self.flush()
+
+    def changed(self) -> None:
+        # Read once events go quiet: maximise/restore move and resize the window in several steps.
+        if self._delay is None:
+            self._capture()
+            return
+        with self._lock:
+            if self._timer is not None:
+                self._timer.cancel()
+            self._timer = threading.Timer(self._delay, self._settled)
+            self._timer.daemon = True
+            self._timer.start()
+
+    def close(self) -> None:
+        """On window close: take in a change still waiting for its quiet period, then save."""
+        with self._lock:
+            pending = self._timer is not None
+        if pending:
+            self._capture()
+        self.flush()
+
+    def flush(self) -> None:
+        with self._lock:
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
+            if not self._normal:
+                return
+            x, y, w, h = self._normal
+            data = {"x": x, "y": y, "width": w, "height": h, "maximized": self._maximized}
+            try:
+                _atomic_write(self._path, json.dumps(data, indent=2) + "\n")
+            except Exception:
+                pass
+
+
+# Re-fire the page's own pywebviewready handler once the document has loaded,
+# in case pywebview's event fired before app.js registered its listener. The
+# handler re-inits with the existing payload, so this is idempotent.
+_REINIT_JS = ("if (window.pywebview && window.pywebview.api) "
+              "window.dispatchEvent(new Event('pywebviewready'));")
+
+
+def run_desktop() -> int:
+    try:
+        import webview
+    except ImportError:
+        print(INSTALL_HINT)
+        return 2
+    base = data_dir()
+    payload, store = build_payload(resource_path("content"), override_dir(), my_dir=base)
+    # url= to a temp file (not html=): gives the page a real file:// origin, and
+    # render_html output is fully self-contained so nothing else is needed.
+    tmp = Path(tempfile.mkdtemp(prefix="artemis-")) / "artemis.html"
+    # UI settings (zoom) ride in the desktop payload so the first paint is already at the user's zoom.
+    tmp.write_text(render_html({**payload, "settings": load_settings(base)}), encoding="utf-8")
+    api = Api(store=store, data_dir=base)
+    try:
+        screens = list(getattr(webview, "screens", None) or [])
+    except Exception:
+        screens = []
+    units = window_units(screens, sys.platform, _detect_dpi())
+    geo = initial_geometry(screens, WindowKeeper.load(base), units["screen"])
+    # Position goes in logical on every pywebview; the size in the window's own units (physical on
+    # released pywebview for Windows). Unknown scale: let pywebview place the window.
+    size_f = units["size"]
+    known_pos = units["pos"] is not None and geo["x"] is not None
+    opts = {"width": int(round(geo["width"] * size_f)), "height": int(round(geo["height"] * size_f)),
+            "x": geo["x"] if known_pos else None, "y": geo["y"] if known_pos else None,
+            "min_size": (int(round(MIN_SIZE[0] * size_f)), int(round(MIN_SIZE[1] * size_f))),
+            "maximized": geo["maximized"], "background_color": "#0a0f1c"}
+    try:
+        window = webview.create_window(APP_NAME, url=tmp.as_uri(), js_api=api, **opts)
+    except TypeError:   # pywebview without `maximized`
+        opts.pop("maximized")
+        window = webview.create_window(APP_NAME, url=tmp.as_uri(), js_api=api, **opts)
+    api._bind(window)
+    keeper = WindowKeeper(base, units=units)
+    keeper.attach(window)
+    if geo["x"] is not None or units["pos"] is None:
+        keeper.start_from(geo)
+    for name, handler in (("resized", keeper.changed), ("moved", keeper.changed), ("maximized", keeper.on_maximized),
+                          ("restored", keeper.on_restored), ("minimized", keeper.on_minimized)):
+        event = getattr(window.events, name, None)
+        if event is not None:
+            event += handler
+    window.events.closing += keeper.close
+    window.events.loaded += lambda: window.evaluate_js(_REINIT_JS)
+    webview.start()
+    keeper.flush()   # covers a close that never fired `closing`; rewrites the same data otherwise
+    return 0
