@@ -1,0 +1,106 @@
+id: T1489
+name: Service Stop
+tactic: Impact
+detections:
+  - title: Backup, database or security service stopped with net, sc or PowerShell
+    description: Hunts net stop, sc stop (image-checked) and any command line containing Stop-Service (PowerShell) naming backup, database, mail or endpoint-security services (Veeam, Backup Exec, Acronis, SQL Server, MySQL, Oracle, Exchange, Sophos and the Volume Shadow Copy and SQL Writer services). Ransomware stops these so files are unlocked for encryption and backups cannot run. Operators issue dozens in a row, so many hits per host in a short window is the signal.
+    false_positives: Patch and maintenance scripts stop SQL, Exchange and backup services for upgrades; backup products restart their own services. Scope to hosts and accounts outside maintenance windows.
+    event: process_start
+    detection:
+      netsc:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+          - '\sc.exe'
+        process.command_line|contains:
+          - ' stop '
+          - ' Stop '
+      ps:
+        process.command_line|contains:
+          - 'Stop-Service'
+          - 'stop-service'
+      svc:
+        process.command_line|contains:
+          - 'Veeam'
+          - 'veeam'
+          - 'BackupExec'
+          - 'Acronis'
+          - 'MSSQL'
+          - 'mssql'
+          - 'SQLWriter'
+          - 'SQLSERVERAGENT'
+          - 'MySQL'
+          - 'mysql'
+          - 'OracleService'
+          - 'MSExchange'
+          - 'Sophos'
+          - 'sophos'
+          - 'wbengine'
+          - 'VSS'
+      condition: (netsc or ps) and svc
+  - title: Database, backup or mail server process killed with taskkill or Stop-Process
+    description: Hunts taskkill and Stop-Process forcing termination of database and backup engines such as sqlservr.exe, mysqld.exe, oracle.exe, veeam, store.exe and msexchange processes. Killing the process releases file locks without going through the service manager, a second route used when service stop is monitored or blocked.
+    false_positives: Administrators kill hung SQL or backup jobs; some uninstallers and test harnesses use taskkill /f. A kill of a database engine from a script host or from an account that is not a DBA is not routine.
+    event: process_start
+    detection:
+      kill:
+        process.image|endswith: '\taskkill.exe'
+        process.command_line|contains:
+          - '/f'
+          - '/F'
+          - '-f'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'Stop-Process'
+          - 'stop-process'
+      target:
+        process.command_line|contains:
+          - 'sqlservr'
+          - 'mysqld'
+          - 'oracle.exe'
+          - 'sqlwriter'
+          - 'veeam'
+          - 'Veeam'
+          - 'store.exe'
+          - 'msexchange'
+          - 'MSExchange'
+          - 'postgres'
+      condition: (kill or ps) and target
+  - title: Security or backup service startup type changed to disabled
+    description: Hunts sc config with start= disabled and Set-Service -StartupType Disabled aimed at backup, database or endpoint-protection services. Disabling the service makes the stop survive a reboot, so it reads as deliberate disabling rather than maintenance.
+    false_positives: Hardening baselines disable unused services, and decommissioning of a backup product legitimately disables its services; check change records for the host.
+    event: process_start
+    detection:
+      sc:
+        process.image|endswith: '\sc.exe'
+        process.command_line|contains:
+          - 'start= disabled'
+          - 'start=disabled'
+          - 'start= Disabled'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'Set-Service'
+          - 'set-service'
+        process.command_line|contains|all:
+          - 'Disabled'
+      svc:
+        process.command_line|contains:
+          - 'Veeam'
+          - 'veeam'
+          - 'BackupExec'
+          - 'Acronis'
+          - 'MSSQL'
+          - 'mssql'
+          - 'SQLWriter'
+          - 'Sophos'
+          - 'sophos'
+          - 'WinDefend'
+          - 'wbengine'
+          - 'VSS'
+      condition: (sc or ps) and svc

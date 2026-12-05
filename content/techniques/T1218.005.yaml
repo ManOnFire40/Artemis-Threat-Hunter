@@ -1,0 +1,37 @@
+id: T1218.005
+name: Mshta
+tactic: Defense Evasion
+detections:
+  - title: mshta executing remote or inline script content
+    description: Hunts mshta.exe launched with a URL, an inline script scheme (javascript or vbscript) or an HTA file from user-writable folders. It is a common way to run attacker script as a signed Microsoft binary.
+    false_positives: Legacy internal HTA applications and some older software installers; confirm the HTA origin against the application catalogue.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\mshta.exe'
+      arg:
+        process.command_line|contains:
+          - 'http://'
+          - 'https://'
+          - 'javascript:'
+          - 'vbscript:'
+          - '\AppData\'
+          - '\Temp\'
+          - '\Downloads\'
+          - '\ProgramData\'
+      condition: img and arg
+  - title: mshta spawning a shell or script interpreter
+    description: Hunts child processes of mshta.exe that are shells or script hosts, indicating HTA payload execution after phishing.
+    false_positives: Rare; some legacy internal HTA tools run cmd for administrative tasks.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith: '\mshta.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\rundll32.exe'
+      condition: parent and child

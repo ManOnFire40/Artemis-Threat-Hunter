@@ -1,0 +1,57 @@
+id: T1003.003
+name: NTDS
+tactic: Credential Access
+detections:
+  - title: ntds.dit extraction through ntdsutil, vssadmin, diskshadow or esentutl
+    description: Hunts command lines that snapshot or copy the Active Directory database (ntds.dit) with Install From Media (ntdsutil ifm), volume shadow copies, any diskshadow run (its script content is not visible, and diskshadow is rare on endpoints) or esentutl /vss. Because ntds.dit is locked on a running domain controller, attackers need one of these routes to take an offline copy and crack every domain hash.
+    false_positives: Domain controller backup agents, ntdsutil IFM exports for building new DCs and AD recovery drills use the same tools; scope to accounts outside the AD backup and engineering teams and to hosts outside change windows.
+    event: process_start
+    detection:
+      ifm:
+        process.image|endswith: '\ntdsutil.exe'
+        process.command_line|contains:
+          - 'ifm'
+          - 'ac i ntds'
+          - 'activate instance ntds'
+      shadow:
+        process.image|endswith: '\vssadmin.exe'
+        process.command_line|contains|all:
+          - 'create'
+          - 'shadow'
+      dshadow:
+        process.image|endswith: '\diskshadow.exe'
+      esent:
+        process.image|endswith: '\esentutl.exe'
+        process.command_line|contains|all:
+          - '/y'
+          - 'ntds'
+      copyntds:
+        process.command_line|contains|all:
+          - 'ntds.dit'
+          - 'copy'
+      condition: ifm or shadow or dshadow or esent or copyntds
+  - title: ntds.dit or SYSTEM hive copy written outside the NTDS folder
+    description: Hunts file creation of ntds.dit anywhere other than the live C:\Windows\NTDS directory, which is where IFM exports, shadow-copy extractions and staged archives land. It also matches a file named SYSTEM, system, system.hiv, system.hive, system.save or system.bak (other names are not seen) created outside System32\config, the copy of the SYSTEM hive that holds the boot key needed to decrypt the database.
+    false_positives: IFM media creation and AD backup restores legitimately write ntds.dit elsewhere; the SYSTEM-hive branch also fires on backup tools and any unrelated file named SYSTEM; check the creating account and whether the destination is a backup volume.
+    event: file_change
+    detection:
+      ntds:
+        file.full_name|endswith: '\ntds.dit'
+      filter_live:
+        file.full_name|startswith:
+          - 'C:\Windows\NTDS\'
+          - 'C:\WINDOWS\NTDS\'
+      syshive:
+        file.full_name|endswith:
+          - '\SYSTEM'
+          - '\system.hiv'
+          - '\system.save'
+          - '\system.bak'
+          - '\system.hive'
+          - '\system'
+      filter_cfg:
+        file.full_name|contains:
+          - '\System32\config\'
+          - '\system32\config\'
+          - '\SYSTEM32\config\'
+      condition: (ntds and not filter_live) or (syshive and not filter_cfg)

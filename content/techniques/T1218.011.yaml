@@ -1,0 +1,44 @@
+id: T1218.011
+name: Rundll32
+tactic: Defense Evasion
+detections:
+  - title: rundll32 executing JavaScript, a remote DLL or a script-engine export
+    description: Hunts rundll32.exe abused to run inline script (javascript:), load DLLs from UNC or WebDAV paths, or call script-oriented exports. These tricks proxy execution through a signed Microsoft binary.
+    false_positives: Printer drivers, shell extensions and some remote-support tools load DLLs from network shares via rundll32; confirm the DLL path and signing.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\rundll32.exe'
+      abuse:
+        process.command_line|contains:
+          - 'javascript:'
+          - 'vbscript:'
+          - 'mshtml,RunHTMLApplication'
+          - 'url.dll,OpenURL'
+          - 'url.dll,FileProtocolHandler'
+          - 'pcwutl.dll,LaunchApplication'
+          - 'zipfldr.dll,RouteTheCall'
+      unc:
+        process.command_line|contains:
+          - ' \\'
+          - 'http://'
+          - 'https://'
+      condition: img and (abuse or unc)
+  - title: rundll32 running a DLL from a user-writable path or comsvcs MiniDump
+    description: Hunts rundll32 loading DLLs from Temp, AppData or ProgramData, or using comsvcs.dll MiniDump to dump process memory. Malware loaders and credential dumpers rely on both.
+    false_positives: Some vendor updaters run DLLs from AppData, and troubleshooting tools use comsvcs MiniDump for crash dumps; validate the target process.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\rundll32.exe'
+      path:
+        process.command_line|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      dump:
+        process.command_line|contains|all:
+          - 'comsvcs'
+          - 'MiniDump'
+      condition: img and (path or dump)

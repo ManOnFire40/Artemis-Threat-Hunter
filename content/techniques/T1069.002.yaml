@@ -1,0 +1,49 @@
+id: T1069.002
+name: Domain Groups
+tactic: Discovery
+detections:
+  - title: net group and dsquery listing privileged domain groups
+    description: Hunts net group /domain and direct lookups of Domain Admins, Enterprise Admins, Schema Admins and Domain Controllers, plus dsquery group, to find who holds privilege. It targets group and membership discovery rather than user listing, which T1087.002 covers.
+    false_positives: Administrators check Domain Admins membership during audits and onboarding; logon scripts sometimes test group membership. Prioritise non-admin accounts and workstations.
+    event: process_start
+    detection:
+      net:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains:
+          - 'Domain Admins'
+          - 'Enterprise Admins'
+          - 'Schema Admins'
+          - 'Domain Controllers'
+      netgrp:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains|all:
+          - 'group'
+          - '/domain'
+      filter_local:
+        process.command_line|contains: 'localgroup'
+      dsquery:
+        process.image|endswith: '\dsquery.exe'
+        process.command_line|contains: 'group'
+      condition: net or (netgrp and not filter_local) or dsquery
+  - title: PowerShell and LDAP tooling enumerating groups and memberships
+    description: Hunts Get-ADGroup (which also matches Get-ADGroupMember), PowerView Get-DomainGroup and Get-NetGroup, BloodHound collectors and AdFind group queries. Collectors enumerate every group and its members in one pass, which is the data BloodHound needs to chart attack paths.
+    false_positives: Identity-management and audit scripts query group membership routinely; look for execution from workstations, uncommon accounts or with SharpHound-style collection switches.
+    event: process_start
+    detection:
+      ps:
+        process.command_line|contains:
+          - 'Get-ADGroup'
+          - 'Get-DomainGroup'
+          - 'Get-NetGroup'
+          - 'SharpHound'
+          - 'Invoke-BloodHound'
+      adfind:
+        process.image|endswith:
+          - '\adfind.exe'
+          - '\AdFind.exe'
+        process.command_line|contains: 'objectcategory=group'
+      condition: ps or adfind

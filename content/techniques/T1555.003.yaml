@@ -1,0 +1,50 @@
+id: T1555.003
+name: Credentials from Web Browsers
+tactic: Credential Access
+detections:
+  - title: Browser credential store copied outside the browser profile
+    description: Hunts creation of Chromium Login Data and Firefox logins.json or key4.db files anywhere other than the browser profile. Credential stealers copy the locked SQLite database to Temp or a staging folder before parsing it. Sysmon does not log reads, so the staged copy is the observable artifact.
+    false_positives: Browser profile migration tools, backup software and enterprise browser sync may copy profile files; also some forensic collectors. Check the creating process and the destination.
+    event: file_change
+    detection:
+      store:
+        file.full_name|endswith:
+          - '\Login Data'
+          - '\logins.json'
+          - '\key4.db'
+      filter_profile:
+        file.full_name|contains:
+          - '\User Data\'
+          - '\Mozilla\Firefox\Profiles\'
+      condition: store and not filter_profile
+  - title: Non-browser process referencing browser credential files on the command line
+    description: Hunts command lines that name the Chromium Login Data database, the Local State file holding the encrypted key, or Firefox logins.json and key4.db. A copy or read driven from a shell or script is the staging step of browser credential theft.
+    false_positives: Browser profile backup scripts and enterprise management tooling reference these files; interactive use by IT staff during profile repair.
+    event: process_start
+    detection:
+      target:
+        process.command_line|contains:
+          - 'Login Data'
+          - 'logins.json'
+          - 'key4.db'
+          - 'Local State'
+      shell:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      condition: target and shell
+  - title: Browser credential stealer tooling
+    description: Hunts well-known tools and DPAPI modules for dumping saved browser passwords - LaZagne, SharpChrome, SharpWeb, HackBrowserData, WebBrowserPassView and the Mimikatz dpapi::chrome module.
+    false_positives: Authorized red team tooling and password-recovery utilities used by helpdesk; both should be on an allow list.
+    event: process_start
+    detection:
+      tools:
+        process.command_line|contains:
+          - 'LaZagne'
+          - 'SharpChrome'
+          - 'SharpWeb'
+          - 'HackBrowserData'
+          - 'WebBrowserPassView'
+          - 'dpapi::chrome'
+      condition: tools

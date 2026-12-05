@@ -1,0 +1,45 @@
+id: T1574.001
+name: DLL Search Order Hijacking
+tactic: Persistence
+detections:
+  - title: Commonly hijacked system DLL name created outside Windows folders
+    description: Hunts creation of DLLs named after frequent search-order hijack targets (version.dll, wlbsctrl.dll, cryptbase.dll, cryptsp.dll, dwmapi.dll, wtsapi32.dll, profapi.dll) outside the Windows directory. A genuine copy only lives in System32, SysWOW64 or WinSxS, so one dropped next to an application is a proxy or sideloading DLL.
+    false_positives: A few applications bundle their own version of these libraries (some games, portable apps, Electron runtimes); validate the DLL signer and whether the neighbouring executable is signed and expected.
+    event: file_change
+    detection:
+      dll:
+        file.full_name|endswith:
+          - '\version.dll'
+          - '\wlbsctrl.dll'
+          - '\cryptbase.dll'
+          - '\cryptsp.dll'
+          - '\dwmapi.dll'
+          - '\wtsapi32.dll'
+          - '\profapi.dll'
+      filter_windows:
+        file.full_name|startswith:
+          - 'C:\Windows\'
+          - 'C:\WINDOWS\'
+      condition: dll and not filter_windows
+  - title: Windows system binary executing from a non-system folder
+    description: Hunts well-known Windows executables (calc, notepad, mspaint, WerFault, Dism, ComputerDefaults, fodhelper and similar) running from outside the Windows and Program Files trees. Attackers copy a signed binary next to a malicious DLL so the loader picks up the planted library.
+    false_positives: Portable tool bundles, forensic and imaging kits and some software installers stage copies of Windows binaries in Temp during setup; check whether a same-folder DLL was written recently.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\calc.exe'
+          - '\notepad.exe'
+          - '\mspaint.exe'
+          - '\WerFault.exe'
+          - '\Dism.exe'
+          - '\ComputerDefaults.exe'
+          - '\fodhelper.exe'
+          - '\wuauclt.exe'
+      filter_sys:
+        process.image|startswith:
+          - 'C:\Windows\'
+          - 'C:\WINDOWS\'
+          - 'C:\Program Files\'
+          - 'C:\Program Files (x86)\'
+      condition: img and not filter_sys

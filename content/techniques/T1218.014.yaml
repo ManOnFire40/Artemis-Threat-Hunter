@@ -1,0 +1,57 @@
+id: T1218.014
+name: MMC
+tactic: Defense Evasion
+detections:
+  - title: mmc.exe opening an MSC file from a user-writable path or remote location
+    description: Hunts mmc.exe loading .msc console files from Temp, Downloads, AppData, Public, a UNC path or a URL. A crafted MSC can host an embedded script or link to a malicious view, which runs inside the trusted management console after the user opens the file.
+    false_positives: IT staff open custom .msc consoles from shares; end-user Downloads and Temp locations are unusual. Check the file origin and whether it was recently downloaded.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\mmc.exe'
+      msc:
+        process.command_line|contains: '.msc'
+      path:
+        process.command_line|contains:
+          - '\Temp\'
+          - '\Downloads\'
+          - '\AppData\'
+          - '\Users\Public\'
+          - ' \\'
+          - 'http://'
+          - 'https://'
+      condition: img and msc and path
+  - title: Shell or script host spawned by mmc.exe
+    description: Hunts cmd, PowerShell, wscript, mshta and rundll32 as children of mmc.exe. Management consoles rarely start these, so a child means the console ran script content or abused a snap-in action. Admin shells launched from Computer Management are the main benign case.
+    false_positives: Administrators launching a command prompt from some snap-ins (for example Computer Management's task actions or custom MSC tools); correlate with interactive admin sessions on servers.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith: '\mmc.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+          - '\rundll32.exe'
+      condition: parent and child
+  - title: mmc.exe started by an Office application or script host
+    description: Hunts mmc.exe launched by Office, Outlook, or script hosts. Phishing chains use mmc.exe with a downloaded MSC as a proxy to run the next stage, because mmc.exe is signed and reads attacker-supplied files.
+    false_positives: Very rare; some Office add-ins open admin consoles on administrator desktops.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\mmc.exe'
+      parent:
+        parent.image|endswith:
+          - '\WINWORD.EXE'
+          - '\EXCEL.EXE'
+          - '\POWERPNT.EXE'
+          - '\OUTLOOK.EXE'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+      condition: img and parent

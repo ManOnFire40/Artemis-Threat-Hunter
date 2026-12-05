@@ -1,0 +1,48 @@
+id: T1110.003
+name: Password Spraying
+tactic: Credential Access
+detections:
+  - title: Failed network or RDP logons with wrong-password or unknown-user SubStatus
+    description: Hunts Security event 4625 for network (3) and remote interactive (10) logons whose SubStatus is 0xC000006A (wrong password for a valid user) or 0xC0000064 (user does not exist). On 4625 the Status field is nearly always the generic 0xC000006D, and the specific reason lives in SubStatus, so SubStatus is what separates password guessing from other failures. The vocabulary cannot count, so use this as the candidate set and pivot to one source hitting many distinct target users in a short window, which separates spraying from a single user mistyping. QRadar and KATA do not collect SubStatus, so they show not collected here.
+    false_positives: Expired credentials on mapped drives, mobile mail clients and service accounts with a rotated password produce long runs of 0xC000006A from a single account; spraying shows many accounts, each tried only once or twice.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '4625'
+      lt:
+        winlog.logon_type:
+          - '3'
+          - '10'
+      sub:
+        winlog.sub_status:
+          - '0xC000006A'
+          - '0xc000006a'
+          - '0xC0000064'
+          - '0xc0000064'
+      condition: evt and lt and sub
+  - title: Failed network or RDP logons with generic logon-failure status (fallback)
+    description: Fallback for pipelines where SubStatus is not parsed. It matches 4625 network and remote interactive logons with Status 0xC000006D, which covers every bad-password and unknown-user failure but also locked-out, disabled and expired accounts, so it is much noisier than the SubStatus detection. Use the same pivot (many distinct target users per source in a short window).
+    false_positives: Every failed network logon matches, including lockouts, disabled accounts, clock skew and stale service credentials; only the per-source fan-out across many accounts is meaningful.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '4625'
+      lt:
+        winlog.logon_type:
+          - '3'
+          - '10'
+      generic:
+        winlog.status:
+          - '0xC000006D'
+          - '0xc000006d'
+      condition: evt and lt and generic
+  - title: Kerberos pre-authentication failures (4771) with bad password
+    description: Hunts Security event 4771 with failure code 0x18, which a domain controller logs when a Kerberos AS-REQ carries a wrong password. Kerberos-based sprays generate 4771 instead of 4625, so this covers sprays that avoid NTLM.
+    false_positives: Users with stale cached credentials on laptops off VPN, and service accounts after a password change; look for many different target users from the same client address.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '4771'
+      status:
+        winlog.status: '0x18'
+      condition: evt and status

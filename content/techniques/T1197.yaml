@@ -1,0 +1,61 @@
+id: T1197
+name: BITS Jobs
+tactic: Defense Evasion
+detections:
+  - title: bitsadmin job configured to run a command on completion
+    description: Hunts bitsadmin with SetNotifyCmdLine, which makes the BITS job run an arbitrary program when the transfer completes or errors. It gives persistence that survives reboots, because BITS jobs are stored by the service and retried for days.
+    false_positives: Legitimate software almost never uses SetNotifyCmdLine through bitsadmin (the tool itself is deprecated); some old deployment scripts do, so check for a known script owner.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\bitsadmin.exe'
+      notify:
+        process.command_line|contains:
+          - 'setnotifycmdline'
+          - 'SetNotifyCmdLine'
+          - '/setnotifyflags'
+      condition: img and notify
+  - title: bitsadmin or BITS PowerShell transferring from an external URL into a user-writable folder
+    description: Hunts bitsadmin /transfer and Start-BitsTransfer pulling an http or https source into Temp, AppData, ProgramData or Public. BITS traffic blends with Windows Update and is allowed through many proxies, so attackers use it to stage payloads. Complements the generic ingress-tool-transfer hunt by requiring the destination folder.
+    false_positives: Software updaters (including some vendor agents) use BITS with a ProgramData or AppData download cache; verify the URL domain and file type.
+    event: process_start
+    detection:
+      bits:
+        process.image|endswith: '\bitsadmin.exe'
+        process.command_line|contains:
+          - '/transfer'
+          - '/addfile'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains: 'Start-BitsTransfer'
+      url:
+        process.command_line|contains:
+          - 'http://'
+          - 'https://'
+      dest:
+        process.command_line|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      condition: (bits or ps) and url and dest
+  - title: BITS upload used for exfiltration
+    description: Hunts Start-BitsTransfer with the Upload transfer type and bitsadmin /upload jobs. BITS can send data to an external server in the background, so it can serve as a low-noise exfiltration channel.
+    false_positives: Uploads through BITS are rare outside managed update or backup software; confirm destination and the sending user.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains|all:
+          - 'Start-BitsTransfer'
+          - 'Upload'
+      bits:
+        process.image|endswith: '\bitsadmin.exe'
+        process.command_line|contains:
+          - '/upload'
+          - '/create /upload'
+      condition: ps or bits

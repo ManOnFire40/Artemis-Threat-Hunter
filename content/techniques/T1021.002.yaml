@@ -1,0 +1,34 @@
+id: T1021.002
+name: SMB/Windows Admin Shares
+tactic: Lateral Movement
+detections:
+  - title: net use or copy to a remote administrative share
+    description: Hunts command lines that map or write to C$, ADMIN$ and IPC$ shares of other hosts. This is how tools stage binaries and run services for lateral movement.
+    false_positives: Software deployment, patching and backup scripts routinely use ADMIN$ and C$; limit to workstation sources and unusual accounts.
+    event: process_start
+    detection:
+      tool:
+        process.command_line|contains:
+          - 'net use'
+          - 'copy '
+          - 'xcopy'
+          - 'robocopy'
+          - 'move '
+      share:
+        process.command_line|contains:
+          - '\ADMIN$'
+          - '\C$'
+          - '\IPC$'
+      condition: tool and share
+  - title: Named pipe created by a remote service execution tool
+    description: Hunts named pipes used by PsExec-style tools that copy a service binary to ADMIN$ and talk to it over SMB. The pipe names reveal PsExec, PAExec, RemCom and CSExec activity on the target.
+    false_positives: Administrators using Sysinternals PsExec or PAExec for remote support; confirm the source host and account.
+    event: pipe
+    detection:
+      pipe:
+        pipe.name|contains:
+          - 'PSEXESVC'
+          - 'PAExec'
+          - 'RemCom'
+          - 'csexec'
+      condition: pipe

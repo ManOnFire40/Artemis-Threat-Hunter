@@ -1,0 +1,44 @@
+id: T1518.001
+name: Security Software Discovery
+tactic: Discovery
+detections:
+  - title: Query of installed antivirus and Defender configuration
+    description: Hunts WMI SecurityCenter2 AntiVirusProduct queries and Defender status cmdlets (Get-MpComputerStatus, Get-MpPreference). Malware and operators check which products and exclusions exist before choosing an evasion or tampering path.
+    false_positives: Endpoint compliance and inventory agents read SecurityCenter2 and Defender state on a schedule; scope to hits from interactive users or script-host parents.
+    event: process_start
+    detection:
+      wmi:
+        process.command_line|contains:
+          - 'SecurityCenter2'
+          - 'AntiVirusProduct'
+          - 'AntiSpywareProduct'
+      mp:
+        process.command_line|contains:
+          - 'Get-MpComputerStatus'
+          - 'Get-MpPreference'
+      condition: wmi or mp
+  - title: Service or process queries for EDR and AV agent names
+    description: Hunts sc, tasklist, Get-Process and Get-Service output filtered on well-known security product names (Defender, CrowdStrike, SentinelOne, Cylance, Carbon Black, Sophos, Kaspersky). Operators grep the process or service list for these names to learn what must be disabled or avoided.
+    false_positives: Support staff checking whether an agent is running, and some software installers that look for conflicting AV. A one-off named query is common; sweeps across many vendor names in one command are the stronger signal.
+    event: process_start
+    detection:
+      tool:
+        process.image|endswith:
+          - '\sc.exe'
+          - '\tasklist.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\cmd.exe'
+      name:
+        process.command_line|contains:
+          - 'MsMpEng'
+          - 'WinDefend'
+          - 'MsSense'
+          - 'csagent'
+          - 'CSFalcon'
+          - 'SentinelAgent'
+          - 'CylanceSvc'
+          - 'CbDefense'
+          - 'SophosFS'
+          - 'avp.exe'
+      condition: tool and name

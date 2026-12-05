@@ -1,0 +1,39 @@
+id: T1218.007
+name: Msiexec
+tactic: Defense Evasion
+detections:
+  - title: msiexec installing a package from a remote URL or UNC path
+    description: Hunts msiexec.exe in quiet mode fetching packages over HTTP or SMB. Adversaries use it to run attacker-controlled MSI payloads through a signed binary.
+    false_positives: Software deployment from internal web servers or file shares uses this pattern; separate by destination host reputation and invoking account.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\msiexec.exe'
+      quiet:
+        process.command_line|contains:
+          - '/q'
+          - '/passive'
+      remote:
+        process.command_line|contains:
+          - 'http://'
+          - 'https://'
+          - ' \\'
+      condition: img and quiet and remote
+  - title: msiexec running a package from a user-writable path or with DLL registration
+    description: Hunts msiexec installing packages from Temp, AppData or Downloads, or with /y or /z options that register or unregister DLLs. These are used to execute payloads dropped by phishing.
+    false_positives: Per-user installers from Downloads (Zoom, Chrome) run this way; exclude known signed vendors.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\msiexec.exe'
+      path:
+        process.command_line|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\Downloads\'
+          - '\Users\Public\'
+      dll:
+        process.command_line|contains:
+          - ' /y '
+          - ' /z '
+      condition: img and (path or dll)

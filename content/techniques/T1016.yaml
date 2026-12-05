@@ -1,0 +1,60 @@
+id: T1016
+name: System Network Configuration Discovery
+tactic: Discovery
+detections:
+  - title: Network configuration commands launched from an Office or script-host parent
+    description: Hunts ipconfig, route, arp, nbtstat, netsh and systeminfo started by Office, script hosts, mshta, rundll32 or regsvr32. Real users run these from a console, so launching from a document or script host is typical of a first-stage implant doing situational awareness.
+    false_positives: Support macros and some line-of-business apps call ipconfig from a script host; legacy logon scripts do the same. Confirm the document or script origin.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\ipconfig.exe'
+          - '\route.exe'
+          - '\ROUTE.EXE'
+          - '\arp.exe'
+          - '\ARP.EXE'
+          - '\nbtstat.exe'
+          - '\NBTSTAT.EXE'
+          - '\netsh.exe'
+          - '\systeminfo.exe'
+      parent:
+        parent.image|endswith:
+          - '\winword.exe'
+          - '\WINWORD.EXE'
+          - '\excel.exe'
+          - '\EXCEL.EXE'
+          - '\powerpnt.exe'
+          - '\POWERPNT.EXE'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+          - '\rundll32.exe'
+          - '\regsvr32.exe'
+      condition: img and parent
+  - title: Detailed network configuration enumeration commands
+    description: Hunts ipconfig /all, route print, netsh firewall show commands and wmic nicconfig adapter queries. These collect DNS servers, domain suffixes, gateways and firewall state that guide lateral movement and tunnel setup.
+    false_positives: Very common during administration and troubleshooting; use as a context hunt, in combination with other discovery commands from the same session or process tree.
+    event: process_start
+    detection:
+      ipconfig:
+        process.image|endswith: '\ipconfig.exe'
+        process.command_line|contains: '/all'
+      route:
+        process.image|endswith:
+          - '\route.exe'
+          - '\ROUTE.EXE'
+        process.command_line|contains: 'print'
+      netsh:
+        process.image|endswith: '\netsh.exe'
+        process.command_line|contains|all:
+          - 'show'
+          - 'firewall'
+      wmic:
+        process.image|endswith:
+          - '\wmic.exe'
+          - '\WMIC.exe'
+        process.command_line|contains:
+          - 'nicconfig'
+          - 'NICCONFIG'
+      condition: ipconfig or route or netsh or wmic

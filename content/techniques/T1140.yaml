@@ -1,0 +1,42 @@
+id: T1140
+name: Deobfuscate/Decode Files or Information
+tactic: Defense Evasion
+detections:
+  - title: certutil decoding or downloading content
+    description: Hunts certutil.exe with decode, decodehex or urlcache options, which attackers use to unpack staged payloads and download files. Legitimate certificate management rarely uses these switches.
+    false_positives: Administrators decoding Base64 certificates with certutil -decode and PKI scripts; check the file extension of the output.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\certutil.exe'
+      op:
+        process.command_line|contains:
+          - '-decode'
+          - '/decode'
+          - '-decodehex'
+          - '-urlcache'
+          - '/urlcache'
+          - '-verifyctl'
+      condition: img and op
+  - title: Command line decoding Base64 or compressed content before execution
+    description: Hunts PowerShell and cmd command lines that decode Base64 or decompress streams and then execute the result. This is in-memory unpacking commonly seen in staged loaders.
+    false_positives: Deployment and configuration scripts that decode Base64 settings; software installers packaged with embedded compressed scripts.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\cmd.exe'
+      dec:
+        process.command_line|contains:
+          - 'FromBase64String'
+          - 'GzipStream'
+          - 'DeflateStream'
+          - 'Expand-Archive'
+      run:
+        process.command_line|contains:
+          - 'iex'
+          - 'Invoke-Expression'
+          - 'IO.StreamReader'
+      condition: img and dec and run

@@ -1,0 +1,49 @@
+id: T1071.004
+name: DNS
+tactic: Command and Control
+detections:
+  - title: nslookup or Resolve-DnsName requesting TXT records
+    description: Hunts nslookup with type=txt or -q=txt and PowerShell Resolve-DnsName with -Type TXT. TXT answers carry arbitrary text, so DNS C2 implants and stagers use them to receive commands and payload chunks.
+    false_positives: Mail administrators checking SPF, DKIM and DMARC records issue TXT lookups regularly; the pattern is suspicious when the host is an endpoint, the domain is unfamiliar, or the lookup repeats in a loop.
+    event: process_start
+    detection:
+      nslookup:
+        process.image|endswith: '\nslookup.exe'
+        process.command_line|contains:
+          - 'type=txt'
+          - 'type=TXT'
+          - '-q=txt'
+          - '-q=TXT'
+          - 'querytype=txt'
+      ps:
+        process.command_line|contains|all:
+          - 'Resolve-DnsName'
+          - 'TXT'
+      condition: nslookup or ps
+  - title: DNS tunnelling tool names on the command line
+    description: Hunts dnscat, iodine, dns2tcp and DNSExfiltrator-style tools and their module names. The vocabulary cannot measure query length or entropy, so a name-based hunt is the honest option; use DNS-log analytics for entropy or volume-based detection.
+    false_positives: Authorized red team use and lab research; the string iodine can appear in unrelated product names.
+    event: process_start
+    detection:
+      tools:
+        process.command_line|contains:
+          - 'dnscat'
+          - 'iodine'
+          - 'dns2tcp'
+          - 'DNSExfiltrator'
+          - 'Invoke-DNSExfil'
+      condition: tools
+  - title: DNS lookups by living-off-the-land binaries that rarely resolve names
+    description: Hunts DNS queries issued by mshta, regsvr32, wscript, cscript, certutil and msiexec. These binaries only resolve names when fetching content or calling out, so a lookup attributes network activity to a proxy-execution technique and exposes the domain for pivoting.
+    false_positives: Software installers launched through msiexec resolve legitimate vendor domains; check the domain against known software sources.
+    event: dns
+    detection:
+      img:
+        actor.image|endswith:
+          - '\mshta.exe'
+          - '\regsvr32.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\certutil.exe'
+          - '\msiexec.exe'
+      condition: img

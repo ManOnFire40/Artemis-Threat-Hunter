@@ -1,0 +1,36 @@
+id: T1547.012
+name: Print Processors
+tactic: Persistence
+detections:
+  - title: Print processor Driver value changed (registry path form)
+    description: Hunts registry writes whose path ends in \Driver beneath a Print Processors key under Control\Print\Environments (both parts are required, so printer-driver and port keys elsewhere in Print\Environments do not match). The spooler loads the named DLL as SYSTEM at boot, so a new entry is a durable SYSTEM-level persistence. It serves Splunk (Sysmon TargetObject) and Elastic, where the path includes the value name.
+    false_positives: Printer driver installs from vendors (HP, Xerox, Canon) can register a print processor; these are infrequent and tied to a print-driver deployment. Check the DLL name and signer.
+    event: registry
+    detection:
+      key:
+        registry.path|endswith: '\Driver'
+      scope:
+        registry.key|contains: '\Print Processors\'
+      env:
+        registry.key|contains: 'Control\Print\Environments\'
+      condition: key and scope and env
+  - title: Print processor Driver value name written (value-name form)
+    description: Hunts writes where the value name is Driver under a Print Processors key. It uses the separate value-name field, so it serves KATA and Elastic; Splunk does not collect the value name and shows not collected (the path form covers Splunk).
+    false_positives: Same as the path form; vendor printer-driver deployment.
+    event: registry
+    detection:
+      key:
+        registry.key|contains: 'Print Processors'
+      name:
+        registry.value_name: 'Driver'
+      condition: key and name
+  - title: DLL created in the print processor folder
+    description: Hunts creation of a DLL under spool\prtprocs, the folder the spooler loads print processors from. A DLL dropped there without a printer-driver install is the file half of the technique. It has no actor filter so it also renders on KATA; review the creating process in the process tree.
+    false_positives: Printer driver and print-server installs create DLLs there (usually via spoolsv, msiexec or DrvInst); correlate with software deployment.
+    event: file_change
+    detection:
+      folder:
+        file.full_name|contains: '\spool\prtprocs\'
+      ext:
+        file.full_name|endswith: '.dll'
+      condition: folder and ext

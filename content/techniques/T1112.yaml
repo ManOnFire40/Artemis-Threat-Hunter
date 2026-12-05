@@ -1,0 +1,40 @@
+id: T1112
+name: Modify Registry
+tactic: Defense Evasion
+detections:
+  - title: reg.exe or PowerShell modifying security-sensitive settings
+    description: Hunts reg add commands that weaken protections, such as disabling UAC prompts, enabling WDigest plaintext caching or turning off Task Manager. These are common precursors to credential theft and persistence.
+    false_positives: Hardening and baseline scripts, VDI image builders and some software installers set these values; check the account and whether a change ticket exists.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\reg.exe'
+      add:
+        process.command_line|contains: ' add '
+      key:
+        process.command_line|contains:
+          - 'EnableLUA'
+          - 'LocalAccountTokenFilterPolicy'
+          - 'UseLogonCredential'
+          - 'DisableTaskMgr'
+          - 'DisableRegistryTools'
+          - 'fDenyTSConnections'
+      condition: img and add and key
+  - title: Registry write enabling IFEO debugger or Winlogon shell hijack
+    description: Hunts Image File Execution Options Debugger values and Winlogon Shell or Userinit changes, which hijack execution of legitimate binaries or logon processes.
+    false_positives: Developers set IFEO Debugger for debugging, and Process Explorer can replace Task Manager through IFEO; expect these few known cases.
+    event: registry
+    detection:
+      ifeo:
+        registry.key|contains: '\Image File Execution Options\'
+        registry.value_name: 'Debugger'
+      winlogon:
+        registry.key|contains: '\Windows NT\CurrentVersion\Winlogon'
+        registry.value_name:
+          - 'Shell'
+          - 'Userinit'
+      filter_default:
+        registry.value:
+          - 'explorer.exe'
+          - 'C:\Windows\system32\userinit.exe,'
+      condition: (ifeo or winlogon) and not filter_default

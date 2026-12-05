@@ -1,0 +1,45 @@
+id: T1218.001
+name: Compiled HTML File
+tactic: Defense Evasion
+detections:
+  - title: hh.exe opening a CHM from a remote location or user-writable folder
+    description: Hunts the HTML Help executable loading .chm files from http, UNC paths, Temp, Downloads, AppData or Public. Malicious CHM files embed script that runs when the help topic renders, and they are commonly delivered in archives or ISO images to get past mark-of-the-web checks.
+    false_positives: Users open help files from Downloads (vendor manuals) and some applications call hh.exe against help on a share; look at the CHM origin, size and whether it was just downloaded.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\hh.exe'
+      remote:
+        process.command_line|contains:
+          - 'http://'
+          - 'https://'
+          - ' \\'
+          - 'ms-its:'
+      path:
+        process.command_line|contains:
+          - '\Temp\'
+          - '\Downloads\'
+          - '\AppData\'
+          - '\Users\Public\'
+          - '\ProgramData\'
+      chm:
+        process.command_line|contains: '.chm'
+      condition: img and (remote or (path and chm))
+  - title: Shell, script host or loader launched by hh.exe
+    description: Hunts child processes of hh.exe such as cmd, PowerShell, mshta and rundll32. HTML Help has no reason to launch these, so a child process means embedded script (or an ActiveX object inside the CHM) executed code.
+    false_positives: Practically none; some very old installers launch a command shell from hh.exe as part of a help wizard, which is stable per software version.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith: '\hh.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\mshta.exe'
+          - '\rundll32.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\regsvr32.exe'
+      condition: parent and child

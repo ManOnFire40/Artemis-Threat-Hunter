@@ -1,0 +1,38 @@
+id: T1135
+name: Network Share Discovery
+tactic: Discovery
+detections:
+  - title: net view or net share enumerating remote and local shares
+    description: Hunts net view with a UNC target or /all, net share, and wmic share. Attackers list shares on discovered servers to find data stores and administrative shares usable for lateral movement.
+    false_positives: Users running net view manually and legacy logon scripts that map drives; the UNC form against many servers in a short time is the stronger signal.
+    event: process_start
+    detection:
+      net:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains:
+          - 'view \\'
+          - 'view /all'
+          - 'view /domain'
+          - ' share'
+      wmic:
+        process.image|endswith:
+          - '\wmic.exe'
+          - '\WMIC.exe'
+        process.command_line|contains: 'share'
+      condition: net or wmic
+  - title: Share-finder tooling and SMB share cmdlets
+    description: Hunts PowerView Invoke-ShareFinder and Find-DomainShare, SharpShares, Snaffler and the Get-SmbShare / Get-WmiObject Win32_Share cmdlets. These sweep many hosts for readable shares and can pre-stage sensitive-file collection.
+    false_positives: File-server inventory and audit scripts use Get-SmbShare; Snaffler and similar tools appear in authorized assessments.
+    event: process_start
+    detection:
+      tools:
+        process.command_line|contains:
+          - 'Invoke-ShareFinder'
+          - 'Find-DomainShare'
+          - 'SharpShares'
+          - 'Snaffler'
+          - 'Get-SmbShare'
+          - 'Win32_Share'
+      condition: tools

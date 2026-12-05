@@ -1,0 +1,44 @@
+id: T1003.001
+name: LSASS Memory
+tactic: Credential Access
+detections:
+  - title: Process accessing lsass.exe with memory-read rights
+    description: Hunts processes that open lsass.exe with VM_READ or full access, as Mimikatz, ProcDump and custom dumpers do (process.image is treated as the source process; KATA semantics and access-mask format are unverified). Dumping LSASS yields cleartext credentials and hashes for lateral movement.
+    false_positives: EDR and antivirus agents, Windows Defender, Task Manager and crash-reporting tools legitimately open lsass; exclude by source image path and signer.
+    event: process_access
+    detection:
+      target:
+        access.target_command_line|contains: 'lsass.exe'
+      rights:
+        access.rights|contains:
+          - '0x1010'
+          - '0x1410'
+          - '0x1438'
+          - '0x143A'
+          - '0x1F0FFF'
+          - '0x1FFFFF'
+      filter_known:
+        process.image|startswith:
+          - 'C:\Program Files\'
+          - 'C:\ProgramData\Microsoft\Windows Defender\'
+          - 'C:\Windows\System32\wbem\'
+      condition: target and rights and not filter_known
+  - title: LSASS dump through procdump or comsvcs MiniDump command lines
+    description: Hunts command lines used to dump lsass memory to disk. This catches dumpers when process-access telemetry is not available.
+    false_positives: Support engineers collecting dumps with procdump for diagnosing a crash; confirm a case number exists.
+    event: process_start
+    detection:
+      procdump:
+        process.command_line|contains|all:
+          - 'procdump'
+          - 'lsass'
+      comsvcs:
+        process.command_line|contains|all:
+          - 'comsvcs'
+          - 'MiniDump'
+      mimi:
+        process.command_line|contains:
+          - 'sekurlsa'
+          - 'lsass.dmp'
+          - 'lsass.exe -ma'
+      condition: procdump or comsvcs or mimi

@@ -1,0 +1,71 @@
+id: T1486
+name: Data Encrypted for Impact
+tactic: Impact
+detections:
+  - title: Ransom note file created
+    description: Hunts creation of files whose name contains well-known ransom-note wording or equals _readme.txt (the STOP/Djvu note; an exact match because the name is common as a substring) (HOW_TO_DECRYPT, HOW_TO_RECOVER, RESTORE-MY-FILES, DECRYPT_INSTRUCTION, README_TO_RESTORE and similar). Ransomware drops one note per encrypted folder, so many hits from one host in minutes is the signal; the vocabulary cannot count, so sort results by host and time. It matches the file name field, so it renders on KATA, QRadar and Elastic; Splunk does not collect the bare file name and shows not collected.
+    false_positives: Security-awareness exercises, ransomware simulation tools (for example BlackBasta or LockBit emulators in purple-team work) and malware analysis sandboxes write these names. A recovery-guide PDF saved by a user can contain similar words.
+    event: file_change
+    detection:
+      note:
+        file.name|contains:
+          - 'HOW_TO_DECRYPT'
+          - 'HOW_TO_RECOVER'
+          - 'HOW-TO-DECRYPT'
+          - 'HOW TO RESTORE'
+          - 'RESTORE-MY-FILES'
+          - 'Restore-My-Files'
+          - 'DECRYPT_INSTRUCTION'
+          - 'DECRYPT-FILES'
+          - 'RECOVER-FILES'
+          - 'README_TO_RESTORE'
+          - 'READ_ME_TO_DECRYPT'
+          - 'How_To_Decrypt'
+          - 'How To Restore'
+      stop:
+        file.name: '_readme.txt'
+      condition: note or stop
+  - title: File with a known ransomware extension created
+    description: Hunts file changes whose full path ends in an extension used by common ransomware families (.lockbit, .akira, .royal, .hive, .conti, .ryk, .basta, .play, .cuba, .babyk, .locked, .encrypted; Ryuk and Play also in upper case, as they appear on disk). ALPHV/BlackCat uses random per-victim extensions, so it is not listed. Sysmon file-create events do not log renames, so encrypt-by-rename sequences are only seen when the new file is created. Extension lists age quickly and many families use random per-victim extensions, so treat this as a cheap tripwire alongside the note detection, not as coverage.
+    false_positives: Generic extensions such as .locked and .encrypted are used by some backup and encrypted-container products; .play appears in a few media and game formats. Confirm with the creating process and whether many files changed at once.
+    event: file_change
+    detection:
+      ext:
+        file.full_name|endswith:
+          - '.lockbit'
+          - '.akira'
+          - '.royal'
+          - '.hive'
+          - '.conti'
+          - '.ryk'
+          - '.RYK'
+          - '.basta'
+          - '.cuba'
+          - '.babyk'
+          - '.play'
+          - '.PLAY'
+          - '.locked'
+          - '.encrypted'
+      condition: ext
+  - title: cipher.exe free-space wipe or icacls Everyone full-control grant
+    description: Hunts cipher.exe /w (overwrite free space), which ransomware and wipers run after encrypting so deleted originals cannot be recovered, and icacls.exe granting Everyone full control (Everyone with :F) on a drive root, recursively or via /grant Everyone, a preparation step that makes every file writable before encryption. cipher /w is the stronger signal.
+    false_positives: Administrators run cipher /w when decommissioning disks or before returning leased hardware; icacls with Everyone:F is used by some installers and file-share fixes, so the icacls branch is weaker and needs drive-root targets.
+    event: process_start
+    detection:
+      cipher:
+        process.image|endswith: '\cipher.exe'
+        process.command_line|contains:
+          - '/w:'
+          - '/W:'
+          - '/w '
+          - '/W '
+      icacls:
+        process.image|endswith: '\icacls.exe'
+        process.command_line|contains|all:
+          - 'Everyone'
+          - ':F'
+        process.command_line|contains:
+          - ':\ /grant'
+          - ':\ /T'
+          - '/grant Everyone'
+      condition: cipher or icacls

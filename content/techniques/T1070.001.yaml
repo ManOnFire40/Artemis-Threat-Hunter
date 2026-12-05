@@ -1,0 +1,38 @@
+id: T1070.001
+name: Clear Windows Event Logs
+tactic: Defense Evasion
+detections:
+  - title: Event log cleared via wevtutil or PowerShell
+    description: Hunts command lines that clear Windows event logs with wevtutil cl or Clear-EventLog. Log clearing during an intrusion is high signal because it removes evidence.
+    false_positives: Image-building and lab reset scripts clear logs; routine production use is rare, so validate against maintenance windows.
+    event: process_start
+    detection:
+      wev:
+        process.image|endswith: '\wevtutil.exe'
+        process.command_line|contains:
+          - ' cl '
+          - 'clear-log'
+      ps:
+        process.command_line|contains:
+          - 'Clear-EventLog'
+          - 'Remove-EventLog'
+          - 'ClearEventLog'
+      condition: wev or ps
+  - title: Security log cleared event
+    description: Hunts Windows Security log-clear event 1102. It catches clearing done by any tool, including those that call the API directly.
+    false_positives: Rare outside lab resets and image builds; correlate with the account and change tickets.
+    event: winlog
+    service: security
+    detection:
+      evt:
+        winlog.event_id: '1102'
+      condition: evt
+  - title: System log cleared event
+    description: Hunts Windows System log-clear event 104 (a log was cleared, logged in the System channel). It catches clearing done by any tool, including those that call the API directly.
+    false_positives: Event 104 also fires when administrators clear other channels intentionally; correlate with the account and change tickets.
+    event: winlog
+    service: system
+    detection:
+      evt:
+        winlog.event_id: '104'
+      condition: evt

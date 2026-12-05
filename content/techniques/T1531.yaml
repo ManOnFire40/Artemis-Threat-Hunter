@@ -1,0 +1,55 @@
+id: T1531
+name: Account Access Removal
+tactic: Impact
+detections:
+  - title: User account disabled or deleted (Security 4725 and 4726)
+    description: Hunts Security events 4725 (account disabled) and 4726 (account deleted) where the actor is not a machine account. Destructive intruders disable or delete admin and service accounts to lock responders out and block recovery. The vocabulary cannot count events, so sort by subject account and look for bursts.
+    false_positives: Joiner-mover-leaver processes and identity-management tools disable or delete accounts in bulk (HR terminations, account clean-up). Filter your IAM service accounts and look for bursts or privileged targets.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id:
+          - '4725'
+          - '4726'
+      filter_machine:
+        winlog.subject_user|endswith: '$'
+      condition: evt and not filter_machine
+  - title: net user used to delete or deactivate an account
+    description: Hunts net.exe and net1.exe user commands with /delete or /active:no, which remove or disable accounts. It covers hosts where 4725 and 4726 are not collected and local accounts that never reach a domain controller.
+    false_positives: Provisioning and clean-up scripts delete temporary local accounts; support staff deactivate local accounts on lab machines.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+      user:
+        process.command_line|contains: ' user '
+      act:
+        process.command_line|contains:
+          - '/delete'
+          - '/DELETE'
+          - '/active:no'
+          - '/ACTIVE:NO'
+          - '/active:No'
+      condition: img and user and act
+  - title: Account removal or password reset through PowerShell or AD tooling
+    description: Hunts Remove-LocalUser, Disable-LocalUser, Remove-ADUser, Disable-ADAccount, Set-ADAccountPassword (any use, which includes resets) and any dsrm.exe or dsmod.exe execution. They reach domain accounts directly over LDAP, so they show activity that does not use net.exe.
+    false_positives: Identity administration scripts and offboarding runbooks use these cmdlets; confirm the operator and whether the target is a privileged or service account.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'Remove-LocalUser'
+          - 'Disable-LocalUser'
+          - 'Remove-ADUser'
+          - 'Disable-ADAccount'
+          - 'Set-ADAccountPassword'
+      ds:
+        process.image|endswith:
+          - '\dsrm.exe'
+          - '\dsmod.exe'
+      condition: ps or ds

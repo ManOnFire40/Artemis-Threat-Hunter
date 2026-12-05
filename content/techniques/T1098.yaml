@@ -1,0 +1,75 @@
+id: T1098
+name: Account Manipulation
+tactic: Persistence
+detections:
+  - title: Member added to a privileged group (Security 4728, 4732 and 4756)
+    description: Hunts group-membership additions where the group (the TargetUserName field of the event) is Administrators, Domain Admins, Enterprise Admins, Schema Admins, Account Operators, Backup Operators, Server Operators, DnsAdmins or Group Policy Creator Owners. Adding an account to a privileged group is the commonest way to keep or extend access. The added member's SID is in a field the vocabulary does not expose, so pivot to the raw event for who was added. The group name is taken from TargetUserName; on QRadar the matching "Target Username" property for these events is unverified, so check how your DSM parses 4728/4732/4756.
+    false_positives: Joiner/mover processes, break-glass procedures and server builds add accounts to Administrators routinely, and domain-join tooling adds Domain Admins to local Administrators through GPO. Alert on changes outside identity-management accounts.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id:
+          - '4728'
+          - '4732'
+          - '4756'
+      grp:
+        winlog.target_user:
+          - 'Administrators'
+          - 'Domain Admins'
+          - 'Enterprise Admins'
+          - 'Schema Admins'
+          - 'Account Operators'
+          - 'Backup Operators'
+          - 'Server Operators'
+          - 'DnsAdmins'
+          - 'Group Policy Creator Owners'
+      condition: evt and grp
+  - title: Privileged group membership added from the command line or PowerShell
+    description: Hunts net localgroup or net group adding to privileged groups, plus Add-ADGroupMember and Add-LocalGroupMember naming them. It catches the change from the process side when Security 4728/4732 is not collected or when the change happens on a member server outside DC logging.
+    false_positives: Administrators and provisioning scripts use these commands; help-desk adds to local Administrators on workstations are common in some estates. Check who ran it and whether a change record exists.
+    event: process_start
+    detection:
+      net:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains:
+          - '/add'
+          - '/ADD'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'Add-ADGroupMember'
+          - 'Add-LocalGroupMember'
+      grp:
+        process.command_line|contains:
+          - 'Administrators'
+          - 'administrators'
+          - 'Domain Admins'
+          - 'domain admins'
+          - 'Enterprise Admins'
+          - 'Schema Admins'
+          - 'Backup Operators'
+          - 'Account Operators'
+          - 'DnsAdmins'
+          - 'Group Policy Creator Owners'
+      condition: (net or ps) and grp
+  - title: AD privilege-granting changes through offensive or directory PowerShell cmdlets
+    description: Hunts PowerView-style Add-DomainObjectAcl, Add-ObjectAcl, Set-DomainObject, Set-DomainUserPassword and Add-DomainGroupMember, and Set-ADAccountControl on the command line. These grant DCSync rights, set delegation or reset passwords, and keep access without adding an obvious group membership.
+    false_positives: Set-ADAccountControl is a standard admin cmdlet (smart-card or delegation changes); the PowerView names are rarely benign outside red-team work and are the higher-confidence hits.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'Add-DomainObjectAcl'
+          - 'Add-ObjectAcl'
+          - 'Set-DomainObject'
+          - 'Set-DomainUserPassword'
+          - 'Add-DomainGroupMember'
+          - 'Set-ADAccountControl'
+      condition: ps

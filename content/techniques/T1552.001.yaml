@@ -1,0 +1,45 @@
+id: T1552.001
+name: Credentials In Files
+tactic: Credential Access
+detections:
+  - title: findstr or PowerShell searching file contents for passwords
+    description: Hunts findstr and Select-String used to grep for the word password or pass across file shares and user profiles. This is the commonest hands-on way to harvest plaintext credentials from scripts, config files and notes after a foothold.
+    false_positives: Administrators searching scripts for hard-coded secrets during clean-up, and developers grepping repositories; the Select-String branch is noisy on developer workstations.
+    event: process_start
+    detection:
+      findstr:
+        process.image|endswith: '\findstr.exe'
+        process.command_line|contains:
+          - 'password'
+          - 'passw'
+          - 'pwd'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains|all:
+          - 'Select-String'
+          - 'password'
+      condition: findstr or ps
+  - title: Shell reading known credential-bearing files
+    description: Hunts type, Get-Content, copy and findstr aimed at well-known files that hold secrets - unattend.xml and sysprep.xml (local admin passwords from deployment), Group Policy Preferences cpassword files, .git-credentials, cloud CLI credential files and SSH private keys.
+    false_positives: Deployment engineers editing unattend files, and developers using cloud CLIs, touch these paths; focus on commands run by non-technical accounts or from remote-execution parents.
+    event: process_start
+    detection:
+      reader:
+        process.command_line|contains:
+          - 'type '
+          - 'Get-Content'
+          - 'copy '
+          - 'findstr'
+          - 'more '
+      target:
+        process.command_line|contains:
+          - 'unattend.xml'
+          - 'sysprep.xml'
+          - 'Groups.xml'
+          - 'cpassword'
+          - '.git-credentials'
+          - '.aws\credentials'
+          - 'id_rsa'
+      condition: reader and target

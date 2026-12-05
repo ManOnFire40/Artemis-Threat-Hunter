@@ -1,0 +1,84 @@
+id: T1562.004
+name: Disable or Modify System Firewall
+tactic: Defense Evasion
+detections:
+  - title: Windows Firewall disabled from the command line
+    description: Hunts netsh advfirewall and legacy netsh firewall commands that turn the firewall off, and PowerShell Set-NetFirewallProfile with Enabled False. Disabling the host firewall opens inbound paths for lateral movement and C2 and is common in ransomware playbooks.
+    false_positives: Troubleshooting by administrators and some lab or image-build scripts; production endpoints should not have profile state set off outside a change window.
+    event: process_start
+    detection:
+      netsh:
+        process.image|endswith: '\netsh.exe'
+        process.command_line|contains:
+          - 'state off'
+          - 'opmode disable'
+          - 'opmode mode=disable'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains|all:
+          - 'Set-NetFirewallProfile'
+          - 'False'
+      condition: netsh or ps
+  - title: Allow rule or open port added to the Windows Firewall for an attacker tool
+    description: Hunts netsh and PowerShell adding inbound allow rules, allowed programs or opened ports, particularly for binaries in user-writable folders. Attackers add rules so their implant or tunnel can accept connections.
+    false_positives: Software installers create inbound allow rules for their own services (usually in Program Files); developers add port rules for local servers. Prioritise targets in Temp, AppData, ProgramData and Public.
+    event: process_start
+    detection:
+      netsh:
+        process.image|endswith: '\netsh.exe'
+        process.command_line|contains:
+          - 'add rule'
+          - 'add allowedprogram'
+          - 'add portopening'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains: 'New-NetFirewallRule'
+      path:
+        process.command_line|contains:
+          - '\Temp\'
+          - '\AppData\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      allow:
+        process.command_line|contains:
+          - 'action=allow'
+          - 'portopening'
+          - 'allowedprogram'
+          - '-Action Allow'
+      condition: (netsh or ps) and (path or allow)
+  - title: Firewall profile EnableFirewall set to zero (registry path form)
+    description: Hunts registry writes whose full path ends in EnableFirewall under the local FirewallPolicy or the Group Policy WindowsFirewall keys, with data 0. This is the registry equivalent of disabling a firewall profile. It serves Splunk (Sysmon TargetObject) and Elastic, where the registry path includes the value name; the DWORD data is matched as 0 (Elastic decimal string) or 0x00000000 (Sysmon text form).
+    false_positives: Group Policy refreshes that deliberately set a profile off, such as on isolated lab networks, and domain-controller or lab baselines; check the policy source and the writing actor.
+    event: registry
+    detection:
+      key:
+        registry.path|endswith: '\EnableFirewall'
+      scope:
+        registry.key|contains:
+          - 'FirewallPolicy'
+          - 'Policies\Microsoft\WindowsFirewall'
+      data_hex:
+        registry.value|contains: '0x00000000'
+      data_dec:
+        registry.value: '0'
+      condition: key and scope and (data_hex or data_dec)
+  - title: Firewall profile EnableFirewall value name set to zero (value-name form)
+    description: Hunts registry writes to the FirewallPolicy or WindowsFirewall keys where the value name is EnableFirewall and the data is 0. This variant uses the separate value-name field, so it serves KATA (where the key and value name are separate fields) and Elastic; Splunk does not collect the value name and shows not collected. Data is matched as 0 or 0x00000000.
+    false_positives: Same as the path form; intentional profile-off settings by Group Policy on isolated networks.
+    event: registry
+    detection:
+      key:
+        registry.key|contains:
+          - 'FirewallPolicy'
+          - 'WindowsFirewall'
+      name:
+        registry.value_name: 'EnableFirewall'
+      data_hex:
+        registry.value|contains: '0x00000000'
+      data_dec:
+        registry.value: '0'
+      condition: key and name and (data_hex or data_dec)

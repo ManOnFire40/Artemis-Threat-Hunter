@@ -1,0 +1,49 @@
+id: T1547.004
+name: Winlogon Helper DLL
+tactic: Persistence
+detections:
+  - title: Winlogon Shell, Userinit or Notify value set to a non-default payload
+    description: Hunts writes under the Winlogon registry key whose data launches shells, script engines or files from user-writable folders. Winlogon runs the Shell and Userinit values at every logon, so appending a payload to them is a durable persistence method (the default data is explorer.exe and userinit.exe).
+    false_positives: Rare. Some remote-access and kiosk products legitimately replace the Shell value; confirm with the software inventory and the account that made the change.
+    event: registry
+    detection:
+      key:
+        registry.key|contains: '\Microsoft\Windows NT\CurrentVersion\Winlogon'
+      val:
+        registry.value|contains:
+          - 'powershell'
+          - 'cmd.exe'
+          - 'wscript'
+          - 'mshta'
+          - 'rundll32'
+          - 'regsvr32'
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      condition: key and val
+  - title: Command line modifying Winlogon Userinit, Shell or Notify
+    description: Hunts reg.exe and PowerShell changing the Winlogon Userinit, Shell or Notify values. It catches the change from the command line when registry telemetry is missing or when the written value is obscured.
+    false_positives: Image-build and hardening scripts touch Winlogon for legal notice or autologon settings, which do not involve Userinit or Shell; any Userinit/Shell edit warrants review.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\reg.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      key:
+        process.command_line|contains: 'CurrentVersion\Winlogon'
+      val:
+        process.command_line|contains:
+          - 'Userinit'
+          - '/v Shell'
+          - '-Name Shell'
+          - 'Winlogon\Shell'
+          - 'Winlogon\Notify'
+      verb:
+        process.command_line|contains:
+          - ' add '
+          - 'Set-ItemProperty'
+          - 'New-ItemProperty'
+      condition: img and key and val and verb

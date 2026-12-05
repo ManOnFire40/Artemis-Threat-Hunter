@@ -1,0 +1,44 @@
+id: T1070.006
+name: Timestomp
+tactic: Defense Evasion
+detections:
+  - title: PowerShell assigning file timestamps
+    description: Hunts PowerShell scripts that assign CreationTime, LastWriteTime or LastAccessTime on a file object (and a few common timestomping tools by name). Adversaries copy timestamps from legitimate system files so a dropped binary blends into the timeline.
+    false_positives: Build and packaging scripts set timestamps for reproducible output; some backup restores do too. Check the target file location and whether the copy source is a system file.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - '.CreationTime ='
+          - '.LastWriteTime ='
+          - '.LastAccessTime ='
+          - '.CreationTime='
+          - '.LastWriteTime='
+          - '.LastAccessTime='
+          - 'SetCreationTime'
+          - 'SetLastWriteTime'
+      tool:
+        process.command_line|contains:
+          - 'timestomp'
+          - 'SetMACE'
+          - 'NewFileTimeStamp'
+      condition: ps or tool
+  - title: PowerShell script block that modifies file timestamps
+    description: Hunts script-block logs (event 4104) containing assignments to file time properties or the .NET SetCreationTime and SetLastWriteTime methods. It catches timestomping hidden in encoded or file-based scripts that never appear on a command line.
+    false_positives: Legitimate scripts that restore timestamps after file sync; the content can be reviewed directly in the block and tied to the script path.
+    event: script_scan
+    detection:
+      time:
+        script.content|contains:
+          - '.CreationTime ='
+          - '.LastWriteTime ='
+          - '.LastAccessTime ='
+          - '.CreationTime='
+          - '.LastWriteTime='
+          - 'SetCreationTime'
+          - 'SetLastWriteTime'
+          - 'SetLastAccessTime'
+      condition: time

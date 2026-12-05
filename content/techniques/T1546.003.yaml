@@ -1,0 +1,32 @@
+id: T1546.003
+name: Windows Management Instrumentation Event Subscription
+tactic: Persistence
+detections:
+  - title: WMI event consumer created with a command or script action
+    description: Hunts WMI activity that registers CommandLineEventConsumer or ActiveScriptEventConsumer objects. Attackers use permanent subscriptions for fileless persistence that survives reboots.
+    false_positives: Rare in normal operations; some endpoint management and monitoring agents register consumers, so inventory known ones first.
+    event: wmi
+    detection:
+      cons:
+        wmi.consumer_text|contains:
+          - 'CommandLineEventConsumer'
+          - 'ActiveScriptEventConsumer'
+      condition: cons
+  - title: Process creating WMI event filters and consumers via scripting
+    description: Hunts command lines that create __EventFilter, __FilterToConsumerBinding or event consumers through PowerShell, wmic or mofcomp. It catches subscription setup when WMI telemetry is not collected.
+    false_positives: Administrators testing WMI eventing and some vendor installers that compile MOF files; check the MOF path and account.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\wmic.exe'
+          - '\mofcomp.exe'
+      sub:
+        process.command_line|contains:
+          - '__EventFilter'
+          - '__FilterToConsumerBinding'
+          - 'CommandLineEventConsumer'
+          - 'ActiveScriptEventConsumer'
+          - '.mof'
+      condition: img and sub

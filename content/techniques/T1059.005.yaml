@@ -1,0 +1,45 @@
+id: T1059.005
+name: Visual Basic
+tactic: Execution
+detections:
+  - title: wscript or cscript executing a script from a user-writable path
+    description: Hunts Windows Script Host running .vbs, .vbe, .js or .jse files from Temp, Downloads, AppData or ProgramData. Droppers delivered by email or web downloads commonly run this way.
+    false_positives: Some installers and enterprise logon scripts run VBS from temp folders or ProgramData; review the script name and signing before closing.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\wscript.exe'
+          - '\cscript.exe'
+      script:
+        process.command_line|contains:
+          - '.vbs'
+          - '.vbe'
+          - '.js'
+          - '.jse'
+          - '.wsf'
+      path:
+        process.command_line|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\Downloads\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      condition: img and script and path
+  - title: Script host started by an Office application or archive tool
+    description: Hunts wscript or cscript with an Office, mail or archive-utility parent, indicating a macro or opened attachment launching a script payload.
+    false_positives: Macro-enabled templates that call VBS helpers and archive tools opening a script the user double-clicked; verify with the user.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\wscript.exe'
+          - '\cscript.exe'
+      parent:
+        parent.image|endswith:
+          - '\winword.exe'
+          - '\excel.exe'
+          - '\outlook.exe'
+          - '\winrar.exe'
+          - '\7zfm.exe'
+      condition: img and parent

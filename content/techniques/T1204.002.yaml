@@ -1,0 +1,51 @@
+id: T1204.002
+name: Malicious File
+tactic: Execution
+detections:
+  - title: Office application spawning a shell, script host or LOLBin
+    description: Hunts Word, Excel, PowerPoint, Outlook and Publisher launching command interpreters or proxy-execution binaries. This is the standard macro and exploit-document execution chain.
+    false_positives: Documents with legitimate macros that call cmd or PowerShell, and Outlook add-ins that launch helper tools; baseline by document and user.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith:
+          - '\winword.exe'
+          - '\excel.exe'
+          - '\powerpnt.exe'
+          - '\outlook.exe'
+          - '\mspub.exe'
+          - '\msaccess.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+          - '\rundll32.exe'
+          - '\regsvr32.exe'
+          - '\certutil.exe'
+          - '\bitsadmin.exe'
+      condition: parent and child
+  - title: Executable launched from an archive or mounted image opened by the user
+    description: Hunts processes started from a user-writable folder with a double extension or from archive tool parents, which is typical of user-executed lures like invoice.pdf.exe.
+    false_positives: Users running portable tools from zip files or downloaded installers; check the file origin and signature.
+    event: process_start
+    detection:
+      dbl:
+        process.image|endswith:
+          - '.pdf.exe'
+          - '.doc.exe'
+          - '.docx.exe'
+          - '.xls.exe'
+          - '.xlsx.exe'
+          - '.jpg.exe'
+          - '.txt.exe'
+      parent:
+        parent.image|endswith:
+          - '\winrar.exe'
+          - '\7zfm.exe'
+          - '\winzip64.exe'
+      tmp:
+        process.image|contains: '\Temp\'
+      condition: dbl or (parent and tmp)

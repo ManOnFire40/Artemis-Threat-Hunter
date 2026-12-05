@@ -1,0 +1,43 @@
+id: T1087.002
+name: Domain Account Discovery
+tactic: Discovery
+detections:
+  - title: net.exe or dsquery enumerating domain users and privileged groups
+    description: Hunts net user /domain, net group of privileged groups and dsquery/adfind user lookups. Attackers enumerate domain accounts after landing to find high-value targets.
+    false_positives: Helpdesk scripts and logon scripts using net group; focus on non-administrative users and privileged group names such as Domain Admins.
+    event: process_start
+    detection:
+      net:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains:
+          - 'user /domain'
+          - 'group /domain'
+          - 'Domain Admins'
+          - 'Enterprise Admins'
+      ds:
+        process.image|endswith:
+          - '\dsquery.exe'
+          - '\adfind.exe'
+        process.command_line|contains:
+          - 'user'
+          - 'objectcategory'
+      condition: net or ds
+  - title: PowerShell or LDAP-based domain user enumeration
+    description: Hunts PowerShell using Active Directory cmdlets or LDAP searches to list users, as done by BloodHound collectors and PowerView.
+    false_positives: Administrators running Get-ADUser in routine reports and identity management scripts; consider who the user is and the host.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      cmd:
+        process.command_line|contains:
+          - 'Get-ADUser'
+          - 'Get-DomainUser'
+          - 'DirectorySearcher'
+          - 'objectCategory=person'
+          - 'SharpHound'
+      condition: img and cmd

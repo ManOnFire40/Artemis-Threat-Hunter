@@ -1,0 +1,34 @@
+id: T1564.001
+name: Hidden Files and Directories
+tactic: Defense Evasion
+detections:
+  - title: attrib.exe setting hidden and system attributes
+    description: Hunts attrib.exe adding both the hidden (+h) and system (+s) attributes, which keeps a file or directory out of normal Explorer views and dir listings. Malware uses this on dropped payloads and staging folders, and USB worms use it to hide real files behind shortcuts.
+    false_positives: Some installers and legacy applications set hidden+system on their own data folders; also common on USB sticks in user environments. Review the target path and the parent.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\attrib.exe'
+      plus_h:
+        process.command_line|contains:
+          - '+h'
+          - '+H'
+      plus_s:
+        process.command_line|contains:
+          - '+s'
+          - '+S'
+      condition: img and plus_h and plus_s
+  - title: PowerShell setting the Hidden attribute on files or folders
+    description: Hunts PowerShell command lines that set file or directory Attributes to Hidden, or use the Hidden flag with Set-ItemProperty. It is the PowerShell equivalent of attrib +h and avoids simple attrib-based rules.
+    false_positives: Administrative scripts sometimes hide configuration folders; the target path (Temp, ProgramData, Public, a drive root) distinguishes malicious staging.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      attr:
+        process.command_line|contains: 'Attributes'
+      hid:
+        process.command_line|contains: 'Hidden'
+      condition: img and attr and hid

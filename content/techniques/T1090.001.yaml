@@ -1,0 +1,67 @@
+id: T1090.001
+name: Internal Proxy
+tactic: Command and Control
+detections:
+  - title: netsh portproxy rule creation or SOCKS relay tool names
+    description: Hunts command lines naming common pivot tools (chisel, ligolo, revsocks, frpc, 3proxy) and netsh interface portproxy add rules (v4tov4 and v6 variants), which makes a compromised host forward a listening port to another internal address. Operators chain pivot hosts this way so that traffic to the real C2 or an internal target appears to come from a trusted peer.
+    false_positives: Administrators publish services (RDP, SSH to a VM) through portproxy, and Windows Subsystem for Linux or Hyper-V setups use it; review the listen and connect addresses. The tool-name branch is a substring match, so unrelated product names containing frpc or chisel can match; authorized red team infrastructure also uses these tools.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\netsh.exe'
+      proxy:
+        process.command_line|contains|all:
+          - 'portproxy'
+          - 'add'
+      tools:
+        process.command_line|contains:
+          - 'chisel'
+          - 'ligolo'
+          - 'revsocks'
+          - 'frpc'
+          - '3proxy'
+      condition: (img and proxy) or tools
+  - title: PortProxy rule written to the registry
+    description: Hunts registry writes beneath the PortProxy v4tov4 and v6tov4 keys, which store netsh forwarding rules. It confirms a rule exists even if the command was run through a different tool or script.
+    false_positives: Same as the command-line variant; these are rare on most endpoints, but servers hosting forwarded services have stable, known values.
+    event: registry
+    detection:
+      key:
+        registry.key|contains:
+          - 'PortProxy\v4tov4'
+          - 'PortProxy\v6tov4'
+          - 'PortProxy\v4tov6'
+      condition: key
+  - title: SSH or plink reverse and dynamic forwards
+    description: Hunts plink and ssh reverse (-R) and dynamic (-D) forwards used to build an internal relay. Look at the listening port and target host to see which segment the pivot bridges.
+    false_positives: Developers using ssh -R/-D for lab access and authorized red team relays. Every target except Elastic KQL is expected to match case-insensitively (Splunk, QRadar, EQL and ES|QL; KATA case handling unverified), so a lowercase -r or -d followed by a space or a digit (for example ssh -d 1080 or plink -r 8080) can also match; confirm the switch case in the raw command line.
+    event: process_start
+    detection:
+      plink:
+        process.image|endswith:
+          - '\plink.exe'
+          - '\ssh.exe'
+        process.command_line|contains:
+          - ' -R '
+          - ' -R0'
+          - ' -R1'
+          - ' -R2'
+          - ' -R3'
+          - ' -R4'
+          - ' -R5'
+          - ' -R6'
+          - ' -R7'
+          - ' -R8'
+          - ' -R9'
+          - ' -D '
+          - ' -D0'
+          - ' -D1'
+          - ' -D2'
+          - ' -D3'
+          - ' -D4'
+          - ' -D5'
+          - ' -D6'
+          - ' -D7'
+          - ' -D8'
+          - ' -D9'
+      condition: plink

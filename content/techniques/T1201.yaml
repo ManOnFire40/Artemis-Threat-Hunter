@@ -1,0 +1,52 @@
+id: T1201
+name: Password Policy Discovery
+tactic: Discovery
+detections:
+  - title: net accounts used to read the password policy
+    description: Hunts net.exe and net1.exe running the accounts sub-command (matched as net or net1, with or without .exe, followed by accounts), which prints minimum password length, lockout threshold and age for the local machine, or for the domain with /domain. Operators read the lockout threshold before password spraying so they stay below it.
+    false_positives: Administrators and compliance checks run net accounts; help desks check lockout settings. Treat as context and weight it by hits near other discovery commands from the same user.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+      acct:
+        process.command_line|contains:
+          - 'net accounts'
+          - 'net1 accounts'
+          - 'net.exe accounts'
+          - 'net1.exe accounts'
+          - 'NET ACCOUNTS'
+          - 'NET1 ACCOUNTS'
+      condition: img and acct
+  - title: Password policy read through AD cmdlets or LDAP attributes
+    description: Hunts Get-ADDefaultDomainPasswordPolicy, Get-ADFineGrainedPasswordPolicy and Get-DomainPolicy on the command line, and the LDAP policy attributes lockoutThreshold, lockoutDuration, minPwdLength and pwdProperties used with dsquery, ldapsearch or custom LDAP scripts.
+    false_positives: Password-audit tools, identity-governance scripts and administrators checking fine-grained policies; the LDAP attribute names show up in AD health scripts.
+    event: process_start
+    detection:
+      ps:
+        process.command_line|contains:
+          - 'Get-ADDefaultDomainPasswordPolicy'
+          - 'Get-ADFineGrainedPasswordPolicy'
+          - 'Get-DomainPolicy'
+      ldap:
+        process.command_line|contains:
+          - 'lockoutThreshold'
+          - 'lockoutDuration'
+          - 'minPwdLength'
+          - 'pwdProperties'
+      condition: ps or ldap
+  - title: Local security policy exported with secedit
+    description: Hunts secedit.exe /export, which dumps the local security policy (password length, age, lockout) to a text file. Attackers use it to read policy on a host without domain tooling.
+    false_positives: Hardening and benchmark tools (CIS-CAT, Nessus compliance checks, Microsoft baselines) run secedit /export from scheduled jobs; verify the parent and account.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\secedit.exe'
+      exp:
+        process.command_line|contains:
+          - '/export'
+          - '/EXPORT'
+          - '/Export'
+      condition: img and exp

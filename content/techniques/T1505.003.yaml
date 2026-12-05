@@ -1,0 +1,56 @@
+id: T1505.003
+name: Web Shell
+tactic: Persistence
+detections:
+  - title: Web server worker process spawning a shell or reconnaissance tool
+    description: Hunts IIS (w3wp.exe), Apache, Nginx, PHP and Tomcat processes that spawn cmd.exe, PowerShell or common reconnaissance and download tools. A web server rarely needs to start an interactive shell, so this is the classic runtime signature of a web shell (and of exploited web applications).
+    false_positives: Some applications legitimately shell out (backup plugins, PDF generators, deployment hooks) and Tomcat and other Java application servers (matched through java.exe) can launch cmd.exe for maintenance, and any Java process on the host will match this parent branch; baseline per application pool and exclude known commands.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith:
+          - '\w3wp.exe'
+          - '\httpd.exe'
+          - '\nginx.exe'
+          - '\php-cgi.exe'
+          - '\tomcat8.exe'
+          - '\tomcat9.exe'
+          - '\tomcat10.exe'
+          - '\java.exe'
+          - '\javaw.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\whoami.exe'
+          - '\net.exe'
+          - '\net1.exe'
+          - '\certutil.exe'
+          - '\bitsadmin.exe'
+          - '\ipconfig.exe'
+          - '\systeminfo.exe'
+      condition: parent and child
+  - title: Server-side script file created in a web root
+    description: Hunts creation of .aspx, .ashx, .asmx, .asp, .jsp, .jspx, .php and .cshtml files under common web roots. New server-side scripts outside a deployment window are how web shells are dropped after an upload flaw or a stolen credential. Pair it with the process-tree detection to confirm execution.
+    false_positives: Every application deployment, CMS plugin update and developer publish writes these files; restrict to non-deployment hours, non-deployment accounts and servers where the code base is static.
+    event: file_change
+    detection:
+      root:
+        file.full_name|contains:
+          - '\inetpub\wwwroot\'
+          - '\wwwroot\'
+          - '\htdocs\'
+          - '\webapps\'
+          - '\www\html\'
+      ext:
+        file.full_name|endswith:
+          - '.aspx'
+          - '.ashx'
+          - '.asmx'
+          - '.asp'
+          - '.jsp'
+          - '.jspx'
+          - '.php'
+          - '.cshtml'
+      condition: root and ext

@@ -1,0 +1,37 @@
+id: T1218.010
+name: Regsvr32
+tactic: Defense Evasion
+detections:
+  - title: regsvr32 loading a scriptlet from a URL (Squiblydoo)
+    description: Hunts regsvr32.exe using scrobj.dll with a remote or scriptlet resource, which executes scriptlets without registering anything in the registry. Used to fetch and run payloads while bypassing application allowlists.
+    false_positives: Very rare in legitimate use; a few older installers register COM components from network paths but do not use scrobj.dll with a URL.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\regsvr32.exe'
+      scr:
+        process.command_line|contains:
+          - 'scrobj.dll'
+          - '/i:http'
+          - '/i:https'
+          - '.sct'
+      condition: img and scr
+  - title: regsvr32 registering a DLL from a user-writable path or with an unusual extension
+    description: Hunts silent regsvr32 invocations targeting Temp, AppData or Public folders or non-DLL files, a common loader technique after macro or script download.
+    false_positives: Installers registering helper DLLs from their temp extraction folder with /s; check the parent and the DLL signature.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\regsvr32.exe'
+      silent:
+        process.command_line|contains: '/s'
+      path:
+        process.command_line|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+          - '.jpg'
+          - '.txt'
+          - '.dat'
+      condition: img and silent and path

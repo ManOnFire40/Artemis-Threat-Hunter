@@ -1,0 +1,55 @@
+id: T1018
+name: Remote System Discovery
+tactic: Discovery
+detections:
+  - title: Built-in and AD tooling listing hosts and domain controllers
+    description: Hunts net view, nltest /dclist, dsquery and AdFind computer queries, and arp -a host listings. These commands map the neighbourhood and name servers, domain controllers and file servers for the next hop.
+    false_positives: Helpdesk and network administrators use net view and arp routinely; logon scripts may call nltest. Prioritise hits from servers that never run interactive admin commands or from Office and script-host parents.
+    event: process_start
+    detection:
+      net:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains:
+          - 'view'
+      nltest:
+        process.image|endswith: '\nltest.exe'
+        process.command_line|contains:
+          - '/dclist'
+          - '/dsgetdc'
+      ds:
+        process.image|endswith:
+          - '\dsquery.exe'
+          - '\adfind.exe'
+          - '\AdFind.exe'
+        process.command_line|contains:
+          - 'computer'
+          - 'objectcategory=computer'
+      arp:
+        process.image|endswith:
+          - '\arp.exe'
+          - '\ARP.EXE'
+        process.command_line|contains: '-a'
+      condition: net or nltest or ds or arp
+  - title: PowerShell or loop-based host discovery sweeps
+    description: Hunts Get-ADComputer, PowerView Get-NetComputer, Test-Connection sweeps and cmd for /L ping loops that walk an address range. Sweeps are how attackers find reachable hosts when no scanner is present.
+    false_positives: Inventory and monitoring scripts use Get-ADComputer and Test-Connection; for /L ping loops are used by network engineers. Look at the account and whether the sweep targets a whole subnet.
+    event: process_start
+    detection:
+      ps:
+        process.command_line|contains:
+          - 'Get-ADComputer'
+          - 'Get-NetComputer'
+          - 'Get-DomainComputer'
+          - 'Invoke-ShareFinder'
+          - 'Invoke-Portscan'
+      pingloop:
+        process.command_line|contains|all:
+          - 'for /L'
+          - 'ping'
+      pingloop2:
+        process.command_line|contains|all:
+          - 'for /l'
+          - 'ping'
+      condition: ps or pingloop or pingloop2

@@ -1,0 +1,38 @@
+id: T1218.002
+name: Control Panel
+tactic: Defense Evasion
+detections:
+  - title: control.exe or rundll32 loading a CPL file from a user-writable path
+    description: Hunts control.exe and rundll32 Control_RunDLL executing .cpl files from Temp, Downloads, AppData, ProgramData or Public. A .cpl is a DLL, so it is executed as native code inside a signed Microsoft process. Attackers deliver CPL payloads through phishing archives.
+    false_positives: Vendor control-panel applets (audio, GPU and printer tools) sit in System32 or Program Files and are not matched; user-installed hardware utilities that unpack to Temp during setup can match once.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\control.exe'
+          - '\rundll32.exe'
+      cpl:
+        process.command_line|contains: '.cpl'
+      path:
+        process.command_line|contains:
+          - '\Temp\'
+          - '\Downloads\'
+          - '\AppData\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+          - ' \\'
+      condition: img and cpl and path
+  - title: CPL file created in a user-writable folder
+    description: Hunts creation of .cpl files in Temp, Downloads, AppData or Public. Genuine control-panel applets are installed under Windows or Program Files; one landing in a user folder is typically a payload staged for execution through control.exe.
+    false_positives: Rare. Hardware-driver installers may unpack applets to Temp; correlate with the installer process and signer.
+    event: file_change
+    detection:
+      path:
+        file.full_name|contains:
+          - '\Temp\'
+          - '\Downloads\'
+          - '\AppData\'
+          - '\Users\Public\'
+      ext:
+        file.full_name|endswith: '.cpl'
+      condition: path and ext

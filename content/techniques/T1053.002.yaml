@@ -1,0 +1,32 @@
+id: T1053.002
+name: At
+tactic: Execution
+detections:
+  - title: at.exe scheduling a command
+    description: Hunts at.exe invocations that schedule commands, particularly against a remote computer (\\host) or with /interactive. The legacy At service is deprecated, so any use is uncommon and was historically used for remote execution and persistence.
+    false_positives: Very rare on modern Windows (the command is removed or disabled on recent builds); old maintenance scripts on legacy servers may still call it. Calls that only list jobs (bare at) are not matched.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\at.exe'
+      sched:
+        process.command_line|contains:
+          - 'cmd'
+          - 'powershell'
+          - '.bat'
+          - '.exe'
+          - '.vbs'
+          - '/interactive'
+          - '/every'
+          - '/next'
+      condition: img and sched
+  - title: Legacy .job file written to the Windows Tasks folder
+    description: Hunts creation of .job files under C:\Windows\Tasks, the store used by At and legacy Task Scheduler 1.0 jobs. A new .job file means a task was registered through the compatibility path, which is unusual outside very old software.
+    false_positives: Legacy applications and some backup or antivirus products still register .job tasks; validate the creating process in the process tree and the task contents.
+    event: file_change
+    detection:
+      path:
+        file.full_name|contains: '\Windows\Tasks\'
+      ext:
+        file.full_name|endswith: '.job'
+      condition: path and ext

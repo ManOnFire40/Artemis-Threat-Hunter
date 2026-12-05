@@ -1,0 +1,40 @@
+id: T1556.002
+name: Password Filter DLL
+tactic: Credential Access
+detections:
+  - title: Notification Packages value changed under Lsa (registry path form)
+    description: Hunts registry writes whose full path ends in Lsa\Notification Packages. LSASS loads every DLL listed there as a password filter and hands it plaintext passwords at each password change, so a malicious entry harvests credentials. It serves Splunk (Sysmon TargetObject) and Elastic, where the path includes the value name.
+    false_positives: Legitimate password-policy and self-service password-reset products (for example Azure AD Password Protection, Specops, Anixis) register a filter DLL; the default entries are scecli and rassfm. Confirm the DLL name, signer and the install ticket.
+    event: registry
+    detection:
+      key:
+        registry.path|endswith: '\Lsa\Notification Packages'
+      condition: key
+  - title: Notification Packages value name written under Lsa (value-name form)
+    description: Hunts writes where the registry value name is Notification Packages under an Lsa key. It uses the separate value-name field, so it serves KATA and Elastic; Splunk does not collect the value name and shows not collected (the path form covers Splunk).
+    false_positives: Same as the path form; password-filter product installs and removals.
+    event: registry
+    detection:
+      key:
+        registry.key|contains: '\Control\Lsa'
+      name:
+        registry.value_name: 'Notification Packages'
+      condition: key and name
+  - title: Command line setting Notification Packages
+    description: Hunts reg.exe and PowerShell adding or setting a Notification Packages value. It covers hosts where registry events are not collected and attacker tooling that edits the value by script on domain controllers.
+    false_positives: Password-filter product installers run script versions of the registry change; rare otherwise. Confirm that the DLL named is a vendor-signed product.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\reg.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      key:
+        process.command_line|contains: 'Notification Packages'
+      verb:
+        process.command_line|contains:
+          - ' add '
+          - 'Set-ItemProperty'
+          - 'New-ItemProperty'
+      condition: img and key and verb

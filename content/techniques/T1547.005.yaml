@@ -1,0 +1,45 @@
+id: T1547.005
+name: Security Support Provider
+tactic: Persistence
+detections:
+  - title: Security Packages value changed under Lsa (registry path form)
+    description: Hunts registry writes whose full path ends in Lsa\Security Packages or Lsa\OSConfig\Security Packages. LSASS loads every DLL named there as a security support provider, so a new entry gives code execution inside LSASS and credential capture at each logon. It serves Splunk (Sysmon TargetObject) and Elastic, where the path includes the value name.
+    false_positives: Windows features and a few security products (smart-card, third-party SSO/credential providers) register an SSP; the default data is the Windows set (kerberos, msv1_0, schannel, wdigest, tspkg, pku2u). Review the DLL name added against that list; the registry data is not filtered here.
+    event: registry
+    detection:
+      key:
+        registry.path|endswith:
+          - '\Lsa\Security Packages'
+          - '\Lsa\OSConfig\Security Packages'
+      condition: key
+  - title: Security Packages value name written under Lsa (value-name form)
+    description: Hunts writes where the registry value name is Security Packages under an Lsa key. It uses the separate value-name field, so it serves KATA and Elastic; Splunk does not collect the value name and shows not collected (the path form covers Splunk).
+    false_positives: Same as the path form; vendor SSP installers and OS feature updates.
+    event: registry
+    detection:
+      key:
+        registry.key|contains: '\Control\Lsa'
+      name:
+        registry.value_name: 'Security Packages'
+      condition: key and name
+  - title: Mimikatz memssp or mimilib, and command-line edits of Security Packages
+    description: Hunts command lines naming misc::memssp or mimilib (Mimikatz SSP injection and its registered SSP DLL), and reg or PowerShell adding or setting a Security Packages value. memssp patches LSASS in memory with no registry change, so the command-line indicator is the only trace in that variant.
+    false_positives: Mimikatz names appear in penetration tests and security-training labs; reg or PowerShell edits of Security Packages are very rare outside vendor installers.
+    event: process_start
+    detection:
+      mimi:
+        process.command_line|contains:
+          - 'misc::memssp'
+          - 'mimilib'
+      reg:
+        process.image|endswith:
+          - '\reg.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains: 'Security Packages'
+      verb:
+        process.command_line|contains:
+          - ' add '
+          - 'Set-ItemProperty'
+          - 'New-ItemProperty'
+      condition: mimi or (reg and verb)

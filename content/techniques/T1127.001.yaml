@@ -1,0 +1,56 @@
+id: T1127.001
+name: MSBuild
+tactic: Defense Evasion
+detections:
+  - title: MSBuild launched by Office, a script host or a remote-execution parent
+    description: Hunts MSBuild.exe started by Office, script hosts, mshta or WMI. MSBuild compiles and runs inline C# tasks from a project file with no separate executable written, so attackers use it to execute shellcode and loaders under a signed .NET binary.
+    false_positives: Build servers invoke MSBuild from CI agents, which are not matched here; interactive developer parents (devenv, cmd, PowerShell) are excluded by design. Check unusual management tools that call MSBuild.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\MSBuild.exe'
+      parent:
+        parent.image|endswith:
+          - '\WINWORD.EXE'
+          - '\EXCEL.EXE'
+          - '\POWERPNT.EXE'
+          - '\OUTLOOK.EXE'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+          - '\WmiPrvSE.exe'
+      condition: img and parent
+  - title: MSBuild compiling a project file from a user-writable folder
+    description: Hunts MSBuild.exe taking a .xml, .proj, .csproj or .targets project from Temp, Downloads, AppData, ProgramData or Public. Legitimate builds read project files from source-control working directories, not from these locations.
+    false_positives: Developers who keep a working copy under Downloads or AppData build from there; installers for developer tools run MSBuild against Temp projects. Confirm host role.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\MSBuild.exe'
+      path:
+        process.command_line|contains:
+          - '\Temp\'
+          - '\Downloads\'
+          - '\AppData\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      proj:
+        process.command_line|contains:
+          - '.xml'
+          - '.proj'
+          - '.csproj'
+          - '.targets'
+      condition: img and path and proj
+  - title: MSBuild making outbound web connections
+    description: Hunts network connections to ports 80, 443 and 8080 from MSBuild.exe. A build tool reaching out over HTTP(S) on a non-build host indicates a payload using MSBuild as its network client (reverse shells and stagers).
+    false_positives: Build agents restoring NuGet packages connect on 443 from MSBuild, so exclude build servers and developer workstations. Visual Studio installers can also trigger it.
+    event: network
+    detection:
+      act:
+        actor.image|endswith: '\MSBuild.exe'
+      port:
+        net.remote_port:
+          - '80'
+          - '443'
+          - '8080'
+      condition: act and port

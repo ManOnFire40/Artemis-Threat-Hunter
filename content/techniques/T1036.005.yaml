@@ -1,0 +1,48 @@
+id: T1036.005
+name: Match Legitimate Name or Location
+tactic: Defense Evasion
+detections:
+  - title: System binary name running from outside System32 or SysWOW64
+    description: Hunts well-known Windows process names (svchost, lsass, csrss and others) executing from folders other than their genuine location. Malware names itself after these processes to hide in process lists.
+    false_positives: Windows Sandbox and WinSxS component servicing run copies from WinSxS; side-by-side and portable app packaging may also match, so exclude \Windows\WinSxS\.
+    event: process_start
+    detection:
+      name:
+        process.image|endswith:
+          - '\svchost.exe'
+          - '\lsass.exe'
+          - '\csrss.exe'
+          - '\services.exe'
+          - '\smss.exe'
+          - '\winlogon.exe'
+          - '\wininit.exe'
+          - '\taskhost.exe'
+          - '\taskhostw.exe'
+          - '\spoolsv.exe'
+      filter_sys:
+        process.image|startswith:
+          - 'C:\Windows\System32\'
+          - 'C:\Windows\SysWOW64\'
+          - 'C:\Windows\WinSxS\'
+      condition: name and not filter_sys
+  - title: Lookalike system binary names launched from user-writable locations
+    description: Hunts executables named like Windows utilities that run from Temp, AppData, Public or ProgramData folders. It targets copies of cmd, powershell and rundll32 renamed or dropped into user space.
+    false_positives: Portable administrative tools unpacked by users (for example a copy of powershell in a toolbox folder); verify the file hash and signature.
+    event: process_start
+    detection:
+      name:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\rundll32.exe'
+          - '\conhost.exe'
+          - '\explorer.exe'
+          - '\dllhost.exe'
+          - '\RuntimeBroker.exe'
+      path:
+        process.image|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\Users\Public\'
+          - '\ProgramData\'
+      condition: name and path

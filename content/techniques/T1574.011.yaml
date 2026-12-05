@@ -1,0 +1,52 @@
+id: T1574.011
+name: Services Registry Permissions Weakness
+tactic: Persistence
+detections:
+  - title: Service ImagePath or FailureCommand registry value pointing to a shell or user-writable path
+    description: Hunts writes under CurrentControlSet\Services whose data launches a shell, script engine or file in Temp, AppData, ProgramData or Public. When a service key has weak ACLs, a low-privileged user can rewrite ImagePath and gain SYSTEM at the next service start. This is a registry-path proxy that does not read the ACL itself, so confirm key permissions separately.
+    false_positives: Installers register services under Program Files, not these paths, but some per-machine tools run from ProgramData; Windows Defender platform updates rewrite its ImagePath under the ProgramData Windows Defender Platform folder each month and are excluded here; other updaters rewriting their own ImagePath can match, so confirm the service and the writing account.
+    event: registry
+    detection:
+      key:
+        registry.key|contains: '\CurrentControlSet\Services\'
+      val:
+        registry.value|contains:
+          - 'cmd.exe'
+          - 'cmd /c'
+          - 'powershell'
+          - 'mshta'
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      filter_defender:
+        registry.value|contains: '\Windows Defender\Platform\'
+      condition: key and val and not filter_defender
+  - title: Command line changing a service binary path or its registry ImagePath
+    description: Hunts sc.exe config with binPath and reg.exe or PowerShell setting a service ImagePath. Rewriting an existing service to run attacker code is the exploitation step for weak service registry permissions and unquoted or writable service paths.
+    false_positives: Administrators reconfigure services with sc config, and some deployment tools change binPath after upgrades; focus on targets outside Program Files and Windows.
+    event: process_start
+    detection:
+      sc:
+        process.image|endswith: '\sc.exe'
+        process.command_line|contains|all:
+          - 'config'
+        process.command_line|contains:
+          - 'binpath'
+          - 'binPath'
+          - 'BinPath'
+          - 'BINPATH'
+      reg:
+        process.image|endswith:
+          - '\reg.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains|all:
+          - 'CurrentControlSet\Services'
+          - 'ImagePath'
+      verb:
+        process.command_line|contains:
+          - ' add '
+          - 'Set-ItemProperty'
+          - 'New-ItemProperty'
+      condition: sc or (reg and verb)

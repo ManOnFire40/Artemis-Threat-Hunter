@@ -1,0 +1,43 @@
+id: T1003.004
+name: LSA Secrets
+tactic: Credential Access
+detections:
+  - title: reg.exe saving the SECURITY or SYSTEM registry hive
+    description: Hunts reg save or reg export against HKLM\SECURITY and HKLM\SYSTEM. LSA secrets (service account passwords, cached machine keys, DPAPI backup keys) live in the SECURITY hive and are decrypted with the boot key from SYSTEM, so a saved pair of hives is an offline credential dump.
+    false_positives: Backup and imaging tools and some forensic collectors save hives; reg save of SYSTEM alone is occasionally part of troubleshooting, and the HKLM\SYSTEM match is a substring so routine exports of SYSTEM subkeys (for example reg export HKLM\SYSTEM\CurrentControlSet\Services) also match. Pairing SECURITY with SYSTEM or SAM is the strong signal.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\reg.exe'
+      verb:
+        process.command_line|contains:
+          - ' save '
+          - ' export '
+          - ' SAVE '
+      hive:
+        process.command_line|contains:
+          - 'HKLM\SECURITY'
+          - 'HKLM\Security'
+          - 'hklm\security'
+          - 'HKLM\SYSTEM'
+          - 'hklm\system'
+          - 'HKEY_LOCAL_MACHINE\SECURITY'
+          - 'HKEY_LOCAL_MACHINE\Security'
+          - 'HKEY_LOCAL_MACHINE\SYSTEM'
+      condition: img and verb and hive
+  - title: Credential tooling extracting LSA secrets
+    description: Hunts Mimikatz lsadump::secrets and lsadump::cache, Impacket secretsdump and CrackMapExec --lsa (lsadump::sam is the SAM hive, covered by T1003.002) by their characteristic command-line switches for dumping LSA secrets and cached domain logons. It complements the reg.exe hunt for tools that read the hive through the registry API instead of saving it.
+    false_positives: Penetration test and red team activity; authorized assessments should be allow-listed by host and operator account.
+    event: process_start
+    detection:
+      mimi:
+        process.command_line|contains:
+          - 'lsadump::secrets'
+          - 'lsadump::cache'
+      impacket:
+        process.command_line|contains:
+          - 'secretsdump'
+          - 'LSASecrets'
+      cme:
+        process.command_line|contains: '--lsa'
+      condition: mimi or impacket or cme

@@ -1,0 +1,40 @@
+id: T1550.002
+name: Pass the Hash
+tactic: Lateral Movement
+detections:
+  - title: NewCredentials logon (type 9)
+    description: Hunts Security event 4624 with logon type 9 (NewCredentials). Mimikatz sekurlsa::pth and other pass-the-hash tools start a process with a type 9 logon whose network credentials are the stolen hash. The vocabulary has no logon-process or authentication-package field, so this is a proxy; in the raw event look for LogonProcess seclogo with AuthenticationPackage Negotiate and a source of the local host.
+    false_positives: runas /netonly, some admin tools and scheduled tasks use type 9 legitimately. Many hosts show it regularly for the same accounts; look for first-seen accounts, privileged accounts and subsequent network logons to other hosts.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '4624'
+      lt:
+        winlog.logon_type: '9'
+      condition: evt and lt
+  - title: Remote network logons by the built-in Administrator account
+    description: Hunts 4624 network logons (type 3) for the account Administrator. Hash reuse is most effective with a shared local administrator password hash across hosts, so a network logon by the RID-500 account across many servers is a classic pass-the-hash path. Combine with the NTLM authentication package in the raw event to confirm; the vocabulary cannot filter on it.
+    false_positives: Remote administration, backup and legacy scripts still use the built-in Administrator account. If LAPS is deployed the account should be rare. The match is on the literal name Administrator, so a renamed or localized RID-500 account (for example Administrateur) is missed; add your own account names.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '4624'
+      lt:
+        winlog.logon_type: '3'
+      acct:
+        winlog.target_user: 'Administrator'
+      condition: evt and lt and acct
+  - title: Pass-the-hash tooling on the command line
+    description: Hunts Mimikatz sekurlsa::pth, Invoke-TheHash, Impacket-style -hashes switches and CrackMapExec NTLM hash arguments. These tools take an NT hash instead of a password to authenticate over SMB, WMI or WinRM.
+    false_positives: Authorized penetration testing. The -hashes string can appear in unrelated tooling documentation, but rarely in an executed command line.
+    event: process_start
+    detection:
+      tools:
+        process.command_line|contains:
+          - 'sekurlsa::pth'
+          - 'Invoke-TheHash'
+          - 'Invoke-SMBExec'
+          - 'Invoke-WMIExec'
+          - '-hashes'
+          - 'pth-winexe'
+      condition: tools

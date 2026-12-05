@@ -1,0 +1,57 @@
+id: T1021.003
+name: Distributed Component Object Model
+tactic: Lateral Movement
+detections:
+  - title: PowerShell instantiating remote DCOM objects used for execution
+    description: Hunts PowerShell that creates MMC20.Application, ShellWindows, ShellBrowserWindow or Excel.Application COM objects through GetTypeFromProgID or GetTypeFromCLSID with a computer name. These objects expose methods (ExecuteShellCommand, Navigate, DDEInitiate) that run commands on a remote host over DCOM without a service or scheduled task.
+    false_positives: Local automation of Excel or the shell through COM is common in admin and Office scripts; the remote form passes a hostname or IP as the second argument to GetTypeFromProgID.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      com:
+        process.command_line|contains:
+          - 'MMC20.Application'
+          - 'ShellWindows'
+          - 'ShellBrowserWindow'
+          - 'Excel.Application'
+          - '9BA05972-F6A8-11CF-A442-00A0C90A8F39'
+      activator:
+        process.command_line|contains:
+          - 'GetTypeFromProgID'
+          - 'GetTypeFromCLSID'
+          - 'CreateInstance'
+      condition: img and com and activator
+  - title: Shell or script engine started by an MMC launched for DCOM
+    description: Hunts cmd, PowerShell and other interpreters whose parent is mmc.exe started with -Embedding. A DCOM launch of MMC20.Application runs ExecuteShellCommand inside that mmc.exe, so the child shell appears under it on the target.
+    false_positives: Admins launching a command prompt from some MMC snap-ins (Computer Management tasks, custom consoles) produce the same parent chain; those are interactive and have no -Embedding argument on the parent.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith: '\mmc.exe'
+        parent.command_line|contains:
+          - '-Embedding'
+          - '/Embedding'
+          - '-embedding'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+      condition: parent and child
+  - title: Impacket dcomexec and wmiexec output redirection pattern
+    description: Hunts the semi-interactive shell pattern Impacket dcomexec and wmiexec use - cmd.exe /Q /c with output redirected to a hidden file on the ADMIN$ share through the loopback address. Because the command writes to \\127.0.0.1\ADMIN$\__ the pattern identifies the tool family regardless of which DCOM or WMI object delivered it.
+    false_positives: Essentially none in a managed fleet; the string is the tool default and only changes if the operator edits the source.
+    event: process_start
+    detection:
+      cmd:
+        process.command_line|contains|all:
+          - '127.0.0.1'
+          - 'ADMIN$'
+          - '2>&1'
+      condition: cmd

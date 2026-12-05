@@ -1,0 +1,57 @@
+id: T1218.003
+name: CMSTP
+tactic: Defense Evasion
+detections:
+  - title: cmstp.exe installing an INF silently
+    description: Hunts cmstp.exe with the silent (/s), no-shortcut (/ni) or auto-elevate (/au) switches and an .inf file. A crafted INF runs arbitrary commands or loads a scriptlet from a URL, and the /au route bypasses UAC through an auto-elevated COM object.
+    false_positives: Legitimate Connection Manager profile installs are rare today; VPN profile deployments that still use CMSTP appear from a known deployment tool with a vendor INF in Program Files.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\cmstp.exe'
+      inf:
+        process.command_line|contains: '.inf'
+      mode:
+        process.command_line|contains:
+          - '/s '
+          - '/ni'
+          - '/au'
+          - '-s '
+          - '-ni'
+          - '-au'
+      condition: img and inf and mode
+  - title: cmstp.exe using an INF from Temp, AppData, a URL or a share
+    description: Hunts cmstp.exe pointed at an INF file in a user-writable path or on a remote location. The INF is attacker-controlled content, so its origin matters more than the switches.
+    false_positives: Administrators occasionally stage connection profile INFs on shares; confirm the source and the INF contents.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\cmstp.exe'
+      path:
+        process.command_line|contains:
+          - '\Temp\'
+          - '\AppData\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+          - '\Downloads\'
+          - 'http://'
+          - 'https://'
+          - ' \\'
+      condition: img and path
+  - title: Shell or script host spawned by cmstp.exe
+    description: Hunts cmd, PowerShell, rundll32, mshta and regsvr32 launched as children of cmstp.exe, the outcome of a malicious INF running a command or UAC-bypass handoff.
+    false_positives: Practically none; the legitimate installer does not spawn shells.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith: '\cmstp.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\rundll32.exe'
+          - '\mshta.exe'
+          - '\regsvr32.exe'
+          - '\wscript.exe'
+      condition: parent and child

@@ -1,0 +1,40 @@
+id: T1490
+name: Inhibit System Recovery
+tactic: Impact
+detections:
+  - title: Shadow copy deletion or resizing
+    description: Hunts vssadmin, wmic and PowerShell commands that delete shadow copies. This is a hallmark of ransomware preparing an unrecoverable encryption run.
+    false_positives: Backup software cleaning old snapshots and storage administrators freeing disk space; typically through a known backup service account.
+    event: process_start
+    detection:
+      vss:
+        process.image|endswith: '\vssadmin.exe'
+        process.command_line|contains:
+          - 'delete shadows'
+          - 'resize shadowstorage'
+      wmic:
+        process.image|endswith: '\wmic.exe'
+        process.command_line|contains|all:
+          - 'shadowcopy'
+          - 'delete'
+      ps:
+        process.command_line|contains|all:
+          - 'Win32_ShadowCopy'
+          - 'Delete'
+      condition: vss or wmic or ps
+  - title: Recovery disabled through bcdedit or wbadmin
+    description: Hunts bcdedit changes that ignore boot failures or disable recovery, and wbadmin deleting backups or system state.
+    false_positives: Rare outside imaging and some OS deployment workflows; verify with the change record.
+    event: process_start
+    detection:
+      bcd:
+        process.image|endswith: '\bcdedit.exe'
+        process.command_line|contains:
+          - 'recoveryenabled no'
+          - 'bootstatuspolicy ignoreallfailures'
+      wb:
+        process.image|endswith: '\wbadmin.exe'
+        process.command_line|contains:
+          - 'delete catalog'
+          - 'delete systemstatebackup'
+      condition: bcd or wb

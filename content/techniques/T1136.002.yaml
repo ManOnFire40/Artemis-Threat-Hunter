@@ -1,0 +1,53 @@
+id: T1136.002
+name: Domain Account
+tactic: Persistence
+detections:
+  - title: Domain user account created (Security 4720)
+    description: Hunts Security event 4720 where the creator is not a machine account. A new domain account created outside the identity-management process is a classic backdoor, particularly when the name imitates a service or admin account. The event is logged on the machine where the account is created; on a domain controller it is a domain account, on any other host it is a local account (T1136.001), so scope the hunt to domain controller host names. Pivot to the raw event for group membership and creation time.
+    false_positives: HR onboarding, identity-management platforms and help-desk staff create accounts constantly. Baseline the creating accounts and look for creators who are not in those groups, off-hours creation and look-alike names.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '4720'
+      filter_machine:
+        winlog.subject_user|endswith: '$'
+      condition: evt and not filter_machine
+  - title: Domain account created from the command line or PowerShell
+    description: Hunts net user with /add and /domain, dsadd user, and New-ADUser. This is the process-side view of the same behaviour and shows the operator host, which 4720 on the domain controller does not.
+    false_positives: Admin and onboarding scripts use New-ADUser and dsadd; lab domains see a lot of these. Review the host (admin workstation or not) and the new account's name.
+    event: process_start
+    detection:
+      net:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains:
+          - ' user '
+          - ' USER '
+      add:
+        process.command_line|contains:
+          - '/add'
+          - '/ADD'
+      dom:
+        process.command_line|contains:
+          - '/domain'
+          - '/DOMAIN'
+      ds:
+        process.image|endswith: '\dsadd.exe'
+        process.command_line|contains: ' user '
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains: 'New-ADUser'
+      condition: (net and add and dom) or ds or ps
+  - title: Disabled domain account re-enabled (Security 4722)
+    description: Hunts Security event 4722 where the enabler is not a machine account. This is included here, rather than only under T1098, because re-enabling is the quiet alternative to creating a new account. Re-enabling a dormant or previously disabled account gives an intruder an identity that looks established and avoids a creation event.
+    false_positives: Rehires, returning contractors and leave-of-absence processes re-enable accounts; seasonal-worker accounts too. Check the account's last logon age and the enabling operator.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '4722'
+      filter_machine:
+        winlog.subject_user|endswith: '$'
+      condition: evt and not filter_machine

@@ -1,0 +1,40 @@
+id: T1564.004
+name: NTFS File Attributes
+tactic: Defense Evasion
+detections:
+  - title: Command line creating or reading an NTFS alternate data stream
+    description: Hunts command lines that write streams with PowerShell -Stream parameters, address the :$DATA stream, or use cmd redirection into a file stream. Alternate data streams hide payloads and tools inside an innocuous file that shows no size change in directory listings.
+    false_positives: Some backup and security tools, and PowerShell scripts that remove the Zone.Identifier stream (Unblock-File, Remove-Item -Stream), touch ADS; Zone.Identifier handling is the main benign source.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains: '-Stream'
+      data:
+        process.command_line|contains: ':$DATA'
+      filter_zone:
+        process.command_line|contains: 'Zone.Identifier'
+      condition: (ps or data) and not filter_zone
+  - title: Script host or LOLBin executing content from an alternate data stream
+    description: Hunts wscript, cscript, mshta, rundll32 and wmic command lines in which a file name carries a stream suffix (a colon after the extension, as in notes.txt:payload). This pattern executes code hidden inside an ADS without writing a standalone file.
+    false_positives: Rare; a colon after a data-like extension can appear in some error-logging scripts, but rarely in these binaries' command lines.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+          - '\rundll32.exe'
+          - '\wmic.exe'
+      ads:
+        process.command_line|contains:
+          - '.txt:'
+          - '.log:'
+          - '.jpg:'
+          - '.png:'
+          - '.doc:'
+          - '.dat:'
+      condition: img and ads

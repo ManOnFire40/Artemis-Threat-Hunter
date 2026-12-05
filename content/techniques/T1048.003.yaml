@@ -1,0 +1,76 @@
+id: T1048.003
+name: Exfiltration Over Unencrypted Non-C2 Protocol
+tactic: Exfiltration
+detections:
+  - title: FTP, TFTP or curl FTP upload from the command line
+    description: Hunts ftp.exe in script mode (-s:), tftp.exe put, and curl FTP uploads. Plain FTP and TFTP are still used to push staged data to attacker infrastructure because the clients are built in or trivially dropped.
+    false_positives: Legacy business transfers, network device config backups and some managed file-transfer jobs use FTP; compare destinations with the known partner list.
+    event: process_start
+    detection:
+      ftp:
+        process.image|endswith: '\ftp.exe'
+        process.command_line|contains:
+          - ' -s:'
+          - ' /s:'
+      tftp:
+        process.image|endswith:
+          - '\tftp.exe'
+          - '\TFTP.EXE'
+        process.command_line|contains:
+          - ' put '
+          - ' PUT '
+      curl:
+        process.image|endswith: '\curl.exe'
+        process.command_line|contains|all:
+          - 'ftp://'
+          - ' -T '
+      condition: ftp or tftp or curl
+  - title: WebClient or Invoke-RestMethod uploading over plain HTTP
+    description: Hunts PowerShell using System.Net.WebClient UploadFile, UploadString or UploadData, or Invoke-WebRequest and Invoke-RestMethod with -InFile, to an http:// destination. Unencrypted web posts avoid TLS inspection issues when the operator controls the receiver.
+    false_positives: Internal tools posting to plain-HTTP internal services; filter on destinations outside your address space and check for staged archives as the source.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      up:
+        process.command_line|contains:
+          - 'UploadFile'
+          - 'UploadString'
+          - 'UploadData'
+          - '-InFile'
+      http:
+        process.command_line|contains: 'http://'
+      condition: ps and up and http
+  - title: Outbound FTP or TFTP connection to a non-private address
+    description: Hunts connections to ports 21 and 69 whose destination is outside RFC1918 space. The acting process is not used, so it also catches third-party FTP clients; confirm the process in the event.
+    false_positives: Business FTP to external partners, software vendors and OS patch mirrors; baseline by destination. The private-range filter covers only IPv4 RFC1918 and loopback, so IPv6 destinations and 100.64.0.0/10 (carrier-grade NAT) addresses are not excluded and need separate handling.
+    event: network
+    detection:
+      port:
+        net.remote_port:
+          - '21'
+          - '69'
+      filter_internal:
+        net.remote_ip|startswith:
+          - '10.'
+          - '192.168.'
+          - '127.'
+          - '172.16.'
+          - '172.17.'
+          - '172.18.'
+          - '172.19.'
+          - '172.20.'
+          - '172.21.'
+          - '172.22.'
+          - '172.23.'
+          - '172.24.'
+          - '172.25.'
+          - '172.26.'
+          - '172.27.'
+          - '172.28.'
+          - '172.29.'
+          - '172.30.'
+          - '172.31.'
+      condition: port and not filter_internal

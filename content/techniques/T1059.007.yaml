@@ -1,0 +1,58 @@
+id: T1059.007
+name: JavaScript
+tactic: Execution
+detections:
+  - title: Windows Script Host running JScript from a user-writable folder or with an explicit JScript engine
+    description: Hunts wscript.exe and cscript.exe launching .js or .jse files from Temp, AppData, Downloads or Public, or forcing the JScript engine with //E:jscript. Malicious JScript droppers (including those delivered in ZIP archives) execute this way and then fetch the real payload.
+    false_positives: Legitimate logon scripts normally run from network shares or Program Files; a few installers and admin tools use JScript from Temp, so check the script owner and age.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\wscript.exe'
+          - '\cscript.exe'
+      js:
+        process.command_line|contains:
+          - '.js'
+          - '.jse'
+          - 'jscript'
+      path:
+        process.command_line|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\Downloads\'
+          - '\Users\Public\'
+          - '\ProgramData\'
+      engine:
+        process.command_line|contains:
+          - '//E:jscript'
+          - '//e:jscript'
+          - '//E:JScript'
+      condition: img and ((js and path) or engine)
+  - title: Script host or Node.js spawned by Office, a browser or an archive tool
+    description: Hunts wscript, cscript and node.exe started from Office applications, browsers or archivers, or Node.js running inline code with child_process. Malicious documents and downloaded archives hand off to JavaScript runtimes as a second stage, and Node.js is increasingly used for loaders and backdoors.
+    false_positives: Developers run node.exe from terminals and IDEs; browser-launched wscript is rare, but some web-based installers and VPN clients invoke script hosts from the browser.
+    event: process_start
+    detection:
+      host:
+        process.image|endswith:
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\node.exe'
+      parent:
+        parent.image|endswith:
+          - '\WINWORD.EXE'
+          - '\EXCEL.EXE'
+          - '\POWERPNT.EXE'
+          - '\OUTLOOK.EXE'
+          - '\chrome.exe'
+          - '\msedge.exe'
+          - '\firefox.exe'
+          - '\7zFM.exe'
+          - '\WinRAR.exe'
+      nodeinline:
+        process.image|endswith: '\node.exe'
+        process.command_line|contains:
+          - ' -e '
+          - 'child_process'
+      condition: (host and parent) or nodeinline

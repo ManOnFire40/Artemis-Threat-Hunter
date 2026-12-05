@@ -1,0 +1,71 @@
+id: T1137.001
+name: Office Template Macros
+tactic: Persistence
+detections:
+  - title: Normal.dotm or XLSTART file written by a process other than Office
+    description: Hunts creation or change of the global Word template Normal.dotm or files in the Excel XLSTART folder by a non-Office process (needs the acting process, so it shows not collected on KATA; the STARTUP-folder detection below covers KATA). Macros in these files load every time Word or Excel starts, so a script or dropper modifying them is persistence rather than ordinary editing.
+    false_positives: Backup, sync and profile-roaming agents copy these files (OneDrive, roaming-profile tools); IT-managed template deployment also writes Normal.dotm. Review the actor and exclude known management tools.
+    event: file_change
+    detection:
+      tpl:
+        file.full_name|endswith: '\Microsoft\Templates\Normal.dotm'
+      xl:
+        file.full_name|contains: '\Microsoft\Excel\XLSTART\'
+      filter_office:
+        actor.image|endswith:
+          - '\WINWORD.EXE'
+          - '\EXCEL.EXE'
+          - '\POWERPNT.EXE'
+          - '\OneDrive.exe'
+      condition: (tpl or xl) and not filter_office
+  - title: Office macro security setting weakened (registry path form)
+    description: Hunts registry writes whose full path (including the value name) ends in AccessVBOM or VBAWarnings under an Office key. Attackers enable programmatic VBA access so macros run without a prompt. It serves Splunk (Sysmon TargetObject) and Elastic; KATA and QRadar do not collect the full path, so the value-name form below serves them.
+    false_positives: Power users and IT policy set trusted locations and macro settings; Group Policy writes under Policies are common. Filter known administrative actors and look for per-user changes outside policy.
+    event: registry
+    detection:
+      key:
+        registry.path|endswith:
+          - '\Security\AccessVBOM'
+          - '\Security\VBAWarnings'
+      office:
+        registry.key|contains: '\Office\'
+      condition: key and office
+  - title: Office Trusted Locations changed
+    description: Hunts registry writes under an Office Security\Trusted Locations key. Adding a trusted path lets macro templates in that folder run without a prompt. It matches the key path only, so it serves KATA as well as the SIEMs.
+    false_positives: Power users and IT policy set trusted locations; Group Policy writes under Policies are common. Filter known administrative actors and look for per-user changes outside policy.
+    event: registry
+    detection:
+      trusted:
+        registry.key|contains: '\Security\Trusted Locations\'
+      condition: trusted
+  - title: Office macro security value name weakened (value-name form)
+    description: Hunts writes where the registry value name is AccessVBOM or VBAWarnings under an Office key. This variant uses the separate value-name field, so it serves KATA and Elastic; Splunk does not collect the value name and shows not collected. Trusted Locations changes are covered by their own detection.
+    false_positives: Same as the path form; policy-driven macro settings are the main benign source.
+    event: registry
+    detection:
+      name:
+        registry.value_name:
+          - 'AccessVBOM'
+          - 'VBAWarnings'
+      office:
+        registry.key|contains: '\Office\'
+      condition: name and office
+  - title: Add-in or startup file created in the Word STARTUP or Excel XLSTART folder
+    description: Hunts creation of template and add-in files (.dotm, .dot, .wll, .xlam, .xla, .xlsb, .xls) in the Word STARTUP and Excel XLSTART folders. Office loads everything in these folders at launch, so a new file there is persistence. Unlike the Normal.dotm detection it has no actor filter, so it also renders on KATA, where the writing process is not available.
+    false_positives: Legitimate Office add-ins (Power Query, vendor plug-ins, finance tools) install to these folders and IT deploys shared templates there; confirm the file name, signer and the creating process in the process tree.
+    event: file_change
+    detection:
+      folder:
+        file.full_name|contains:
+          - '\Microsoft\Word\STARTUP\'
+          - '\Microsoft\Excel\XLSTART\'
+      ext:
+        file.full_name|endswith:
+          - '.dotm'
+          - '.dot'
+          - '.wll'
+          - '.xlam'
+          - '.xla'
+          - '.xlsb'
+          - '.xls'
+      condition: folder and ext

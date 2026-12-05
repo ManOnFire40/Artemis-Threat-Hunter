@@ -1,0 +1,36 @@
+id: T1047
+name: Windows Management Instrumentation
+tactic: Execution
+detections:
+  - title: wmic process call create or remote node execution
+    description: Hunts wmic.exe used to create processes locally or on remote hosts. It is a staple of lateral movement and living-off-the-land execution.
+    false_positives: Older software deployment scripts and admin tools still use wmic process call create; check the invoking account and target hosts.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\wmic.exe'
+      call:
+        process.command_line|contains|all:
+          - 'process'
+          - 'call'
+          - 'create'
+      remote:
+        process.command_line|contains:
+          - '/node:'
+          - '/node :'
+      condition: img and (call or remote)
+  - title: Child process of WmiPrvSE running a shell or script engine
+    description: Hunts command interpreters spawned by the WMI provider host, which is how commands launched through remote WMI or Win32_Process.Create appear on the target.
+    false_positives: Monitoring and inventory products (SCCM, SolarWinds, some backup agents) execute scripts through WMI; whitelist known management servers.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith: '\wmiprvse.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+      condition: parent and child

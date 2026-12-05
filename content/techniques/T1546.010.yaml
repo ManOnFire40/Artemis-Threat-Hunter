@@ -1,0 +1,62 @@
+id: T1546.010
+name: AppInit DLLs
+tactic: Persistence
+detections:
+  - title: AppInit_DLLs set or LoadAppInit_DLLs enabled (registry path form)
+    description: Hunts registry writes whose full path ends in Windows\AppInit_DLLs with DLL data, or in Windows\LoadAppInit_DLLs set to 1. Windows loads every AppInit DLL into each process that loads user32.dll, so a DLL listed here runs in almost every GUI process; the load switch must also be 1 (matched as 1 decimal or 0x00000001). It serves Splunk (Sysmon TargetObject) and Elastic, where the path includes the value name. Writes that clear the value (no .dll data) are ignored.
+    false_positives: Legacy accessibility, screen-capture and endpoint-security products used AppInit_DLLs; modern Windows with Secure Boot ignores it. Check the DLL name and signer.
+    event: registry
+    detection:
+      appinit:
+        registry.path|endswith: '\Windows\AppInit_DLLs'
+      dll:
+        registry.value|contains:
+          - '.dll'
+          - '.DLL'
+      loadkey:
+        registry.path|endswith: '\Windows\LoadAppInit_DLLs'
+      on_hex:
+        registry.value|contains: '0x00000001'
+      on_dec:
+        registry.value: '1'
+      condition: (appinit and dll) or (loadkey and (on_hex or on_dec))
+  - title: AppInit_DLLs or LoadAppInit_DLLs value name written (value-name form)
+    description: Hunts writes under the Windows NT CurrentVersion Windows key (including Wow6432Node; matched with contains because on Elastic the registry path includes the value name) where the value name is AppInit_DLLs with DLL data, or LoadAppInit_DLLs set to 1 (decimal 1 or 0x00000001). It uses the separate value-name field, so it serves KATA and Elastic; Splunk does not collect the value name and shows not collected (the path form covers Splunk).
+    false_positives: Same as the path form; legacy vendor software and OS repair tooling.
+    event: registry
+    detection:
+      scope:
+        registry.key|contains: '\Windows NT\CurrentVersion\Windows'
+      appinit:
+        registry.value_name: 'AppInit_DLLs'
+      dll:
+        registry.value|contains:
+          - '.dll'
+          - '.DLL'
+      loadname:
+        registry.value_name: 'LoadAppInit_DLLs'
+      on_hex:
+        registry.value|contains: '0x00000001'
+      on_dec:
+        registry.value: '1'
+      condition: scope and ((appinit and dll) or (loadname and (on_hex or on_dec)))
+  - title: Command line setting AppInit_DLLs or LoadAppInit_DLLs
+    description: Hunts reg.exe and PowerShell adding or setting AppInit_DLLs or LoadAppInit_DLLs. It covers hosts without registry events and the common reg add one-liner used by malware installers.
+    false_positives: Legacy software installers and some image-build scripts; unusual on current Windows builds.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\reg.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      key:
+        process.command_line|contains:
+          - 'AppInit_DLLs'
+          - 'LoadAppInit_DLLs'
+      verb:
+        process.command_line|contains:
+          - ' add '
+          - 'Set-ItemProperty'
+          - 'New-ItemProperty'
+      condition: img and key and verb

@@ -1,0 +1,42 @@
+id: T1003.002
+name: Security Account Manager
+tactic: Credential Access
+detections:
+  - title: reg.exe saving SAM, SYSTEM or SECURITY hives
+    description: Hunts reg save or export of the SAM, SYSTEM and SECURITY hives, which allows offline extraction of local account hashes.
+    false_positives: Backup and forensic collection scripts export hives; admin-initiated saves of SYSTEM alone for troubleshooting exist but SAM is rarely exported.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\reg.exe'
+      op:
+        process.command_line|contains:
+          - ' save '
+          - ' export '
+          - ' copy '
+      hive:
+        process.command_line|contains:
+          - 'hklm\sam'
+          - 'hklm\security'
+          - 'hklm\system'
+          - 'HKLM\SAM'
+          - 'HKLM\SECURITY'
+          - 'HKLM\SYSTEM'
+      condition: img and op and hive
+  - title: Shadow copy or file-copy access to SAM hive files
+    description: Hunts command lines that copy the SAM database from shadow copies or System32\config, often via volume shadow copy paths or esentutl.
+    false_positives: Backup software reads these files via VSS but does not normally use command lines like this; some forensic triage tools match.
+    event: process_start
+    detection:
+      path:
+        process.command_line|contains:
+          - 'HarddiskVolumeShadowCopy'
+          - '\config\SAM'
+          - '\config\SYSTEM'
+      tool:
+        process.command_line|contains:
+          - 'copy '
+          - 'esentutl'
+          - 'xcopy'
+          - 'robocopy'
+      condition: path and tool

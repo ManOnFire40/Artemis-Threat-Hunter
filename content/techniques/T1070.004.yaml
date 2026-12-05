@@ -1,0 +1,40 @@
+id: T1070.004
+name: File Deletion
+tactic: Defense Evasion
+detections:
+  - title: Secure-delete or free-space wipe tools
+    description: Hunts SDelete, cipher /w free-space overwrite and similar wipers. Adversaries use them to make removed tools and staged data unrecoverable after the fact, which also frustrates forensic carving.
+    false_positives: Compliance-driven data sanitisation on decommissioned machines, and some endpoint cleanup tasks run cipher /w; correlate with decommission tickets.
+    event: process_start
+    detection:
+      sdel:
+        process.image|endswith:
+          - '\sdelete.exe'
+          - '\sdelete64.exe'
+      cipher:
+        process.image|endswith: '\cipher.exe'
+        process.command_line|contains:
+          - '/w:'
+          - '/W:'
+      condition: sdel or cipher
+  - title: Command line deleting Prefetch, PowerShell history or tool staging folders
+    description: Hunts del, rd, Remove-Item and similar commands aimed at Windows Prefetch, the PSReadLine ConsoleHost_history file or staging directories (Temp, Public) with the quiet switch (/q). These are post-activity clean-up actions to remove execution evidence.
+    false_positives: Disk-cleanup scripts delete Temp contents with del /q; the Prefetch and ConsoleHost_history targets are the high-confidence ones. Filter routine Temp clean-ups by script owner.
+    event: process_start
+    detection:
+      op:
+        process.command_line|contains:
+          - 'del '
+          - 'erase '
+          - ' rd /s'
+          - 'rmdir /s'
+          - 'Remove-Item'
+      sensitive:
+        process.command_line|contains:
+          - '\Windows\Prefetch'
+          - 'ConsoleHost_history'
+      staging:
+        process.command_line|contains|all:
+          - '\Users\Public\'
+          - '/q'
+      condition: op and (sensitive or staging)

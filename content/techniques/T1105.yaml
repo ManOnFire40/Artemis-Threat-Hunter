@@ -1,0 +1,56 @@
+id: T1105
+name: Ingress Tool Transfer
+tactic: Command and Control
+detections:
+  - title: Built-in utilities downloading files from the internet
+    description: Hunts certutil, bitsadmin, curl and PowerShell downloaders fetching content over HTTP. Attackers stage tools on compromised hosts with these built-ins.
+    false_positives: Administrators using curl or Invoke-WebRequest to pull packages, and software updaters using BITS; check the destination and file extension.
+    event: process_start
+    detection:
+      certutil:
+        process.image|endswith: '\certutil.exe'
+        process.command_line|contains:
+          - 'urlcache'
+          - 'verifyctl'
+      bits:
+        process.image|endswith: '\bitsadmin.exe'
+        process.command_line|contains:
+          - '/transfer'
+          - '/addfile'
+      curl:
+        process.image|endswith:
+          - '\curl.exe'
+          - '\wget.exe'
+        process.command_line|contains:
+          - 'http://'
+          - 'https://'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'DownloadFile'
+          - 'DownloadString'
+          - 'Invoke-WebRequest'
+          - 'Start-BitsTransfer'
+      condition: certutil or bits or curl or ps
+  - title: Executable or script created in a user-writable staging folder
+    description: Hunts executable and script files created in Temp, Public or ProgramData folders, the usual landing place of a downloaded second stage. The query cannot name the writing process because file events expose only the changed file, so pivot to the process tree afterwards.
+    false_positives: Very noisy by nature - installers, updaters, browser downloads and self-extracting archives all drop executables in Temp. PowerShell session policy probes (__PSScriptPolicyTest_*.ps1) are excluded; tune further by file name, signer and parent chain.
+    event: file_change
+    detection:
+      path:
+        file.path|contains:
+          - '\Temp\'
+          - '\Users\Public\'
+          - '\ProgramData\'
+      ext:
+        file.name|endswith:
+          - '.exe'
+          - '.dll'
+          - '.ps1'
+          - '.vbs'
+          - '.bat'
+      filter_pspolicy:
+        file.name|startswith: '__PSScriptPolicyTest_'
+      condition: path and ext and not filter_pspolicy

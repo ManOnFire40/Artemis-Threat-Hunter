@@ -1,0 +1,92 @@
+id: T1572
+name: Protocol Tunneling
+tactic: Command and Control
+detections:
+  - title: SSH or plink creating forwards to carry other traffic
+    description: Hunts ssh.exe and plink.exe with -R (remote) or -D (dynamic SOCKS) forwards; local -L forwards are in the tunnelling-client detection (the match is on explicit forms - the switch followed by a space or a digit - so attached forms like -R8080:host:80 are caught). Tunnelling RDP, SMB or a SOCKS proxy through an SSH session wraps traffic in an allowed protocol and bypasses perimeter rules.
+    false_positives: Developers and administrators use SSH port forwards daily; every target except Elastic KQL is expected to match case-insensitively (Splunk, QRadar, EQL and ES|QL; KATA case handling unverified), so a lowercase -r or -d followed by a digit or space can also match; confirm the switch case in the raw command line.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\ssh.exe'
+          - '\plink.exe'
+      fwd:
+        process.command_line|contains:
+          - ' -R '
+          - ' -R0'
+          - ' -R1'
+          - ' -R2'
+          - ' -R3'
+          - ' -R4'
+          - ' -R5'
+          - ' -R6'
+          - ' -R7'
+          - ' -R8'
+          - ' -R9'
+          - ' -D '
+          - ' -D0'
+          - ' -D1'
+          - ' -D2'
+          - ' -D3'
+          - ' -D4'
+          - ' -D5'
+          - ' -D6'
+          - ' -D7'
+          - ' -D8'
+          - ' -D9'
+      condition: img and fwd
+  - title: Tunnelling client executables, commands and SSH local forwards
+    description: Hunts ngrok, cloudflared, chisel and frpc and similar tunnelling clients by process name or command line, plus ssh and plink local (-L) forwards. They expose an internal port to a public relay over HTTPS or WebSocket without opening any inbound firewall rule.
+    false_positives: Developers using ngrok or Cloudflare Tunnel for demos; sanctioned cloudflared connectors on servers; developers use ssh -L routinely, and on the case-insensitive targets (Splunk, QRadar, EQL and ES|QL; KATA case handling unverified; Elastic KQL is case-sensitive) the pattern ' -l ' also matches every routine ssh -l <user> login, so expect high volume there.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\ngrok.exe'
+          - '\cloudflared.exe'
+          - '\chisel.exe'
+          - '\frpc.exe'
+      cmd:
+        process.command_line|contains:
+          - 'ngrok tcp'
+          - 'ngrok http'
+          - 'tunnel run'
+          - 'trycloudflare.com'
+      sshimg:
+        process.image|endswith:
+          - '\ssh.exe'
+          - '\plink.exe'
+      sshl:
+        process.command_line|contains:
+          - ' -L '
+          - ' -L1'
+          - ' -L2'
+          - ' -L3'
+          - ' -L4'
+          - ' -L5'
+          - ' -L6'
+          - ' -L7'
+          - ' -L8'
+          - ' -L9'
+      condition: img or cmd or (sshimg and sshl)
+  - title: DNS queries to public tunnel relay domains
+    description: Hunts DNS lookups of ngrok (including the v3 agent domain ngrok-agent.com), trycloudflare, Cloudflare tunnel edge (argotunnel.com), serveo and localhost.run domains. Self-hosted or less common relays are not covered. This reveals tunnel clients that were renamed or run by script; the querying image is in the event and should be an expected developer tool.
+    false_positives: Developer workstations and demo hosts; unlike servers, they query these names legitimately.
+    event: dns
+    detection:
+      dom:
+        dns.query|endswith:
+          - '.ngrok.io'
+          - '.ngrok-free.app'
+          - '.trycloudflare.com'
+          - '.serveo.net'
+          - '.localhost.run'
+          - '.ngrok.com'
+          - '.ngrok-agent.com'
+          - '.argotunnel.com'
+      bare:
+        dns.query:
+          - 'serveo.net'
+          - 'localhost.run'
+      condition: dom or bare

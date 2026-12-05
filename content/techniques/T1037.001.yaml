@@ -1,0 +1,41 @@
+id: T1037.001
+name: Logon Script (Windows)
+tactic: Persistence
+detections:
+  - title: UserInitMprLogonScript set in the user Environment key (registry path form)
+    description: Hunts registry writes whose full path ends in Environment\UserInitMprLogonScript. Windows runs that value at logon, so a malicious script path gives per-user persistence without a Run key. It serves Splunk (Sysmon TargetObject) and Elastic, where the path includes the value name; the KATA value-name form is the next detection.
+    false_positives: Rare in modern estates. Some legacy logon-script deployments and a few VPN or kiosk products write it; confirm the script path and the writing process.
+    event: registry
+    detection:
+      key:
+        registry.path|endswith: '\Environment\UserInitMprLogonScript'
+      condition: key
+  - title: UserInitMprLogonScript value name written (value-name form)
+    description: Hunts writes where the registry value name is UserInitMprLogonScript under an Environment key (the key is matched with contains because on Elastic the registry path includes the value name). It uses the separate value-name field, so it serves KATA and Elastic; Splunk does not collect the value name and shows not collected (the path form covers Splunk).
+    false_positives: Same as the path form; legacy logon-script tooling.
+    event: registry
+    detection:
+      key:
+        registry.key|contains: '\Environment'
+      name:
+        registry.value_name: 'UserInitMprLogonScript'
+      condition: key and name
+  - title: Script written to a SYSVOL scripts folder (network logon script hint)
+    description: Hunts creation of .bat, .cmd, .ps1, .vbs and .js files in a scripts folder under SYSVOL, the share served as NETLOGON. This is closer to T1037.003 (Network Logon Script) than to the local registry logon script above, and is kept here as an adjacent hint. Scripts there run at logon for every user a GPO or user object points at, so a malicious one gives domain-wide execution. Run it against domain controllers.
+    false_positives: Administrators maintain legitimate logon scripts there (drive mapping, inventory); changes should come from a small set of admin accounts and match change tickets.
+    event: file_change
+    detection:
+      folder:
+        file.full_name|contains: '\SYSVOL\'
+      scripts:
+        file.full_name|contains:
+          - '\scripts\'
+          - '\Scripts\'
+      ext:
+        file.full_name|endswith:
+          - '.bat'
+          - '.cmd'
+          - '.ps1'
+          - '.vbs'
+          - '.js'
+      condition: folder and scripts and ext

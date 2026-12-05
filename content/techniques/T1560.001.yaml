@@ -1,0 +1,73 @@
+id: T1560.001
+name: Archive via Utility
+tactic: Collection
+detections:
+  - title: Archive utility creating a password-protected archive
+    description: Hunts rar, WinRAR, 7-Zip and similar tools run to add files (a) with a password switch (-p, -hp). Encrypted archives are the preferred staging format for exfiltration because contents and header names resist inspection.
+    false_positives: Users sending password-protected archives to partners, and backup scripts that encrypt; check the source folder, archive location and the size of the archive.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\rar.exe'
+          - '\Rar.exe'
+          - '\winrar.exe'
+          - '\WinRAR.exe'
+          - '\7z.exe'
+          - '\7za.exe'
+          - '\7zG.exe'
+      add:
+        process.command_line|contains:
+          - ' a '
+          - ' a -'
+      pw:
+        process.command_line|contains:
+          - ' -p'
+          - ' -hp'
+      condition: img and add and pw
+  - title: Compression of user or share data by built-in tools
+    description: Hunts PowerShell Compress-Archive and tar -c over user profile, Documents, Desktop or UNC paths, which attackers use when no third-party archiver is installed. The archive is typically placed in Temp, ProgramData or Public ahead of exfiltration.
+    false_positives: Users zipping documents, and backup and log-collection scripts; look for archives of entire profiles or shares and for the output landing in a staging folder.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains: 'Compress-Archive'
+      tar:
+        process.image|endswith: '\tar.exe'
+        process.command_line|contains:
+          - ' -cf'
+          - ' -czf'
+          - ' -cvf'
+          - ' -c -f'
+          - ' -acf'
+          - ' -zcf'
+          - ' -cvzf'
+          - ' -czvf'
+          - ' -cjf'
+          - ' -a -c'
+      src:
+        process.command_line|contains:
+          - '\Documents'
+          - '\Desktop'
+          - '\Users\'
+          - ' \\'
+      condition: (ps or tar) and src
+  - title: Archive file created in a staging directory
+    description: Hunts creation of .rar, .7z and .zip files in Temp, ProgramData or Public. The writing process is not exposed, so pivot to the process tree and parent; large archives here shortly before an outbound transfer are the signal.
+    false_positives: Browser downloads, installers and update packages are frequent in Temp; this is a noisy confirmation query best used with the other staging hunts.
+    event: file_change
+    detection:
+      ext:
+        file.full_name|endswith:
+          - '.rar'
+          - '.7z'
+          - '.zip'
+      path:
+        file.full_name|contains:
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      condition: ext and path

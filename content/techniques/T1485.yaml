@@ -1,0 +1,79 @@
+id: T1485
+name: Data Destruction
+tactic: Impact
+detections:
+  - title: Secure-delete or free-space overwrite tooling
+    description: Hunts SDelete (sdelete.exe, sdelete64.exe) and cipher.exe /w, which overwrite file contents or free space so deleted data cannot be carved. Wipers and destructive intruders use them to make destruction unrecoverable and to remove staging data.
+    false_positives: Sysinternals SDelete is used by privacy-conscious users and by IT during disk retirement; cipher /w runs in decommissioning scripts. Legitimate use is tied to a ticket or a known imaging account.
+    event: process_start
+    detection:
+      sdel:
+        process.image|endswith:
+          - '\sdelete.exe'
+          - '\sdelete64.exe'
+          - '\SDelete.exe'
+          - '\SDelete64.exe'
+      cipher:
+        process.image|endswith: '\cipher.exe'
+        process.command_line|contains:
+          - '/w:'
+          - '/W:'
+      condition: sdel or cipher
+  - title: Recursive forced deletion of user data or backup locations
+    description: Hunts del, rd and PowerShell Remove-Item with recursive and force/quiet switches whose command line names a Documents, Desktop, Pictures or Downloads folder, or a backup, share or finance path. Mass deletion with these switches is how destructive actors remove data without prompts. The command-line check cannot see how many files were removed, so confirm impact on the host.
+    false_positives: Cleanup scripts, profile-reset tools and build or CI jobs delete folders recursively; most target Temp or cache folders, which this detection does not list (it matches only the profile data folders and backup or share paths named above). Review any hit.
+    event: process_start
+    detection:
+      cmd:
+        process.image|endswith:
+          - '\cmd.exe'
+        process.command_line|contains:
+          - 'del /f /s /q'
+          - 'del /s /f /q'
+          - 'del /s /q /f'
+          - 'del /q /s /f'
+          - 'del /f /q /s'
+          - 'del /q /f /s'
+          - 'rd /s /q'
+          - 'rd /q /s'
+          - 'rmdir /s /q'
+          - 'DEL /F /S /Q'
+          - 'RD /S /Q'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains|all:
+          - 'Remove-Item'
+          - '-Recurse'
+          - '-Force'
+      target:
+        process.command_line|contains:
+          - '\Documents'
+          - '\Desktop'
+          - '\Pictures'
+          - '\Downloads'
+          - '\Backup'
+          - '\backup'
+          - '\Shares'
+          - '\Finance'
+      condition: (cmd or ps) and target
+  - title: Disk or volume wipe through PowerShell storage cmdlets or format
+    description: Hunts any PowerShell command line naming Clear-Disk, Remove-Partition or Format-Volume (the cmdlets are matched by name, not by their switches) and format.com with the /P overwrite pass option. These erase a whole disk or volume and are used by wiper operators with admin rights.
+    false_positives: Imaging and re-provisioning scripts, lab rebuilds and Autopilot-style reset tooling call these cmdlets; formatting removable media with /P is rare but legitimate. Expect hits on build servers.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'Clear-Disk'
+          - 'Remove-Partition'
+          - 'Format-Volume'
+      fmt:
+        process.image|endswith: '\format.com'
+        process.command_line|contains:
+          - '/p:'
+          - '/P:'
+      condition: ps or fmt

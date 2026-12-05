@@ -1,0 +1,36 @@
+id: T1569.002
+name: Service Execution
+tactic: Execution
+detections:
+  - title: PsExec-style service executable or named pipe
+    description: Hunts the PSEXESVC service and its named pipes, plus services created with randomised names and %COMSPEC% images. Remote service execution tools such as PsExec, Impacket and Cobalt Strike use these patterns for lateral movement.
+    false_positives: Administrators using Sysinternals PsExec for remote support and some deployment tools; confirm the source host and account.
+    event: process_start
+    detection:
+      name:
+        process.image|endswith:
+          - '\psexesvc.exe'
+          - '\paexec.exe'
+          - '\remcom.exe'
+      parent:
+        parent.image|endswith: '\services.exe'
+      cmd:
+        process.command_line|contains:
+          - '%COMSPEC%'
+          - '\\127.0.0.1\ADMIN$'
+      condition: name or (parent and cmd)
+  - title: Command shell launched by services.exe with admin-share output
+    description: Hunts cmd.exe started directly by the Service Control Manager with output redirected to an ADMIN$ share, as done by Impacket smbexec-style tooling.
+    false_positives: Very few legitimate cases; some backup agents run cmd from services.exe but do not redirect to ADMIN$.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\cmd.exe'
+      parent:
+        parent.image|endswith: '\services.exe'
+      out:
+        process.command_line|contains:
+          - '\ADMIN$\'
+          - '\C$\'
+          - '127.0.0.1\'
+      condition: img and parent and out

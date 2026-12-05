@@ -1,0 +1,35 @@
+id: T1482
+name: Domain Trust Discovery
+tactic: Discovery
+detections:
+  - title: nltest or dsquery enumerating domain trusts
+    description: Hunts nltest /domain_trusts and dsquery trust lookups, which reveal other domains and forests available for lateral movement. Ransomware operators and red teams use them early in an intrusion.
+    false_positives: Domain administrators checking trust health with nltest /trusted_domains; rare for ordinary users.
+    event: process_start
+    detection:
+      nltest:
+        process.image|endswith: '\nltest.exe'
+        process.command_line|contains:
+          - 'domain_trusts'
+          - 'trusted_domains'
+          - 'dclist'
+      ds:
+        process.image|endswith: '\dsquery.exe'
+        process.command_line|contains: 'trustedDomain'
+      condition: nltest or ds
+  - title: PowerShell trust enumeration cmdlets
+    description: Hunts PowerShell calls to Get-ADTrust, Get-DomainTrust and .NET forest trust methods used for trust mapping.
+    false_positives: Active Directory health scripts and migration tools; verify the user and host role.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      cmd:
+        process.command_line|contains:
+          - 'Get-ADTrust'
+          - 'Get-DomainTrust'
+          - 'GetAllTrustRelationships'
+          - 'Get-ForestTrust'
+      condition: img and cmd

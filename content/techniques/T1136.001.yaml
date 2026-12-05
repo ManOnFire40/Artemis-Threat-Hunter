@@ -1,0 +1,39 @@
+id: T1136.001
+name: Local Account
+tactic: Persistence
+detections:
+  - title: Local user created or added to the Administrators group
+    description: Hunts net user /add and net localgroup administrators /add. Attackers create local accounts for backup access after compromising a host.
+    false_positives: Provisioning scripts and IT onboarding tooling that create local admin accounts, and lab builds; check the creating account and the new account name.
+    event: process_start
+    detection:
+      add:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains|all:
+          - ' user '
+          - '/add'
+      grp:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains|all:
+          - 'localgroup'
+          - 'administrators'
+          - '/add'
+      condition: add or grp
+  - title: Local account created via PowerShell or WMI
+    description: Hunts New-LocalUser, Add-LocalGroupMember and WMI account creation that avoids net.exe.
+    false_positives: Server provisioning scripts and DSC or Ansible tasks; confirm host role.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'New-LocalUser'
+          - 'Add-LocalGroupMember'
+          - 'ADSI]WinNT'
+      condition: ps

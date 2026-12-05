@@ -1,0 +1,48 @@
+id: T1543.003
+name: Windows Service
+tactic: Persistence
+detections:
+  - title: Service created through sc.exe pointing at a script or user-writable binary
+    description: Hunts sc.exe create or config with a binPath that uses a shell, script engine or user-writable location. Malicious services give persistence and SYSTEM execution.
+    false_positives: Legitimate product installers create services, usually from Program Files; Docker and VPN clients may use ProgramData paths.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\sc.exe'
+      op:
+        process.command_line|contains:
+          - ' create '
+          - ' config '
+      path:
+        process.command_line|contains:
+          - 'binpath'
+          - 'binPath'
+      target:
+        process.command_line|contains:
+          - 'cmd'
+          - 'powershell'
+          - 'rundll32'
+          - 'mshta'
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      condition: img and op and path and target
+  - title: Service ImagePath registry value set to a shell or user-writable path
+    description: Hunts writes to a service ImagePath under the Services registry key that point at command shells, script engines or temporary folders. It catches service creation that bypasses sc.exe, such as PowerShell New-Service or direct registry edits.
+    false_positives: Driver and agent installers extract to Temp and register services from there briefly; compare against the deployed software inventory.
+    event: registry
+    detection:
+      key:
+        registry.key|contains: '\CurrentControlSet\Services\'
+      name:
+        registry.value_name: 'ImagePath'
+      val:
+        registry.value|contains:
+          - '%COMSPEC%'
+          - 'cmd.exe /c'
+          - 'powershell'
+          - '\Temp\'
+          - '\AppData\'
+          - '\Users\Public\'
+      condition: key and name and val

@@ -1,0 +1,43 @@
+id: T1548.002
+name: Bypass User Account Control
+tactic: Privilege Escalation
+detections:
+  - title: Registry hijack of a UAC auto-elevate handler
+    description: Hunts writes to the shell\open\command keys that auto-elevating binaries consult under HKCU classes, namely ms-settings (fodhelper, ComputerDefaults), mscfile (eventvwr) and similar. The attacker sets a default command in a user-writable key, launches the signed binary, and gets an elevated process without a prompt.
+    false_positives: These keys are almost never written by legitimate software; the ms-settings, mscfile, Folder and exefile handlers are the focus and hits deserve investigation (file-association tools and a few shell customisers can touch exefile and Folder, so confirm the writing actor). Some app launchers register their own shell\open\command entries for other protocols, which are not matched here.
+    event: registry
+    detection:
+      key:
+        registry.key|contains:
+          - 'ms-settings\Shell\Open\command'
+          - 'ms-settings\shell\open\command'
+          - 'mscfile\Shell\Open\command'
+          - 'mscfile\shell\open\command'
+          - 'ms-settings\CurVer'
+          - 'Folder\shell\open\command'
+          - 'Folder\Shell\Open\command'
+          - 'exefile\shell\open\command'
+          - 'exefile\Shell\Open\command'
+      condition: key
+  - title: Auto-elevating Windows binary spawning a shell or script host
+    description: Hunts fodhelper, ComputerDefaults, eventvwr, sdclt and slui spawning cmd, PowerShell or script hosts. When those binaries run a child that they would not normally start, the UAC bypass has succeeded and the child already runs elevated.
+    false_positives: Eventvwr legitimately starts mmc.exe (not matched). Occasional help-desk workflows may open a shell from sdclt or slui, which is unusual and worth confirming.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith:
+          - '\fodhelper.exe'
+          - '\ComputerDefaults.exe'
+          - '\eventvwr.exe'
+          - '\sdclt.exe'
+          - '\slui.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+          - '\rundll32.exe'
+      condition: parent and child

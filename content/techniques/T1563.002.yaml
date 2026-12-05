@@ -1,0 +1,37 @@
+id: T1563.002
+name: RDP Hijacking
+tactic: Lateral Movement
+detections:
+  - title: tscon.exe redirecting a session to another session
+    description: Hunts tscon.exe with a destination session, which attaches one session to another. When run as SYSTEM, tscon takes over a disconnected or other user's RDP session without that user's password.
+    false_positives: Administrators using tscon to reconnect their own disconnected session; these are rare, interactive and from an administrator account rather than SYSTEM.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\tscon.exe'
+      dest:
+        process.command_line|contains:
+          - '/dest'
+          - 'rdp-tcp'
+          - 'console'
+      condition: img and dest
+  - title: tscon run as a service or created through sc
+    description: Hunts services whose binary path is tscon, and tscon started by services.exe. The classic hijack creates a service (sc create ... binpath= tscon) so the command runs as SYSTEM and needs no password.
+    false_positives: Practically none; a service executing tscon has no common legitimate use.
+    event: process_start
+    detection:
+      sc:
+        process.image|endswith:
+          - '\sc.exe'
+          - '\cmd.exe'
+        process.command_line|contains: 'tscon'
+      bin:
+        process.command_line|contains:
+          - 'binpath'
+          - 'binPath'
+          - 'BinPath'
+          - 'BINPATH'
+      svc:
+        process.image|endswith: '\tscon.exe'
+        parent.image|endswith: '\services.exe'
+      condition: (sc and bin) or svc

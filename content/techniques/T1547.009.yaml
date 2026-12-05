@@ -1,0 +1,37 @@
+id: T1547.009
+name: Shortcut Modification
+tactic: Persistence
+detections:
+  - title: Shortcut (.lnk) created in a Startup folder
+    description: Hunts .lnk files written to the per-user or all-users Startup folder. A shortcut there executes its target at logon and lets an attacker persist without touching the registry; the Startup-folder hunt for executables and scripts excludes shortcuts, so this covers the gap.
+    false_positives: Installers and some user applications (chat, cloud storage, VPN clients) add Startup shortcuts routinely; inspect the shortcut target and exclude known vendors.
+    event: file_change
+    detection:
+      path:
+        file.full_name|contains: '\Start Menu\Programs\Startup\'
+      ext:
+        file.full_name|endswith: '.lnk'
+      condition: path and ext
+  - title: Script creating a shortcut that launches a shell, script engine or user-writable binary
+    description: Hunts PowerShell, wscript and cscript command lines that call CreateShortcut and set a target in a shell, script engine or user-writable path. Scripts that build .lnk files are used both for persistence and for weaponised shortcut lures.
+    false_positives: Deployment and onboarding scripts create shortcuts to ordinary applications; focus on targets such as cmd.exe, powershell.exe, mshta.exe or Temp and AppData paths.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+      mk:
+        process.command_line|contains: 'CreateShortcut'
+      target:
+        process.command_line|contains:
+          - 'cmd.exe'
+          - 'powershell'
+          - 'mshta'
+          - 'rundll32'
+          - '\AppData\'
+          - '\Temp\'
+          - '\Users\Public\'
+      condition: img and mk and target

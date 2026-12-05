@@ -1,0 +1,47 @@
+id: T1049
+name: System Network Connections Discovery
+tactic: Discovery
+detections:
+  - title: netstat launched from a document, script host or service parent
+    description: Hunts netstat started by Office applications, script hosts, web servers and WMI. Listing connections and listeners shows which servers a user is connected to and which ports are exposed, and running it from an implant parent is far more informative than the command itself.
+    false_positives: IT automation (Ansible, monitoring agents, scripted health checks) calls netstat from a service host. Console use is excluded by the parent filter.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\NETSTAT.EXE'
+      parent:
+        parent.image|endswith:
+          - '\winword.exe'
+          - '\WINWORD.EXE'
+          - '\excel.exe'
+          - '\EXCEL.EXE'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+          - '\w3wp.exe'
+          - '\wmiprvse.exe'
+          - '\WmiPrvSE.exe'
+          - '\rundll32.exe'
+      condition: img and parent
+  - title: Connection and session enumeration commands
+    description: Hunts netstat -ano or -an, net session, and the Get-NetTCPConnection / Get-NetUDPEndpoint cmdlets. They enumerate connections, remote clients and process-to-connection ownership (net use is omitted because it is mostly drive mapping).
+    false_positives: Very common in everyday troubleshooting; weigh them together with other discovery commands in the same parent process or within a short window.
+    event: process_start
+    detection:
+      netstat:
+        process.image|endswith: '\NETSTAT.EXE'
+        process.command_line|contains:
+          - '-ano'
+          - '-an'
+      net:
+        process.image|endswith:
+          - '\net.exe'
+          - '\net1.exe'
+        process.command_line|contains:
+          - 'net session'
+          - ' session'
+      ps:
+        process.command_line|contains:
+          - 'Get-NetTCPConnection'
+          - 'Get-NetUDPEndpoint'
+      condition: netstat or net or ps

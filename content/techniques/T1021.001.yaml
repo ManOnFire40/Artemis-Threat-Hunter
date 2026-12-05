@@ -1,0 +1,53 @@
+id: T1021.001
+name: Remote Desktop Protocol
+tactic: Lateral Movement
+detections:
+  - title: RDP enabled or firewall opened through command line
+    description: Hunts commands that turn on Remote Desktop by setting fDenyTSConnections or adding firewall rules for RDP. Attackers enable RDP for interactive access and persistence.
+    false_positives: Administrators enabling RDP on new servers or lab VMs, and some imaging scripts; confirm the host and account.
+    event: process_start
+    detection:
+      reg:
+        process.command_line|contains|all:
+          - 'fDenyTSConnections'
+          - ' 0'
+      fw:
+        process.command_line|contains|all:
+          - 'netsh'
+          - 'Remote Desktop'
+          - 'enable'
+      ps:
+        process.command_line|contains|all:
+          - 'Set-ItemProperty'
+          - 'Terminal Server'
+          - 'fDenyTSConnections'
+      condition: reg or fw or ps
+  - title: Outbound RDP connection to a non-private address
+    description: Hunts network connections to port 3389 whose destination is outside RFC1918 space, which indicates RDP to the internet or through a tunnel. Network events are matched on destination only, because the acting process cannot be reliably named.
+    false_positives: Administrators reaching cloud VMs or vendor jump hosts over RDP, and RDP gateways; baseline by destination and user.
+    event: network
+    detection:
+      port:
+        net.remote_port: '3389'
+      filter_internal:
+        net.remote_ip|startswith:
+          - '10.'
+          - '192.168.'
+          - '127.'
+          - '172.16.'
+          - '172.17.'
+          - '172.18.'
+          - '172.19.'
+          - '172.20.'
+          - '172.21.'
+          - '172.22.'
+          - '172.23.'
+          - '172.24.'
+          - '172.25.'
+          - '172.26.'
+          - '172.27.'
+          - '172.28.'
+          - '172.29.'
+          - '172.30.'
+          - '172.31.'
+      condition: port and not filter_internal

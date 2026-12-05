@@ -1,0 +1,57 @@
+id: T1021.006
+name: Windows Remote Management
+tactic: Lateral Movement
+detections:
+  - title: Process spawned by the WinRM host process wsmprovhost.exe
+    description: Hunts child processes of wsmprovhost.exe, the host that executes Invoke-Command, Enter-PSSession and winrs commands on the target machine. Anything it launches ran in a remote PowerShell or WinRM shell, so this is the receiving-side view of WinRM lateral movement.
+    false_positives: Legitimate remote administration, configuration management (DSC, Ansible over WinRM) and monitoring tools; baseline by source host, account and the commands run.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith: '\wsmprovhost.exe'
+      condition: parent
+  - title: Remote command execution through winrs or PowerShell remoting
+    description: Hunts winrs.exe with a remote target and PowerShell Invoke-Command, Enter-PSSession and New-PSSession with -ComputerName or -Session. This is the sending-side view and identifies who used WinRM to reach other hosts.
+    false_positives: Administrators and automation use remoting heavily; focus on workstations as sources, on non-admin accounts and on use of explicit -Credential.
+    event: process_start
+    detection:
+      winrs:
+        process.image|endswith: '\winrs.exe'
+        process.command_line|contains:
+          - '-r:'
+          - '/r:'
+          - '-remote:'
+          - '/remote:'
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'Invoke-Command'
+          - 'Enter-PSSession'
+          - 'New-PSSession'
+      remote:
+        process.command_line|contains:
+          - '-ComputerName'
+          - '-Session'
+          - '-cn '
+      condition: winrs or (ps and remote)
+  - title: Outbound WinRM connection from a non-administrative process
+    description: Hunts connections to the WinRM ports 5985 and 5986 from processes other than the usual PowerShell and management tools. The hunt has no direction filter (Sysmon event 3 records inbound and outbound), so inbound accepts on WinRM servers, which Sysmon attributes to the System process, are excluded explicitly; other inbound listeners may still appear. WinRM clients embedded in custom tools, Python (pypsrp) or Evil-WinRM-like utilities stand out.
+    false_positives: Management consoles, configuration management agents and monitoring probes connect to these ports; list them in the exclusion by image path.
+    event: network
+    detection:
+      port:
+        net.remote_port:
+          - '5985'
+          - '5986'
+      filter_admin:
+        actor.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\winrs.exe'
+          - '\ServerManager.exe'
+          - '\mmc.exe'
+      filter_inbound:
+        actor.image: 'System'
+      condition: port and not filter_admin and not filter_inbound

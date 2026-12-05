@@ -1,0 +1,55 @@
+id: T1102
+name: Web Service
+tactic: Command and Control
+detections:
+  - title: Non-browser process resolving paste, chat-bot and content-hosting services
+    description: Hunts DNS lookups for Telegram bot API, Discord webhook and CDN hosts, Pastebin and raw GitHub content by processes other than browsers. Malware uses these legitimate services as C2 channels, dead-drop resolvers and payload hosts because they are rarely blocked.
+    false_positives: Chat clients, developer tools (git, package managers pulling from raw.githubusercontent.com) and some update checkers; exclude known applications by image path and review the rest.
+    event: dns
+    detection:
+      dom:
+        dns.query:
+          - 'api.telegram.org'
+          - 'discord.com'
+          - 'cdn.discordapp.com'
+          - 'pastebin.com'
+          - 'raw.githubusercontent.com'
+          - 'paste.ee'
+          - 'hastebin.com'
+          - 'discordapp.com'
+      sub:
+        dns.query|endswith:
+          - '.discord.com'
+          - '.discordapp.com'
+      filter_browser:
+        actor.image|endswith:
+          - '\chrome.exe'
+          - '\msedge.exe'
+          - '\firefox.exe'
+          - '\brave.exe'
+          - '\opera.exe'
+          - '\Discord.exe'
+          - '\Telegram.exe'
+      condition: (dom or sub) and not filter_browser
+  - title: Command line fetching or posting to web-service C2 endpoints
+    description: Hunts PowerShell, curl, certutil and similar tools whose command lines contain Telegram bot, Discord webhook, Pastebin raw or raw.githubusercontent.com URLs. This is the direct way scripts pull tasking or push stolen data.
+    false_positives: Notification scripts that post to Discord or Telegram and developers pulling scripts from GitHub; check the account and whether the script is signed and tracked.
+    event: process_start
+    detection:
+      tool:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\curl.exe'
+          - '\certutil.exe'
+          - '\cmd.exe'
+          - '\mshta.exe'
+          - '\wscript.exe'
+      url:
+        process.command_line|contains:
+          - 'api.telegram.org/bot'
+          - 'discord.com/api/webhooks'
+          - 'discordapp.com/api/webhooks'
+          - 'pastebin.com/raw'
+          - 'raw.githubusercontent.com'
+      condition: tool and url

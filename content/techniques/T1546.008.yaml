@@ -1,0 +1,74 @@
+id: T1546.008
+name: Accessibility Features
+tactic: Persistence
+detections:
+  - title: Command shell or script engine spawned by winlogon.exe
+    description: Hunts cmd.exe, PowerShell and script hosts whose parent is winlogon.exe, and shells or recon tools whose parent is an accessibility binary (the replaced-binary case). At the logon screen, an IFEO debugger on sethc.exe, utilman.exe or osk.exe makes a shell run as SYSTEM under winlogon when the accessibility shortcut is invoked, which gives pre-authentication access. When the binary itself was replaced with cmd.exe the process image keeps the accessibility name, so the second branch matches an accessibility-named image (or parent) under winlogon that runs a shell or recon child.
+    false_positives: Normal logon activity does not launch these shells under winlogon; occasional hits come from kiosk configurations that run a custom shell, which are static and can be allow-listed per host.
+    event: process_start
+    detection:
+      parent:
+        parent.image|endswith: '\winlogon.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\wscript.exe'
+          - '\mshta.exe'
+      acc_parent:
+        parent.image|endswith:
+          - '\sethc.exe'
+          - '\Utilman.exe'
+          - '\osk.exe'
+          - '\Narrator.exe'
+          - '\Magnify.exe'
+          - '\DisplaySwitch.exe'
+      acc_child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\whoami.exe'
+          - '\net.exe'
+          - '\net1.exe'
+      condition: (parent and child) or (acc_parent and acc_child)
+  - title: Accessibility binary replaced or copied over via command line
+    description: Hunts command lines that copy, move, take ownership of or rename sethc.exe, utilman.exe, osk.exe, narrator.exe, magnify.exe or displayswitch.exe, typically replacing them with cmd.exe. This is the file-replacement variant of the sticky-keys backdoor.
+    false_positives: Windows servicing replaces these files without a user command line; manual copies are almost exclusively malicious or lab activity.
+    event: process_start
+    detection:
+      file:
+        process.command_line|contains:
+          - 'sethc.exe'
+          - 'utilman.exe'
+          - 'Utilman.exe'
+          - 'osk.exe'
+          - 'narrator.exe'
+          - 'Narrator.exe'
+          - 'magnify.exe'
+          - 'Magnify.exe'
+          - 'displayswitch.exe'
+          - 'DisplaySwitch.exe'
+      op:
+        process.command_line|contains:
+          - 'copy '
+          - 'move '
+          - 'takeown'
+          - 'icacls'
+          - 'ren '
+          - 'cmd.exe'
+      condition: file and op
+  - title: Debugger value set for an accessibility executable
+    description: Hunts registry writes under Image File Execution Options for sethc.exe, utilman.exe, osk.exe, narrator.exe, magnify.exe or displayswitch.exe. A debugger on these images redirects them to an attacker command without modifying the files.
+    false_positives: None expected in production; IFEO entries for accessibility tools are not used by standard software.
+    event: registry
+    detection:
+      key:
+        registry.key|contains:
+          - 'Image File Execution Options\sethc.exe'
+          - 'Image File Execution Options\utilman.exe'
+          - 'Image File Execution Options\osk.exe'
+          - 'Image File Execution Options\narrator.exe'
+          - 'Image File Execution Options\magnify.exe'
+          - 'Image File Execution Options\displayswitch.exe'
+      condition: key

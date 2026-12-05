@@ -1,0 +1,84 @@
+id: T1529
+name: System Shutdown/Reboot
+tactic: Impact
+detections:
+  - title: Remote shutdown or restart of another host
+    description: Hunts shutdown.exe with the /m switch pointing at a remote computer together with a shutdown (/s), restart (/r) or power-off (/p) request. Attackers use it to knock out servers after encryption or destruction, or to force a reboot into safe mode for a later step.
+    false_positives: Patch orchestration and datacenter operations run remote shutdown and restart from admin workstations; scope to accounts that are not in those teams.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\shutdown.exe'
+      remote:
+        process.command_line|contains:
+          - '/m \\'
+          - '/M \\'
+          - '-m \\'
+      action:
+        process.command_line|contains:
+          - ' /s'
+          - ' /S'
+          - ' /r'
+          - ' /R'
+          - ' /p'
+          - ' /P'
+          - ' -s'
+          - ' -r'
+      condition: img and remote and action
+  - title: Immediate forced local shutdown or restart launched from a script host or shell
+    description: Hunts shutdown.exe run with a zero-second timer (/t 0) or the force switch (/f) when its parent is a shell, script host, WMI provider or remote-execution service rather than an interactive session. This pattern ends a ransomware run or follows a wiper, where the reboot destroys evidence or completes boot-record damage.
+    false_positives: Patch scripts and GPO scheduled reboots call shutdown /r /f /t 0 from cmd or PowerShell; restart-after-install helpers do the same. Compare against the maintenance schedule.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\shutdown.exe'
+      force:
+        process.command_line|contains:
+          - '/t 0'
+          - '/T 0'
+          - '/t 00'
+          - ' /f'
+          - ' /F'
+      parent:
+        parent.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\WmiPrvSE.exe'
+          - '\PSEXESVC.exe'
+      condition: img and force and parent
+  - title: PowerShell or WMI shutdown without shutdown.exe
+    description: Hunts PowerShell Restart-Computer and Stop-Computer with -Force, wmic os reboot or shutdown calls (including the where primary=TRUE form), Win32Shutdown, and Invoke-CimMethod on Win32_OperatingSystem with Reboot or Shutdown. Limitation, System-log restart events (1074, 6006) are not hunted here, because the data available has no initiating process or reason field and they would list every planned restart. These avoid shutdown.exe, so detections keyed on that binary miss them.
+    false_positives: Admin automation uses Restart-Computer -Force routinely (patching, DSC, Ansible/Windows modules); confirm the account and remote targets.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'Restart-Computer'
+          - 'Stop-Computer'
+        process.command_line|contains|all:
+          - '-Force'
+      wmi:
+        process.command_line|contains:
+          - 'Win32Shutdown'
+          - 'os call reboot'
+          - 'os call shutdown'
+          - 'call reboot'
+          - 'call shutdown'
+          - 'primary=TRUE reboot'
+          - 'primary=true reboot'
+          - 'primary=TRUE shutdown'
+          - 'primary=true shutdown'
+      cim:
+        process.command_line|contains|all:
+          - 'Invoke-CimMethod'
+          - 'Win32_OperatingSystem'
+        process.command_line|contains:
+          - 'Reboot'
+          - 'Shutdown'
+      condition: ps or wmi or cim

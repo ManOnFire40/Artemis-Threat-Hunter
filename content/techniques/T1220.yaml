@@ -1,0 +1,42 @@
+id: T1220
+name: XSL Script Processing
+tactic: Defense Evasion
+detections:
+  - title: wmic.exe loading an XSL stylesheet from a URL, share or user-writable path
+    description: Hunts wmic.exe with the /format switch pointing to an XSL file by URL, UNC path or Temp, AppData, ProgramData or Public. Embedded script in the stylesheet executes in the context of wmic (the Squiblytwo technique), and a remote XSL is fetched and run in a single step.
+    false_positives: Administrators use wmic /format with built-in formats (csv, list, table) or local stylesheet files in Program Files; only remote or user-writable locations are matched.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\wmic.exe'
+      fmt:
+        process.command_line|contains:
+          - '/format:'
+          - '-format:'
+          - '/FORMAT:'
+      loc:
+        process.command_line|contains:
+          - 'http://'
+          - 'https://'
+          - ' \\'
+          - '\Temp\'
+          - '\AppData\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      condition: img and fmt and loc
+  - title: msxsl.exe executing a stylesheet
+    description: Hunts msxsl.exe, the Microsoft XSL command-line utility which is not part of Windows and is not installed by default. If present, it is a way to run script inside an XSL file against any XML. Treat any execution as suspicious unless the tool is part of a known build chain.
+    false_positives: Developers and build tooling that deliberately deploy msxsl.exe for XML transforms; the binary is absent on most endpoints, which makes any hit stand out.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\msxsl.exe'
+          - '\msxsl64.exe'
+      args:
+        process.command_line|contains:
+          - '.xsl'
+          - '.xml'
+          - 'http://'
+          - 'https://'
+      condition: img and args

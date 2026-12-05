@@ -1,0 +1,53 @@
+id: T1033
+name: System Owner/User Discovery
+tactic: Discovery
+detections:
+  - title: whoami with privilege or group enumeration, quser and query user
+    description: Hunts whoami /all, /priv and /groups, which reveal token privileges and group memberships (SeImpersonate, SeDebug, admin groups) used to choose an escalation path, together with quser and query user/session for logged-on sessions on a host.
+    false_positives: Administrators and support staff run these commands daily, and some install scripts call whoami /groups to test for elevation. Treat as context in a chain with other discovery.
+    event: process_start
+    detection:
+      whoami:
+        process.image|endswith: '\whoami.exe'
+        process.command_line|contains:
+          - '/all'
+          - '/priv'
+          - '/groups'
+      quser:
+        process.image|endswith:
+          - '\quser.exe'
+          - '\query.exe'
+        process.command_line|contains:
+          - 'user'
+          - 'session'
+      wmic:
+        process.image|endswith:
+          - '\wmic.exe'
+          - '\WMIC.exe'
+        process.command_line|contains:
+          - 'computersystem get username'
+          - 'computersystem get UserName'
+      condition: whoami or quser or wmic
+  - title: whoami started by a server application or Office parent
+    description: Hunts whoami launched by web servers, application servers, database engines, Office or WMI. A child whoami from w3wp.exe or similar is a common first command typed into a web shell or injected beacon to see which account the foothold runs as.
+    false_positives: Health checks and deployment hooks in application servers occasionally call whoami; Java and PHP applications that shell out for diagnostics. Verify with the web request log around the same time.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\whoami.exe'
+      parent:
+        parent.image|endswith:
+          - '\w3wp.exe'
+          - '\httpd.exe'
+          - '\nginx.exe'
+          - '\tomcat9.exe'
+          - '\java.exe'
+          - '\php-cgi.exe'
+          - '\sqlservr.exe'
+          - '\winword.exe'
+          - '\WINWORD.EXE'
+          - '\excel.exe'
+          - '\EXCEL.EXE'
+          - '\wmiprvse.exe'
+          - '\WmiPrvSE.exe'
+      condition: img and parent

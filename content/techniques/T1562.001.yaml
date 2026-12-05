@@ -1,0 +1,48 @@
+id: T1562.001
+name: Disable or Modify Tools
+tactic: Defense Evasion
+detections:
+  - title: Defender tampering via PowerShell or sc/net stop
+    description: Hunts commands that turn off Microsoft Defender real-time protection, add exclusions or stop security services. Ransomware and post-exploitation tooling do this before running payloads.
+    false_positives: Administrators adding scan exclusions for backup or development tools, and imaging scripts that stop Defender; review who ran it and what path was excluded.
+    event: process_start
+    detection:
+      ps:
+        process.command_line|contains:
+          - 'Set-MpPreference'
+          - 'Add-MpPreference'
+      opt:
+        process.command_line|contains:
+          - 'DisableRealtimeMonitoring'
+          - 'DisableBehaviorMonitoring'
+          - 'DisableIOAVProtection'
+          - 'ExclusionPath'
+          - 'ExclusionProcess'
+      svc:
+        process.command_line|contains:
+          - 'sc stop WinDefend'
+          - 'sc config WinDefend'
+          - 'net stop WinDefend'
+          - 'sc stop Sense'
+          - 'sc config Sense'
+      condition: (ps and opt) or svc
+  - title: Registry change disabling Defender protection
+    description: Hunts registry writes that set Defender policy values to disabled. This catches tampering done through reg.exe, GPO tooling or direct API calls.
+    false_positives: Group Policy deployments of Defender exclusions and third-party AV installers that set DisableAntiSpyware to hand over protection; correlate with the installed AV product.
+    event: registry
+    detection:
+      key:
+        registry.key|contains:
+          - '\Policies\Microsoft\Windows Defender'
+          - '\Microsoft\Windows Defender\Real-Time Protection'
+      name:
+        registry.value_name:
+          - 'DisableAntiSpyware'
+          - 'DisableRealtimeMonitoring'
+          - 'DisableBehaviorMonitoring'
+          - 'DisableIOAVProtection'
+      val:
+        registry.value:
+          - '0x00000001'
+          - '1'
+      condition: key and name and val

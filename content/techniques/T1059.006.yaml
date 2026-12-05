@@ -1,0 +1,58 @@
+id: T1059.006
+name: Python
+tactic: Execution
+detections:
+  - title: Python interpreter running inline code with network, encoding or process primitives
+    description: Hunts python.exe, pythonw.exe and py.exe started with -c and code that opens sockets, decodes base64, fetches URLs or spawns shells. This is how reverse shells, in-memory stagers and one-line loaders are launched without dropping a script.
+    false_positives: Developers and build or data-science tooling run python -c one-liners, occasionally with urllib or subprocess; baseline by user and parent (IDE, CI agent) and focus on servers and non-developer hosts.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\python.exe'
+          - '\pythonw.exe'
+          - '\py.exe'
+      inline:
+        process.command_line|contains: ' -c '
+      prim:
+        process.command_line|contains:
+          - 'socket'
+          - 'base64'
+          - 'urlopen'
+          - 'subprocess'
+          - 'os.system'
+          - 'exec('
+          - 'ctypes'
+      condition: img and inline and prim
+  - title: Python interpreter launched from a user-writable folder or by an Office or script host
+    description: Hunts portable Python runtimes unpacked into Temp, AppData, ProgramData or Public, and Python started by Office, browsers or Windows script hosts. Attackers ship a bundled interpreter or have a document or script drop it, because most Windows endpoints have no Python installed.
+    false_positives: The standard python.org per-user and Microsoft Store locations under AppData are excluded, but Anaconda, pyenv and other per-user distributions still match the path branch on developer workstations; scope to hosts where Python is not an approved tool.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\python.exe'
+          - '\pythonw.exe'
+          - '\py.exe'
+      path:
+        process.image|contains:
+          - '\Temp\'
+          - '\AppData\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      filter_install:
+        process.image|contains:
+          - '\AppData\Local\Programs\Python\'
+          - '\AppData\Local\Microsoft\WindowsApps\'
+      parent:
+        parent.image|endswith:
+          - '\WINWORD.EXE'
+          - '\EXCEL.EXE'
+          - '\POWERPNT.EXE'
+          - '\wscript.exe'
+          - '\cscript.exe'
+          - '\mshta.exe'
+          - '\chrome.exe'
+          - '\msedge.exe'
+          - '\firefox.exe'
+      condition: img and ((path and not filter_install) or parent)

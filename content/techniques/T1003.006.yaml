@@ -1,0 +1,36 @@
+id: T1003.006
+name: DCSync
+tactic: Credential Access
+detections:
+  - title: DCSync tooling command lines
+    description: Hunts command lines that invoke directory replication from a non-DC host - Mimikatz lsadump::dcsync, Impacket secretsdump with -just-dc, and PowerShell wrappers such as Invoke-DCSync or Get-ADReplAccount. DCSync abuses the Get-Changes rights to pull password hashes (including krbtgt) over MS-DRSR without touching the DC filesystem.
+    false_positives: secretsdump also runs in local or offline mode (against a SAM/SYSTEM copy or local registry) with no DRS replication, and -just-dc is the part that means DCSync. Authorized penetration tests and AD migration or password-sync tooling run by a known service account. Anything running on a workstation or member server outside those scopes is suspect.
+    event: process_start
+    detection:
+      mimi:
+        process.command_line|contains:
+          - 'dcsync'
+      impacket:
+        process.command_line|contains:
+          - '-just-dc'
+          - 'secretsdump'
+      ps:
+        process.command_line|contains:
+          - 'Invoke-DCSync'
+          - 'Get-ADReplAccount'
+          - 'Get-ReplAccount'
+      condition: mimi or impacket or ps
+  - title: Directory service object access (4662) by a non-machine account
+    description: Hunts Security event 4662 raised by a user account. Replication requests from a non-DC appear as 4662 with the DS-Replication-Get-Changes(-All) GUIDs, but the Properties field is not in the vocabulary, so this is a proxy - it only helps when the domain root SACL audits just the replication extended rights, and then every 4662 from a non-machine account is a DCSync candidate. Machine accounts (domain controllers) and Azure AD Connect MSOL_ accounts are excluded.
+    false_positives: Azure AD Connect accounts not named MSOL_, backup or migration service accounts with replication rights, and any 4662 volume if the SACL is broader than the replication rights. Confirm the Properties GUIDs 1131f6aa, 1131f6ad or 89e95b76 in the raw event.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '4662'
+      filter_machine:
+        winlog.subject_user|endswith: '$'
+      filter_aad:
+        winlog.subject_user|startswith:
+          - 'MSOL_'
+          - 'AAD_'
+      condition: evt and not filter_machine and not filter_aad

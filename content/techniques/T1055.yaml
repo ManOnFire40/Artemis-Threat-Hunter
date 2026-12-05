@@ -1,0 +1,56 @@
+id: T1055
+name: Process Injection
+tactic: Defense Evasion
+detections:
+  - title: Process in a user-writable path opening a high-value process with injection-capable rights
+    description: Hunts a process running from Temp, AppData, Public or ProgramData that opens lsass, explorer, winlogon or a browser with full-access or write/thread rights. Here process.image is treated as the acting (source) process and access.target_command_line as the target. The access-mask format is unverified against KATA telemetry, and KATA's source/target field semantics should be confirmed before relying on this.
+    false_positives: Per-user installed security tools, game overlays and updaters that live in AppData and touch browsers or explorer; baseline by signer and exclude known vendors.
+    event: process_access
+    detection:
+      rights:
+        access.rights|contains:
+          - '0x1F0FFF'
+          - '0x1FFFFF'
+          - '0x143A'
+          - '0x1F3FFF'
+      src:
+        process.image|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\Users\Public\'
+          - '\ProgramData\'
+      tgt:
+        access.target_command_line|contains:
+          - 'lsass.exe'
+          - 'explorer.exe'
+          - 'winlogon.exe'
+          - 'chrome.exe'
+          - 'msedge.exe'
+          - 'firefox.exe'
+      filter_sec:
+        process.image|startswith: 'C:\ProgramData\Microsoft\Windows Defender\'
+      condition: rights and src and tgt and not filter_sec
+  - title: DLL injected into a browser or shell process from a user-writable path
+    description: Hunts injection events that target browsers, explorer or winlogon (access.target_command_line) where the injected DLL or the injecting process (process.image) sits in a user-writable folder. KATA's source/target field semantics for injection events are unverified, so treat hits as leads.
+    false_positives: Browser extensions, overlay software (screen recorders, game overlays, password managers) and per-user updaters inject DLLs from AppData; whitelist signed vendors.
+    event: injection
+    detection:
+      tgt:
+        access.target_command_line|contains:
+          - 'explorer.exe'
+          - 'chrome.exe'
+          - 'msedge.exe'
+          - 'firefox.exe'
+          - 'winlogon.exe'
+      dll:
+        injection.dll_name|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      src:
+        process.image|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\Users\Public\'
+      condition: tgt and (dll or src)

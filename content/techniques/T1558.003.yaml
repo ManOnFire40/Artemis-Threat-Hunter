@@ -1,0 +1,48 @@
+id: T1558.003
+name: Kerberoasting
+tactic: Credential Access
+detections:
+  - title: Kerberos service ticket requested with RC4 encryption
+    description: Hunts Security event 4769 where the ticket encryption type is 0x17 (RC4-HMAC) and the request succeeded. Kerberoasting tools ask for RC4 tickets because they are far cheaper to crack offline than AES. Computer-account and krbtgt services are excluded, leaving user-account SPNs. Count distinct service names per requesting account to separate a roast from normal use; the vocabulary cannot aggregate.
+    false_positives: Legacy applications, older Windows or Samba hosts and accounts with the RC4-only flag still request RC4 tickets constantly. Establish a baseline of services that legitimately receive RC4 and alert on bursts or new services.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '4769'
+      enc:
+        winlog.ticket_encryption: '0x17'
+      ok:
+        winlog.status: '0x0'
+      filter_computer:
+        winlog.service_name|endswith: '$'
+      filter_krbtgt:
+        winlog.service_name: 'krbtgt'
+      condition: evt and enc and ok and not filter_computer and not filter_krbtgt
+  - title: Kerberoasting and SPN enumeration tooling
+    description: Hunts Rubeus kerberoast, Impacket GetUserSPNs, Invoke-Kerberoast and setspn-based SPN queries on the command line. SPN enumeration normally precedes the ticket requests and may be the only visible stage when 4769 is not collected.
+    false_positives: Administrators run setspn -Q to troubleshoot duplicate SPNs; the tooling names themselves are rarely benign outside penetration tests.
+    event: process_start
+    detection:
+      tools:
+        process.command_line|contains:
+          - 'Rubeus'
+          - 'kerberoast'
+          - 'Invoke-Kerberoast'
+          - 'GetUserSPNs'
+      setspn:
+        process.image|endswith: '\setspn.exe'
+        process.command_line|contains:
+          - '-Q'
+          - '-q'
+      condition: tools or setspn
+  - title: PowerShell script block requesting Kerberos tickets for SPNs
+    description: Hunts script block logging for Invoke-Kerberoast and the .NET KerberosRequestorSecurityToken class that PowerShell-based roasters use to request service tickets in memory.
+    false_positives: Rare admin diagnostics of Kerberos delegation; Microsoft documentation snippets pasted into a console can also match.
+    event: script_scan
+    detection:
+      sb:
+        script.content|contains:
+          - 'KerberosRequestorSecurityToken'
+          - 'Invoke-Kerberoast'
+          - 'Get-DomainSPNTicket'
+      condition: sb

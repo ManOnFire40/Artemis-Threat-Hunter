@@ -1,0 +1,40 @@
+id: T1552.002
+name: Credentials in Registry
+tactic: Credential Access
+detections:
+  - title: reg query searching the registry for password values
+    description: Hunts reg.exe query with /f and a password-like search string, usually combined with /s, which sweeps HKLM or HKCU for stored secrets. It is a standard post-exploitation one-liner on Windows hosts.
+    false_positives: Support engineers and some inventory scripts query for specific values; a recursive /s search for the word password is unusual outside security assessments.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\reg.exe'
+      query:
+        process.command_line|contains: 'query'
+      find:
+        process.command_line|contains: '/f'
+      pw:
+        process.command_line|contains:
+          - 'password'
+          - 'passwd'
+          - 'pwd'
+      condition: img and query and find and pw
+  - title: Query of registry locations known to hold credentials
+    description: Hunts reg.exe and PowerShell reading AutoLogon DefaultPassword in Winlogon, PuTTY saved sessions, VNC server password keys and SNMP community strings. These are the well-known places where applications store reversible or plaintext secrets.
+    false_positives: Helpdesk checks of AutoLogon on kiosks, and migration scripts that export PuTTY sessions; check the account and whether many keys are read in sequence.
+    event: process_start
+    detection:
+      tool:
+        process.image|endswith:
+          - '\reg.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      loc:
+        process.command_line|contains:
+          - 'DefaultPassword'
+          - 'SimonTatham\PuTTY\Sessions'
+          - 'WinVNC3'
+          - 'RealVNC'
+          - 'TightVNC'
+          - 'Services\SNMP\Parameters\ValidCommunities'
+      condition: tool and loc

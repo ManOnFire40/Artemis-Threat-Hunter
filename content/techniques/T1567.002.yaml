@@ -1,0 +1,79 @@
+id: T1567.002
+name: Exfiltration to Cloud Storage
+tactic: Exfiltration
+detections:
+  - title: rclone, MEGAcmd or similar sync tools transferring data
+    description: Hunts rclone, MEGAcmd and megatools uploads. rclone is common to ransomware and data theft crews because it can sync a directory to dozens of cloud providers from one command line.
+    false_positives: Sanctioned backup jobs use rclone on servers; users with the MEGA desktop client. Both should be known by host and user.
+    event: process_start
+    detection:
+      rclone:
+        process.image|endswith: '\rclone.exe'
+      cmd:
+        process.command_line|contains:
+          - 'rclone copy'
+          - 'rclone sync'
+          - 'rclone move'
+          - '--transfers'
+      mega:
+        process.image|endswith:
+          - '\MEGAcmdShell.exe'
+          - '\mega-put.exe'
+          - '\megatools.exe'
+          - '\MEGAcmdServer.exe'
+      condition: rclone or cmd or mega
+  - title: Non-browser process resolving file-sharing and anonymous upload services
+    description: Hunts DNS lookups for Mega, Dropbox API, transfer.sh, file.io, gofile and similar hosting by processes other than browsers. Exfiltration tools resolve these names directly; the DNS event includes the querying image to pivot on.
+    false_positives: Official sync clients (Dropbox, OneDrive-style apps) and software that updates from these hosts; build baselines per image.
+    event: dns
+    detection:
+      dom:
+        dns.query|endswith:
+          - '.mega.nz'
+          - '.mega.io'
+          - '.mega.co.nz'
+          - 'api.dropboxapi.com'
+          - 'content.dropboxapi.com'
+          - 'transfer.sh'
+          - '.file.io'
+          - 'gofile.io'
+          - 'anonfiles.com'
+          - 'pixeldrain.com'
+      bare:
+        dns.query:
+          - 'mega.nz'
+          - 'file.io'
+      filter_browser:
+        actor.image|endswith:
+          - '\chrome.exe'
+          - '\msedge.exe'
+          - '\firefox.exe'
+          - '\brave.exe'
+          - '\Dropbox.exe'
+          - '\MEGAsync.exe'
+      condition: (dom or bare) and not filter_browser
+  - title: Command-line upload to a cloud or paste endpoint
+    description: Hunts curl, PowerShell and similar tools posting files with upload switches (-T, --upload-file, -F, -InFile) to cloud storage hosts. It captures scripts that bypass dedicated sync clients.
+    false_positives: Developers uploading build artifacts to S3 or Azure Blob; scripted log collection to cloud buckets. Check the destination account and file source.
+    event: process_start
+    detection:
+      curl:
+        process.image|endswith: '\curl.exe'
+        process.command_line|contains:
+          - ' -T '
+          - '--upload-file'
+          - ' -F '
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains: '-InFile'
+      dest:
+        process.command_line|contains:
+          - 'amazonaws.com'
+          - 'blob.core.windows.net'
+          - 'storage.googleapis.com'
+          - 'transfer.sh'
+          - 'file.io'
+          - 'mega.nz'
+      condition: (curl or ps) and dest

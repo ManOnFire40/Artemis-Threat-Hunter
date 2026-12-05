@@ -1,0 +1,47 @@
+id: T1218.009
+name: Regsvcs/Regasm
+tactic: Defense Evasion
+detections:
+  - title: RegSvcs or RegAsm registering a .NET assembly from a user-writable path
+    description: Hunts RegSvcs.exe and RegAsm.exe pointing at DLL or EXE assemblies in Temp, AppData, ProgramData, Public or Downloads. Both tools execute assembly code during registration (the /U unregister path executes UnRegisterClass), so they are used to run .NET payloads under a signed Microsoft binary.
+    false_positives: .NET developers and some installers register COM-visible assemblies with RegAsm; those use build output folders or Program Files rather than Temp and Downloads.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\RegSvcs.exe'
+          - '\RegAsm.exe'
+      path:
+        process.command_line|contains:
+          - '\Temp\'
+          - '\AppData\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+          - '\Downloads\'
+      condition: img and path
+  - title: RegSvcs or RegAsm running with unregister mode, or spawning a shell
+    description: Hunts RegSvcs/RegAsm with /U or -u and children such as cmd or PowerShell. The tools normally exit quickly with no child processes, so a child (or a silent unregister of a non-standard assembly) points to payload execution.
+    false_positives: Legitimate unregister operations occur during software uninstalls; the child-process branch is very low noise. Check the assembly path and signer.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\RegSvcs.exe'
+          - '\RegAsm.exe'
+      unreg:
+        process.command_line|contains:
+          - ' /U '
+          - ' /u '
+          - ' -u '
+      parent:
+        parent.image|endswith:
+          - '\RegSvcs.exe'
+          - '\RegAsm.exe'
+      child:
+        process.image|endswith:
+          - '\cmd.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+          - '\wscript.exe'
+          - '\mshta.exe'
+      condition: (img and unreg) or (parent and child)

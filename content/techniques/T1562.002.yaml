@@ -1,0 +1,65 @@
+id: T1562.002
+name: Disable Windows Event Logging
+tactic: Defense Evasion
+detections:
+  - title: Audit policy cleared or auditing disabled with auditpol
+    description: Hunts auditpol.exe commands that clear, remove or disable audit subcategories. Turning off auditing stops later activity from being logged at the source, so subsequent actions leave no Security events.
+    false_positives: Audit policy engineering and baseline hardening scripts use auditpol /set and /clear, normally from admin workstations with change records; a clear or disable on a server outside a change window is suspicious.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\auditpol.exe'
+      mod:
+        process.command_line|contains:
+          - '/clear'
+          - '/remove'
+          - '/success:disable'
+          - '/failure:disable'
+      condition: img and mod
+  - title: Event log channel disabled or the EventLog service stopped
+    description: Hunts wevtutil disabling a channel, sc/net/PowerShell stopping or disabling the EventLog service, and similar commands. An adversary can stop logging going forward without clearing history, which avoids the clear event.
+    false_positives: Some tuning scripts disable verbose operational channels (for example analytic logs) to reduce volume. Stopping the EventLog service is almost never legitimate on a running host.
+    event: process_start
+    detection:
+      wev:
+        process.image|endswith: '\wevtutil.exe'
+        process.command_line|contains:
+          - '/e:false'
+          - '/e:False'
+          - 'enabled:false'
+          - 'enabled:False'
+      svc_stop:
+        process.command_line|contains:
+          - 'stop eventlog'
+          - 'Stop-Service EventLog'
+          - 'config eventlog start= disabled'
+          - 'Stop-Service -Name EventLog'
+      condition: wev or svc_stop
+  - title: Event log channel Enabled set to zero (registry path form)
+    description: Hunts registry writes whose path ends in \Enabled under WINEVT\Channels with data 0. This disables a channel without calling wevtutil and is how some tools silence PowerShell, Sysmon or Security logging. It serves Splunk (Sysmon TargetObject) and Elastic, where the path includes the value name; data is matched as 0 (Elastic decimal string) or 0x00000000 (Sysmon text form).
+    false_positives: Channel tuning by administrators or log-reduction baselines; correlate with the changed channel and the actor.
+    event: registry
+    detection:
+      key:
+        registry.path|endswith: '\Enabled'
+      chan:
+        registry.key|contains: 'WINEVT\Channels'
+      data_hex:
+        registry.value|contains: '0x00000000'
+      data_dec:
+        registry.value: '0'
+      condition: key and chan and (data_hex or data_dec)
+  - title: Event log channel Enabled value name set to zero (value-name form)
+    description: Hunts writes to WINEVT\Channels keys where the value name is Enabled and the data is 0. This variant uses the separate value-name field, so it serves KATA and Elastic; Splunk does not collect the value name and shows not collected. Data is matched as 0 or 0x00000000.
+    false_positives: Channel tuning by administrators or log-reduction baselines; correlate with the changed channel and the actor.
+    event: registry
+    detection:
+      chan:
+        registry.key|contains: 'WINEVT\Channels'
+      name:
+        registry.value_name: 'Enabled'
+      data_hex:
+        registry.value|contains: '0x00000000'
+      data_dec:
+        registry.value: '0'
+      condition: chan and name and (data_hex or data_dec)

@@ -1,0 +1,46 @@
+id: T1570
+name: Lateral Tool Transfer
+tactic: Lateral Movement
+detections:
+  - title: Executable or script copied to a remote UNC path
+    description: Hunts copy, xcopy, robocopy, Copy-Item and move commands that put an .exe, .dll or script on a UNC path. Operators push payloads to a remote share (often C$, ADMIN$ or a user profile) before executing them via a service, scheduled task or WMI. The generic ADMIN$ and net use pattern is in T1021.002; this one keys on the executable payload.
+    false_positives: Software deployment and login scripts copy installers from and to file servers; deployment hosts and service accounts should be excluded, and workstation-to-workstation copies stand out.
+    event: process_start
+    detection:
+      tool:
+        process.command_line|contains:
+          - 'copy '
+          - 'xcopy'
+          - 'robocopy'
+          - 'Copy-Item'
+          - 'move '
+      unc:
+        process.command_line|contains:
+          - ' \\'
+          - '-Destination \\'
+          - 'ADMIN$'
+          - 'C$'
+      payload:
+        process.command_line|contains:
+          - '.exe'
+          - '.dll'
+          - '.ps1'
+          - '.bat'
+          - '.vbs'
+      condition: tool and unc and payload
+  - title: Executable written to disk by the System process over SMB
+    description: Hunts executables, DLLs and scripts created by the System process (the SMB server writing on behalf of a remote client). On the receiving host this is the signature of a payload landing from another machine, such as a PsExec or SMBExec service binary written to ADMIN$. Sysmon records System as the writing image for SMB writes.
+    false_positives: Windows Update-style staging and file-server users saving installers to a share on the same host; exclude your deployment servers and file server roles, which write many such files.
+    event: file_change
+    detection:
+      writer:
+        actor.image: 'System'
+      ext:
+        file.full_name|endswith:
+          - '.exe'
+          - '.dll'
+          - '.ps1'
+          - '.bat'
+          - '.vbs'
+          - '.sys'
+      condition: writer and ext

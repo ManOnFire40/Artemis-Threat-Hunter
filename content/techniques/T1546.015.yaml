@@ -1,0 +1,48 @@
+id: T1546.015
+name: Component Object Model Hijacking
+tactic: Persistence
+detections:
+  - title: Per-user COM server registration pointing to a user-writable DLL or script
+    description: Hunts writes to InprocServer32 or LocalServer32 under Classes\CLSID whose data is in Temp, AppData, ProgramData or Public, or loads scrobj.dll to run a scriptlet. Because HKCU COM registrations are read before HKLM, an unprivileged user can hijack a CLSID that a trusted process later instantiates.
+    false_positives: Some per-user applications (Teams add-ins, Office add-ins, Python COM servers) register InprocServer32 under AppData; verify the vendor and filter by exact CLSID.
+    event: registry
+    detection:
+      key:
+        registry.key|contains:
+          - 'InprocServer32'
+          - 'LocalServer32'
+      clsid:
+        registry.key|contains: 'Classes\CLSID\'
+      val:
+        registry.value|contains:
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+          - 'scrobj.dll'
+          - 'script:'
+      condition: key and clsid and val
+  - title: Command line registering a COM server under Classes CLSID
+    description: Hunts reg.exe and PowerShell writing InprocServer32, LocalServer32 or TreatAs keys under Classes\CLSID. It covers COM hijacking when registry telemetry is missing and helps identify the staging script.
+    false_positives: Installers and developer registration scripts (regsvr32 is excluded here) do this; legitimate use is normally system-wide under HKLM from a trusted installer.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\reg.exe'
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      key:
+        process.command_line|contains:
+          - 'InprocServer32'
+          - 'LocalServer32'
+          - 'TreatAs'
+      clsid:
+        process.command_line|contains: 'CLSID'
+      verb:
+        process.command_line|contains:
+          - ' add '
+          - 'New-Item'
+          - 'Set-ItemProperty'
+          - 'New-ItemProperty'
+      condition: img and key and clsid and verb

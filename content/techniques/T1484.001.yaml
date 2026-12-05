@@ -1,0 +1,57 @@
+id: T1484.001
+name: Group Policy Modification
+tactic: Defense Evasion
+detections:
+  - title: Group Policy edited or abused with GPO cmdlets and abuse tools
+    description: Hunts PowerShell GroupPolicy cmdlets that create, link or change GPO content (New-GPO, New-GPLink, Set-GPRegistryValue, Set-GPPrefRegistryValue, Import-GPO) plus the abuse tools SharpGPOAbuse, pyGPOAbuse and New-GPOImmediateTask. A rogue GPO can disable defences or push malware to every host in scope, and ransomware crews use it to spread.
+    false_positives: GPO administrators and automation (GPMC scripts, DSC) use these cmdlets; the abuse tool names are rarely benign outside red-team work. Look for operators who are not GPO owners and for changes made to domain-wide GPOs.
+    event: process_start
+    detection:
+      ps:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+        process.command_line|contains:
+          - 'New-GPO'
+          - 'New-GPLink'
+          - 'Set-GPRegistryValue'
+          - 'Set-GPPrefRegistryValue'
+          - 'Import-GPO'
+      tool:
+        process.command_line|contains:
+          - 'SharpGPOAbuse'
+          - 'pyGPOAbuse'
+          - 'New-GPOImmediateTask'
+      condition: ps or tool
+  - title: Policy payload files written in SYSVOL Policies
+    description: Hunts creation or change of ScheduledTasks.xml, Services.xml, Registry.xml, Files.xml, Groups.xml, GptTmpl.inf, Registry.pol (administrative-template settings), GPT.INI (version bump) and script files inside SYSVOL Policies. Those files carry immediate scheduled tasks, service installs, registry changes, dropped files and restricted-group changes that clients apply on their next policy refresh. Run it against domain controllers.
+    false_positives: Every legitimate GPO edit rewrites some of these files, and domain controllers replicate them to each other (DFSR). Prefer the creating actor and sort by GPO GUID; changes outside change windows or by non-GPO admins are the lead.
+    event: file_change
+    detection:
+      folder:
+        file.full_name|contains: '\SYSVOL\'
+      pol:
+        file.full_name|contains: '\Policies\'
+      payload:
+        file.full_name|endswith:
+          - '\ScheduledTasks.xml'
+          - '\Services.xml'
+          - '\Registry.xml'
+          - '\Files.xml'
+          - '\Groups.xml'
+          - '\GptTmpl.inf'
+          - '\Registry.pol'
+          - '\GPT.INI'
+          - '.ps1'
+          - '.bat'
+      condition: folder and pol and payload
+  - title: Directory object modified by a non-machine account (Security 5136)
+    description: Hunts Security event 5136 (directory service object modified) by a user account. The object class and attribute are not exposed by the vocabulary, so this cannot isolate GPO containers and returns every AD object change; it is a pivot list to be correlated with SYSVOL file changes, not a standalone alert. Needs the Directory Service Changes audit subcategory on domain controllers.
+    false_positives: Very noisy, because any admin tool changing any AD object writes 5136. Use it to scope the actor and time around a suspicious GPO change found with the other detections.
+    event: winlog
+    detection:
+      evt:
+        winlog.event_id: '5136'
+      filter_machine:
+        winlog.subject_user|endswith: '$'
+      condition: evt and not filter_machine

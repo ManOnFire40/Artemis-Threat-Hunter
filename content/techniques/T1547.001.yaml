@@ -1,0 +1,48 @@
+id: T1547.001
+name: Registry Run Keys / Startup Folder
+tactic: Persistence
+detections:
+  - title: Run or RunOnce value set to a script or user-writable binary
+    description: Hunts registry writes to the Run and RunOnce autostart keys whose value launches shells, script engines or files in user-writable folders. This is a classic user-level persistence method.
+    false_positives: Many applications register autostart entries (Teams, OneDrive, Spotify) from AppData; filter known vendor paths and look for script engines or unfamiliar executables.
+    event: registry
+    detection:
+      key:
+        registry.key|contains:
+          - '\CurrentVersion\Run'
+          - '\CurrentVersion\RunOnce'
+      val:
+        registry.value|contains:
+          - 'powershell'
+          - 'cmd.exe'
+          - 'wscript'
+          - 'mshta'
+          - 'rundll32'
+          - 'regsvr32'
+          - '\AppData\'
+          - '\Temp\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      filter_vendor:
+        registry.value|contains:
+          - '\AppData\Local\Microsoft\OneDrive\'
+          - '\AppData\Local\Microsoft\Teams\'
+      condition: key and val and not filter_vendor
+  - title: File dropped into a Startup folder
+    description: Hunts executable and script files written into the per-user or all-users Startup folder. Anything placed there runs at the next logon.
+    false_positives: Shortcuts (.lnk) added by installers are common and are excluded; scripts placed by IT for logon tasks can still match.
+    event: file_change
+    detection:
+      path:
+        file.path|contains: '\Start Menu\Programs\Startup'
+      ext:
+        file.name|endswith:
+          - '.exe'
+          - '.dll'
+          - '.vbs'
+          - '.js'
+          - '.bat'
+          - '.cmd'
+          - '.ps1'
+          - '.hta'
+      condition: path and ext

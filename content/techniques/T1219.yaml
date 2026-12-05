@@ -1,0 +1,42 @@
+id: T1219
+name: Remote Access Software
+tactic: Command and Control
+detections:
+  - title: Remote access tool executed from a user-writable folder
+    description: Hunts AnyDesk, TeamViewer, ScreenConnect, Atera, Splashtop and similar tools running from Downloads, Temp or AppData. Attackers install legitimate RMM tools for persistent, hard-to-block access.
+    false_positives: Sanctioned IT support tools run from these folders for short sessions; compare against the approved RMM list and the vendor sessions in your environment.
+    event: process_start
+    detection:
+      tool:
+        process.image|endswith:
+          - '\anydesk.exe'
+          - '\teamviewer.exe'
+          - '\screenconnect.clientservice.exe'
+          - '\atera_agent.exe'
+          - '\ammyy.exe'
+          - '\splashtop.exe'
+          - '\ultraviewer.exe'
+          - '\rustdesk.exe'
+          - '\meshagent.exe'
+      path:
+        process.image|contains:
+          - '\Downloads\'
+          - '\Temp\'
+          - '\AppData\'
+          - '\ProgramData\'
+          - '\Users\Public\'
+      condition: tool and path
+  - title: DNS lookups of remote access service or tunnel domains
+    description: Hunts DNS queries for common remote-access relay domains. Use it to find where unapproved tools talk out even if binaries were renamed.
+    false_positives: Corporate-approved RMM or support tools; scope to hosts where no tool is sanctioned.
+    event: dns
+    detection:
+      dom:
+        dns.query|endswith:
+          - '.anydesk.com'
+          - '.teamviewer.com'
+          - '.screenconnect.com'
+          - '.splashtop.com'
+          - '.rustdesk.com'
+          - '.ngrok.io'
+      condition: dom

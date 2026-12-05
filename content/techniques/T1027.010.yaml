@@ -1,0 +1,47 @@
+id: T1027.010
+name: Command Obfuscation
+tactic: Defense Evasion
+detections:
+  - title: PowerShell command line with encoding or string-reconstruction markers
+    description: Hunts PowerShell invoked with an encoded command, base64 decoding or byte-wise XOR on the command line (the -e/-en/-enc prefixes are accepted abbreviations of -EncodedCommand). Noisy string-reconstruction markers such as -join and [char] are intentionally left out; hunt them in script-block logs instead. These constructs hide intent from naive string matching and are used by loaders and commodity malware. Pair with script-block logging to see the decoded content.
+    false_positives: Management and deployment tools (Intune, SCCM, vendor installers, some monitoring agents) use -EncodedCommand for quoting reasons; baseline by parent process and signer, and look for rare parents like Office or script hosts.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith:
+          - '\powershell.exe'
+          - '\pwsh.exe'
+      enc:
+        process.command_line|contains:
+          - '-EncodedCommand'
+          - '-enc '
+          - '-ec '
+          - '-e '
+          - '-en '
+          - '-enco'
+          - 'FromBase64String'
+          - '-bxor'
+      condition: img and enc
+  - title: cmd.exe command line using caret or delayed-expansion obfuscation
+    description: Hunts cmd.exe command lines with caret-split keywords (such as c^m^d or p^o^w) or delayed environment-variable expansion that rebuilds the real command at run time. These tricks defeat static signatures on process creation logs.
+    false_positives: Batch files that use /V:ON for variable handling are common in legitimate scripts; the delayed-expansion branch requires a SET inside the same command line. Caret-split keywords are rare in legitimate use.
+    event: process_start
+    detection:
+      img:
+        process.image|endswith: '\cmd.exe'
+      caret:
+        process.command_line|contains:
+          - 'c^m^d'
+          - 'p^o^w'
+          - 'w^h^o'
+          - 'e^c^h^o'
+          - 's^e^t'
+      delayed:
+        process.command_line|contains|all:
+          - '/V:ON'
+          - 'set '
+      delayed_lc:
+        process.command_line|contains|all:
+          - '/v:on'
+          - 'set '
+      condition: img and (caret or delayed or delayed_lc)
