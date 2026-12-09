@@ -370,3 +370,20 @@ def test_environment_lives_beside_edr_targets(tmp_path):
     raw = dict(hunt, mode="raw", raw_queries={saved["id"]: "index=win_sysmon x", "cortex_xql": "dataset = xdr_data"})
     raw.pop("detection")
     assert "error" not in api.save_hunt(raw)  # a pasted query may target an environment and an EDR at once
+
+
+def test_profile_keeps_null_field_overrides_of_the_base(monkeypatch):
+    """A base target's `field: null` override (field not available for that kind) survives tailoring."""
+    import copy
+    from artemis.siem import profile as prof_mod
+    real = prof_mod.bundled_target
+
+    def with_null(content_dir, target_id):
+        base = copy.deepcopy(real(content_dir, target_id))
+        base.setdefault("field_overrides", {}).setdefault("network", {})["process.command_line"] = None
+        return base
+    monkeypatch.setattr(prof_mod, "bundled_target", with_null)
+    inv = _splunk_inv()
+    m = suggest(inv, "splunk_spl", C)
+    prof = build_profile("Prod", inv, m, C)
+    assert prof["field_overrides"]["network"]["process.command_line"] is None

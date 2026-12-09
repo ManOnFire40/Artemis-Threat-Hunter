@@ -304,6 +304,12 @@ def build_profile(name: str, inv: Inventory, mapping: dict, content_dir: Path, p
         if v is not None:
             fields[f] = render_name(dialect, v, (base.get("fields") or {}).get(f))
     overrides = {}
+    # A null override in the base target means "this field is not available for this event kind": keep it, or the
+    # compiler would fall back to the global field for that kind.
+    for kind, fmap in (base.get("field_overrides") or {}).items():
+        for f, v in (fmap or {}).items():
+            if v is None:
+                overrides.setdefault(kind, {})[f] = None
     for kind, fmap in (mapping.get("overrides") or {}).items():
         for f, entry in fmap.items():
             v = _value(entry)
