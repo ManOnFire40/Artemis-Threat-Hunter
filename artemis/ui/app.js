@@ -84,7 +84,8 @@
   var KEYWORDS = {
     select: 1, from: 1, where: 1, as: 1, ilike: 1, like: 1, "in": 1, keep: 1, limit: 1, table: 1, is: 1,
     "null": 1, "true": 1, "false": 1, any: 1, process: 1, registry: 1, file: 1, network: 1, library: 1,
-    sequence: 1, by: 1, contains: 1, ends: 1, starts: 1, matches: 1, equals: 1
+    sequence: 1, by: 1, contains: 1, ends: 1, starts: 1, matches: 1, equals: 1, startswith: 1, endswith: 1,
+    project: 1, extend: 1, take: 1, summarize: 1
   };
   var LEVELS = { critical: 1, high: 1, medium: 1, low: 1, informational: 1 };
   var OPERATOR_AHEAD = /^\s*(?:==|!=|<=|>=|=|:|<|>|(?:i?like|in|contains)\b)/i;

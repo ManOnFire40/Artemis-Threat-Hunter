@@ -48,7 +48,7 @@ def test_every_detection_renders_on_kata_7_1_and_6_0():
 # A renderer may refuse a value it cannot express safely (no query is emitted); anything else is a bug.
 REFUSALS = ("not collected", "wildcard in AQL LIKE", "wildcard", "cannot be expressed", "quote character")
 SIEM_IDS = ["qradar_aql", "splunk_spl", "elastic_kql", "elastic_eql", "elastic_esql"]
-EDR_IDS = ["crowdstrike_cql", "cortex_xql", "sentinelone_s1ql"]
+EDR_IDS = ["crowdstrike_cql", "cortex_xql", "sentinelone_s1ql", "defender_xdr_kql", "sentinel_kql"]
 
 
 def test_every_detection_renders_or_not_collected_on_all_siem_targets():

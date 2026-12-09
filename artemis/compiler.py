@@ -89,7 +89,8 @@ def _compile_templated(card, det, version) -> Card:
         card.unavailable_reason = (version.unmapped_reason or
                                    f"not collected: {det.event} events are not mapped for {version.label}")
         return card
-    field_map = {**version.fields, **version.field_overrides.get(det.event, {})}
+    # An override set to null removes a field for that event kind (the column does not exist there).
+    field_map = {k: v for k, v in {**version.fields, **version.field_overrides.get(det.event, {})}.items() if v}
     try:
         conditions = DIALECTS[version.dialect](det.ast, field_map)
     except LiteralCharError as err:

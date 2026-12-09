@@ -115,7 +115,7 @@ def test_xql_grouping():
 # ---- targets ----
 
 def test_targets_load_last_in_edr_group():
-    assert list(V)[-3:] == EDR_IDS
+    assert list(V)[-4:] == EDR_IDS + ["defender_xdr_kql"]
     assert (V["crowdstrike_cql"].label, V["crowdstrike_cql"].dialect) == ("CrowdStrike Falcon (CQL)", "cql")
     assert (V["cortex_xql"].label, V["cortex_xql"].dialect) == ("Cortex XDR (XQL)", "xql")
     assert (V["sentinelone_s1ql"].label, V["sentinelone_s1ql"].dialect) == ("SentinelOne (S1QL)", "s1ql")

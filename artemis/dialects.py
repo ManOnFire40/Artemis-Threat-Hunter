@@ -1,4 +1,5 @@
-"""Render a detection AST into Kaspersky EDR / KATA / KEDR Expert 8.0, SIEM and EDR/XDR (CrowdStrike, Cortex, SentinelOne) dialects."""
+"""Render a detection AST into Kaspersky EDR / KATA / KEDR Expert 8.0, SIEM and EDR/XDR (CrowdStrike, Cortex, SentinelOne,
+Microsoft Defender XDR) dialects, and Microsoft Sentinel KQL."""
 import re
 
 from artemis.detection_ast import And, Cond, Or, count_leaves, normalize
@@ -331,10 +332,44 @@ def render_s1ql(node, field_map):
     return _render(normalize(node), field_map, _s1ql_leaf, " AND ", " OR ")
 
 
+# --- Microsoft Defender XDR Advanced Hunting and Microsoft Sentinel: Kusto Query Language (KQL) ---
+
+# Number columns: compared as numbers (RemotePort == 3389), never as strings.
+KUSTO_INT_FIELDS = {"RemotePort", "LocalPort", "DstPortNumber", "SrcPortNumber", "EventID", "LogonType"}
+
+
+def kusto_str(text: str) -> str:
+    """Kusto verbatim string literal @"...": backslashes are literal (Windows paths stay readable) and a double
+    quote is written twice. A verbatim literal cannot hold a line break, so one is refused."""
+    if "\n" in text or "\r" in text:
+        raise RenderError("value cannot be expressed in KQL (line break)")
+    return '@"' + text.replace('"', '""') + '"'
+
+
+def _kusto_leaf(field, cond):
+    if field in KUSTO_INT_FIELDS:
+        if cond.op != "eq" or not cond.value.isdigit():
+            raise RenderError(f"value cannot be expressed on the numeric KQL column {field}")
+        return f"{field} {'!=' if cond.negate else '=='} {cond.value}"
+    op = {"eq": "=~", "contains": "contains", "startswith": "startswith", "endswith": "endswith"}[cond.op]
+    if cond.negate:
+        op = "!~" if cond.op == "eq" else "!" + op
+    return f"{field} {op} {kusto_str(cond.value)}"
+
+
+def render_kusto(node, field_map):
+    """Kusto (KQL) `where` conditions for Defender XDR Advanced Hunting and Microsoft Sentinel. Every string
+    operator used is case-insensitive: eq -> =~, contains, startswith, endswith; negation -> !~, !contains,
+    !startswith, !endswith. Values are verbatim literals (@"C:\\Windows"), so nothing in them is a wildcard or
+    an escape. Number columns take whole numbers only."""
+    return _render(normalize(node), field_map, _kusto_leaf, " and ", " or ")
+
+
 DIALECTS = {"kata7": render_kata7, "kata_legacy": render_kata_legacy,
             "spl": render_spl, "aql": render_aql, "elastic_kql": render_elastic_kql,
             "eql": render_eql, "esql": render_esql, "kedr8": render_kedr8,
-            "cql": render_cql, "xql": render_xql, "s1ql": render_s1ql}
+            "cql": render_cql, "xql": render_xql, "s1ql": render_s1ql,
+            "kusto": render_kusto}
 
 # Dialects whose targets build their event filter from `event_types` values (Kaspersky targets with a template).
 EVENT_FILTERS = {"kedr8": kedr8_event_filter}

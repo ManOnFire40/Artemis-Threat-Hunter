@@ -1,0 +1,72 @@
+id: defender_xdr_kql
+label: "Microsoft Defender XDR (KQL)"
+order: 4
+group: edr
+dialect: kusto
+status: docs-only
+supported: true
+unsupported_message: null
+# Advanced Hunting in the Microsoft Defender portal (security.microsoft.com > Hunting > Advanced hunting), on the
+# Defender for Endpoint Device* tables. The same query runs through the Graph runHuntingQuery API (Run hunt).
+query_template: >-
+  {event_filter} | where {conditions}
+event_filters:
+  process_start: 'DeviceProcessEvents'
+  file_change: 'DeviceFileEvents | where ActionType in~ ("FileCreated", "FileModified", "FileRenamed")'
+  registry: 'DeviceRegistryEvents'
+  network: 'DeviceNetworkEvents'
+  pipe: 'DeviceEvents | where ActionType == "NamedPipeEvent"'
+  dns: null
+  winlog: null
+  process_access: null
+  injection: null
+  wmi: null
+  console_input: null
+  script_scan: null
+event_types: {}
+fields:
+  # Outside DeviceProcessEvents the process that acted is InitiatingProcess*.
+  host.name: DeviceName
+  user.name: InitiatingProcessAccountName
+  process.name: InitiatingProcessFileName
+  process.image: InitiatingProcessFolderPath
+  actor.image: InitiatingProcessFolderPath
+  process.command_line: InitiatingProcessCommandLine
+  file.name: FileName
+  file.path: FolderPath
+  file.full_name: FolderPath
+  registry.key: RegistryKey
+  registry.value_name: RegistryValueName
+  registry.value: RegistryValueData
+  net.remote_ip: RemoteIP
+  net.remote_port: RemotePort
+  net.remote_host: RemoteUrl
+  net.url: RemoteUrl
+  pipe.name: tostring(AdditionalFields.PipeName)
+field_overrides:
+  # On DeviceProcessEvents the new process is FileName / FolderPath / ProcessCommandLine and its parent is
+  # InitiatingProcess*.
+  process_start:
+    user.name: AccountName
+    process.name: FileName
+    process.image: FolderPath
+    actor.image: FolderPath
+    process.command_line: ProcessCommandLine
+    parent.image: InitiatingProcessFolderPath
+    parent.command_line: InitiatingProcessCommandLine
+caveats:
+  - "KQL for Microsoft Defender XDR Advanced Hunting (Device* tables of Defender for Endpoint); paste it in Hunting > Advanced hunting. The portal searches the last 30 days unless you set a time range."
+  - "Matches are case-insensitive (=~, contains, startswith, endswith) and values are verbatim strings (@\"...\"), so backslashes in paths are literal."
+  - "FolderPath and InitiatingProcessFolderPath hold the full path including the file name on process and file events."
+sources:
+  - https://learn.microsoft.com/defender-xdr/advanced-hunting-schema-tables
+  - https://learn.microsoft.com/defender-xdr/advanced-hunting-deviceprocessevents-table
+  - https://learn.microsoft.com/defender-xdr/advanced-hunting-devicefileevents-table
+  - https://learn.microsoft.com/defender-xdr/advanced-hunting-deviceregistryevents-table
+  - https://learn.microsoft.com/defender-xdr/advanced-hunting-devicenetworkevents-table
+  - https://learn.microsoft.com/defender-xdr/advanced-hunting-deviceevents-table
+  - https://learn.microsoft.com/graph/api/security-security-runhuntingquery
+notes:
+  - "CONFIRMED (Defender XDR schema reference): DeviceProcessEvents FileName, FolderPath, ProcessCommandLine, AccountName, InitiatingProcessFolderPath, InitiatingProcessCommandLine; DeviceFileEvents ActionType FileCreated / FileModified / FileRenamed; DeviceRegistryEvents RegistryKey, RegistryValueName, RegistryValueData; DeviceNetworkEvents RemoteIP, RemotePort (int), RemoteUrl."
+  - "UNVERIFIED: the PipeName key inside AdditionalFields of DeviceEvents ActionType NamedPipeEvent."
+  - "Not mapped on purpose: dns (Defender keeps DNS only as DeviceEvents DnsQueryResponse with the query inside AdditionalFields JSON), winlog (Windows event logs are not an Advanced Hunting table), process_access, injection and wmi (API-call ActionTypes with different fields), script_scan and console_input, parent.image outside process events (only the parent's file name is kept), registry.path (key and value name are separate columns)."
