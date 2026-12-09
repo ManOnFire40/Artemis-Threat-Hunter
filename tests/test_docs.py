@@ -39,6 +39,10 @@ def test_sections_and_anchors():
     "CrowdStrike", "Cortex XDR", "SentinelOne", "S1QL", "Connect SIEM", "offline", "Sigma", "YARA",
     "My hunts", "Build once", "Rules tab", "Import", "Export hunt sheet", "Copy all", "Zoom",
     "Open data folder", r"content\versions",
+    "Microsoft Defender XDR", "Microsoft Sentinel", "IOC hunting", "defanged", "Hunt campaigns", "Hunt sheet",
+    "ATT&CK coverage", "Navigator layer", "Compare platforms", "Check a Sigma rule", "Test on sample logs", ".evtx",
+    "Sync Sigma rules", "SigmaHQ", "Live connections", "Run", "Export", "Disconnect", "never saved", "disabled",
+    "saved search", "detection rule", "Copy sent query",
 ])
 def test_covers_feature(term):
     assert term.lower() in htmllib.unescape(DOCS).lower()

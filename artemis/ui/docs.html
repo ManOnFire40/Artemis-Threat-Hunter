@@ -5,14 +5,15 @@
 <section id="doc-start">
   <h2>Getting started</h2>
   <p class="doc-lead">Artemis Threat Hunter turns MITRE ATT&amp;CK techniques into hunting queries. Pick a technique,
-    pick a platform, copy the query and run it in your console. Everything is offline: Artemis never sends a query
-    anywhere, and it only connects to a server when you ask it to discover your own SIEM.</p>
+    pick a platform, copy the query and run it in your console, or run it from Artemis on your own SIEM or EDR.
+    Everything works offline: Artemis only connects to a server when you ask it to (Connect SIEM, Live connections
+    or a Sigma sync), and it never stores a token.</p>
   <figure><img src="docs/overview.jpg" alt="The Techniques view: technique list on the left, queries for the selected technique on the right">
     <figcaption>The Techniques view. The list on the left holds every ATT&amp;CK technique; the right side shows the
       queries for the selected technique on the selected platform.</figcaption></figure>
   <h3 id="doc-layout">The window at a glance</h3>
   <ul>
-    <li><b>Header:</b> the <b>Techniques | Rules | Docs</b> switch, the <b>Platform</b> menu, the platform's status
+    <li><b>Header:</b> the <b>Techniques | Rules | Coverage | Campaigns | IOCs | Docs</b> switch, the <b>Platform</b> menu, the platform's status
       (<span class="doc-pill doc-verified">verified</span>, <span class="doc-pill doc-docs">docs-only</span> or
       <span class="doc-pill doc-env">your SIEM</span>), the <b>Settings</b> (gear) menu and <b>About</b>.</li>
     <li><b>Technique list:</b> grouped by tactic, with a search box (<kbd>/</kbd>), filter chips and a count of
@@ -25,7 +26,8 @@
       <i>Splunk SIEM (SPL)</i> or <i>SentinelOne (S1QL)</i>).</li>
     <li>Type a technique id or name in the search box, for example <code>T1059.001</code> or <code>PowerShell</code>.</li>
     <li>Read the card: what it hunts, the false positives to expect and any notes for that platform.</li>
-    <li>Press <b>Copy</b> on a query (or <b>Copy all</b>) and paste it into your console.</li>
+    <li>Press <b>Copy</b> on a query (or <b>Copy all</b>) and paste it into your console, or press <b>Run</b> to run
+      it on your connected SIEM or EDR (see <a href="#doc-live">Run and export hunts</a>).</li>
   </ol>
   <p class="doc-note">Queries are starting points for hunting, not tuned detections. Expect to adjust them for your
     environment, or use <a href="#doc-siem">Connect SIEM</a> to build them for it.</p>
@@ -36,20 +38,22 @@
   <p>The Platform menu groups every target Artemis can write queries for. The badge shows the query language; the
     right-hand status says how far the queries have been checked.</p>
   <figure><img src="docs/platform-menu.jpg" alt="The Platform menu with the Kaspersky EDR, SIEM and EDR / XDR groups">
-    <figcaption>The Platform menu: Kaspersky EDR, SIEM (including environments you connected) and EDR / XDR, then the
-      Rules views.</figcaption></figure>
+    <figcaption>The Platform menu: Kaspersky EDR, SIEM (including environments you connected and Microsoft
+      Sentinel) and EDR / XDR (including Microsoft Defender XDR), then the Rules views.</figcaption></figure>
   <table>
     <thead><tr><th>Group</th><th>Platform</th><th>Language</th><th>Assumed data</th></tr></thead>
     <tbody>
       <tr><td rowspan="3">Kaspersky EDR</td><td>KATA 7.1, 7.0</td><td>KATA 7 query (<code>==</code> with <code>*</code> wildcards)</td><td>KATA / KEDR Optimum and Expert telemetry</td></tr>
       <tr><td>KATA 6.1, 6.0, 5.1, 5.0</td><td>Legacy (<code>CONTAINS</code>, <code>STARTS</code>, <code>ENDS</code>)</td><td>Same, older consoles</td></tr>
       <tr><td>KEDR Expert 8.0 (on-prem)</td><td>SQL on the <code>events</code> table (<code>ILIKE</code>)</td><td>8.0 event model; needs your <code>EventType</code> values (see <a href="#doc-kedr8">KEDR Expert 8.0</a>)</td></tr>
-      <tr><td rowspan="3">SIEM</td><td>QRadar</td><td>AQL</td><td>Sysmon through WinCollect, Windows Security Event Log DSM</td></tr>
+      <tr><td rowspan="4">SIEM</td><td>QRadar</td><td>AQL</td><td>Sysmon through WinCollect, Windows Security Event Log DSM</td></tr>
       <tr><td>Splunk</td><td>SPL</td><td>Sysmon through the Splunk Add-on for Sysmon</td></tr>
       <tr><td>Elastic</td><td>KQL, EQL and ES|QL</td><td>Elastic Agent or Winlogbeat, ECS fields</td></tr>
-      <tr><td rowspan="3">EDR / XDR</td><td>CrowdStrike Falcon</td><td>CQL (LogScale syntax, Advanced Event Search / Next-Gen SIEM)</td><td>Falcon sensor events (<code>#event_simpleName</code>)</td></tr>
+      <tr><td>Microsoft Sentinel</td><td>KQL (Kusto)</td><td>ASIM parsers (<code>_Im_ProcessCreate</code>, <code>_Im_NetworkSession</code>, …) and <code>SecurityEvent</code> for Windows logs</td></tr>
+      <tr><td rowspan="4">EDR / XDR</td><td>CrowdStrike Falcon</td><td>CQL (LogScale syntax, Advanced Event Search / Next-Gen SIEM)</td><td>Falcon sensor events (<code>#event_simpleName</code>)</td></tr>
       <tr><td>Cortex XDR</td><td>XQL</td><td><code>xdr_data</code> dataset</td></tr>
       <tr><td>SentinelOne</td><td>S1QL 2.0 (Deep Visibility / Event Search)</td><td>Singularity agent telemetry, <code>endpoint.os == "windows"</code></td></tr>
+      <tr><td>Microsoft Defender XDR</td><td>KQL (advanced hunting)</td><td><code>DeviceProcessEvents</code>, <code>DeviceFileEvents</code>, <code>DeviceRegistryEvents</code>, <code>DeviceNetworkEvents</code>, …</td></tr>
     </tbody>
   </table>
   <h3 id="doc-status">What the status means</h3>
@@ -66,7 +70,7 @@
     why instead of showing a query, for example <i>not collected: winlog events are not mapped</i>, <i>field
     parent.command_line not collected on this platform</i>, <i>exceeds 25 conditions (KATA 7.x limit)</i> or
     <i>value contains a literal *</i>.</p>
-  <h3 id="doc-edr">CrowdStrike, Cortex XDR and SentinelOne</h3>
+  <h3 id="doc-edr">CrowdStrike, Cortex XDR, SentinelOne and Microsoft</h3>
   <figure><img src="docs/edr-sentinelone.jpg" alt="Queries for SentinelOne S1QL">
     <figcaption>A technique on SentinelOne (S1QL 2.0). The yellow box lists what to know before running the
       queries on that platform.</figcaption></figure>
@@ -79,6 +83,12 @@
     <li><b>SentinelOne (S1QL 2.0):</b> case-insensitive <code>in:anycase</code>, <code>contains:anycase</code> and
       a <code>(?i)</code> regex for starts / ends with. On a process creation the new process is
       <code>tgt.process.*</code> and the parent <code>src.process.*</code>. Paste the query in the Event Search bar.</li>
+    <li><b>Microsoft Defender XDR (KQL):</b> advanced hunting tables (<code>DeviceProcessEvents</code> and the
+      other <code>Device*</code> tables). Text matches use the case-insensitive <code>=~</code>,
+      <code>contains</code>, <code>startswith</code> and <code>endswith</code>; hash hunts use
+      <code>SHA256</code>, <code>SHA1</code> and <code>MD5</code>.</li>
+    <li><b>Microsoft Sentinel (KQL):</b> the normalized ASIM parsers, so one query covers Sysmon, Defender and
+      other sources that feed the same schema. Windows event log hunts use <code>SecurityEvent</code>.</li>
   </ul>
   <p>Windows event logs, process access, injection, WMI and named pipes are not mapped where the platform has no
     matching event; those hunts say "not collected".</p>
@@ -103,7 +113,8 @@
       <code>auto</code> (converted from a SigmaHQ rule, with its status, level, author and id) or <code>mine</code>
       (your own hunt).</li>
     <li>The <b>query</b> is shown with syntax highlighting, its language badge and length; <b>Copy</b> copies it
-      exactly.</li>
+      exactly. On platforms Artemis can reach, <b>Run</b> and <b>Export…</b> sit next to Copy (see
+      <a href="#doc-live">Run and export hunts</a>); Copy is always there.</li>
     <li><b>False positives</b> opens the benign activity the query may also match.</li>
     <li>Platform notes (the yellow box above the cards) list what to check before running the queries.</li>
   </ul>
@@ -111,6 +122,117 @@
   <p><b>Copy all</b> copies every query of the technique on the current platform, separated by blank lines.
     <b>Export hunt sheet</b> saves a Markdown sheet with the technique, each query, its description and false
     positives, ready for a hunting ticket or a report.</p>
+</section>
+
+<section id="doc-live">
+  <h2>Run and export hunts</h2>
+  <p class="doc-lead">Run a hunt on your own SIEM or EDR and see the hits inside Artemis, or turn it into a saved
+    search, alert or detection rule. <b>Copy</b> stays on every card: Run and Export are extra options.</p>
+  <figure><img src="docs/run-buttons.jpg" alt="A query card with the Copy, Run and Export buttons">
+    <figcaption>On a platform Artemis can reach, each query has <b>Copy</b>, <b>Run</b> and <b>Export…</b>.</figcaption></figure>
+  <h3 id="doc-live-connect">Connect</h3>
+  <figure><img src="docs/live-connections.jpg" alt="The Live connections window with one row per platform and the connect form">
+    <figcaption><b>Settings › Live connections…</b> lists the platforms; Run and Export also ask you to connect the
+      first time.</figcaption></figure>
+  <table>
+    <thead><tr><th>Platform</th><th>Address</th><th>Token</th><th>Runs</th></tr></thead>
+    <tbody>
+      <tr><td>Splunk</td><td>Management port, e.g. <code>https://splunk:8089</code></td><td>Authentication token (Bearer); to export, the role also needs <code>schedule_search</code></td><td>SPL through <code>/services/search/jobs/export</code></td></tr>
+      <tr><td>QRadar</td><td>Console, e.g. <code>https://qradar</code></td><td>Authorized service token with Log Activity</td><td>AQL through Ariel searches</td></tr>
+      <tr><td>Elastic</td><td>Elasticsearch, e.g. <code>https://elastic:9200</code>, plus the Kibana address to export</td><td>API key with <code>read</code> on the index pattern</td><td>EQL (<code>_eql/search</code>) and ES|QL (<code>_query</code>)</td></tr>
+      <tr><td>Microsoft Defender XDR</td><td><code>https://graph.microsoft.com</code></td><td>Graph access token with <code>ThreatHunting.Read.All</code></td><td>Advanced hunting (<code>runHuntingQuery</code>)</td></tr>
+      <tr><td>Microsoft Sentinel</td><td><code>https://api.loganalytics.azure.com</code> and the workspace ID</td><td>Log Analytics token (Log Analytics Reader)</td><td>KQL through the Log Analytics query API</td></tr>
+    </tbody>
+  </table>
+  <p>For the Microsoft platforms, get a token with the Azure CLI, for example
+    <code>az account get-access-token --resource https://graph.microsoft.com</code> (Defender) or
+    <code>--resource https://api.loganalytics.io</code> (Sentinel).</p>
+  <ul>
+    <li>A connection lasts until you press <b>Disconnect</b> or close Artemis. The token stays in memory only: it is
+      never saved, logged, shown again or put in an error message.</li>
+    <li>Only <code>https://</code> addresses are accepted (plain http only for <code>localhost</code>). The server
+      certificate is checked unless you untick the check for a lab server.</li>
+    <li>Connecting makes one read-only call, so a wrong address or token shows up straight away.</li>
+  </ul>
+  <h3 id="doc-live-run">Run a hunt</h3>
+  <figure><img src="docs/live-run.jpg" alt="The Run window with the hits of a Splunk search in a table">
+    <figcaption>Run on Splunk: pick the time range and the row limit; the hits appear in a table.</figcaption></figure>
+  <ul>
+    <li>Choose the <b>Time range</b> (last hour, 24 hours, 7 days or 30 days) and <b>Max rows</b> (up to 1,000).
+      Artemis adds the limit and the time range to the query; <b>Copy sent query</b> shows exactly what ran.</li>
+    <li><b>Copy rows</b> copies the hits as tab-separated text that pastes into a spreadsheet.</li>
+    <li>Running only reads. Splunk searches that would write or send data (<code>outputlookup</code>,
+      <code>collect</code>, <code>sendemail</code>, <code>delete</code>, …) are refused.</li>
+    <li>Run is offered for Splunk, QRadar, Elastic EQL and ES|QL, Defender XDR and Sentinel. Elastic KQL runs in
+      Kibana, so it can be exported but not run; Kaspersky, CrowdStrike, Cortex XDR and SentinelOne are copy-only.</li>
+  </ul>
+  <h3 id="doc-live-export">Export as a saved search, alert or detection rule</h3>
+  <figure><img src="docs/live-export.jpg" alt="The export review listing exactly what will be created in Elastic">
+    <figcaption>Nothing is created until you review the summary (and, if you like, the exact request) and press
+      <b>Create</b>.</figcaption></figure>
+  <ul>
+    <li><b>Splunk:</b> a <b>Saved search</b> (report) or an <b>Alert</b> that runs every 15 minutes, hour or day
+      and triggers when the search returns a result.</li>
+    <li><b>Elastic:</b> an Elastic Security detection rule (EQL, ES|QL or custom query for KQL) with the schedule,
+      severity and the technique's MITRE ATT&amp;CK mapping. Needs the Kibana address in the connection.</li>
+    <li><b>QRadar:</b> its API cannot create a saved search from AQL, so Artemis shows the few clicks to save it in
+      Log Activity, with a button to copy the AQL.</li>
+    <li>Exports are created <b>disabled</b> unless you tick <i>Enable it right away</i>, so you can review them in
+      your SIEM first. Each review can be confirmed once; a second export needs a new review.</li>
+  </ul>
+</section>
+
+<section id="doc-iocs">
+  <h2>IOC hunting</h2>
+  <figure><img src="docs/iocs.jpg" alt="The IOCs view with pasted indicators and the generated queries">
+    <figcaption>The IOCs tab: paste indicators on the left, get the queries for the current platform on the
+      right, with a chip for every other platform.</figcaption></figure>
+  <ul>
+    <li>Open the <b>IOCs</b> tab (<kbd>g</kbd> <kbd>i</kbd>) and paste hashes (MD5, SHA-1, SHA-256), IP addresses,
+      domains or URLs, one per line or straight from a report. Defanged forms such as <code>185.220.101[.]4</code>
+      and <code>hxxps://</code> are refanged, duplicates are dropped and anything that is not an indicator is listed
+      as ignored.</li>
+    <li>Hashes hunt process starts and file writes, IPs hunt network connections, and domains hunt DNS queries and
+      connections (the domain and its subdomains). Long lists are split into several queries so each stays within
+      the platform's limits.</li>
+    <li>The chips under the summary show how many queries every other platform gets; click one to switch.</li>
+    <li>Each card keeps <b>Copy</b>, and <b>Copy all</b> copies them together. On a connected platform you can also
+      <b>Run</b> or <b>Export…</b> them.</li>
+  </ul>
+</section>
+
+<section id="doc-campaigns">
+  <h2>Hunt campaigns</h2>
+  <figure><img src="docs/campaigns.jpg" alt="A hunt campaign with progress, a status per technique and the queries">
+    <figcaption>A campaign built from a report: progress at the top, a status and a note per technique, and the
+      technique's queries for the current platform.</figcaption></figure>
+  <ul>
+    <li>Open the <b>Campaigns</b> tab (<kbd>g</kbd> <kbd>c</kbd>) and press <b>New campaign</b>. Pick an ATT&amp;CK
+      threat group to load its techniques, or paste a report: every technique id in the text is added.</li>
+    <li>Mark each technique <b>To do</b>, <b>Nothing found</b>, <b>Findings</b> or <b>Skipped</b> and add a note
+      (hosts, ticket, why it was skipped). The status records the platform you hunted on.</li>
+    <li>Expand a technique to see its queries with Copy (and Run when connected). <b>Copy all queries</b> copies the
+      whole campaign; <b>Hunt sheet</b> saves a Markdown report with the status and notes.</li>
+    <li>Campaigns are saved in the data folder (<code>my-campaigns</code>).</li>
+  </ul>
+</section>
+
+<section id="doc-coverage">
+  <h2>ATT&amp;CK coverage</h2>
+  <figure><img src="docs/coverage.jpg" alt="The ATT&amp;CK coverage matrix for Splunk">
+    <figcaption>The Coverage tab: the ATT&amp;CK matrix for the current platform, shaded by how many queries each
+      technique has.</figcaption></figure>
+  <ul>
+    <li>Open the <b>Coverage</b> tab (<kbd>g</kbd> <kbd>m</kbd>). Each cell is a technique; the shade is the number
+      of runnable queries on the platform (curated, Sigma and your own). Click a cell to open the technique.</li>
+    <li>For an environment from <a href="#doc-siem">Connect SIEM</a> only what your SIEM collects counts, so the
+      matrix shows the gaps in your own data.</li>
+    <li><b>Show sub-techniques</b> adds them to the matrix. The bars on the left give the coverage per tactic.</li>
+    <li><b>ATT&amp;CK Navigator layer</b> saves the coverage as a layer file for the MITRE ATT&amp;CK Navigator.</li>
+  </ul>
+  <figure><img src="docs/coverage-compare.jpg" alt="Coverage compared across every platform">
+    <figcaption><b>Compare platforms</b>: one row per platform with its coverage per tactic. Click a platform to
+      switch to it.</figcaption></figure>
 </section>
 
 <section id="doc-siem">
@@ -212,6 +334,34 @@
   <p>The technique list you choose is what the rule is filed under (the rule's <code>attack.t…</code> tags only
     pre-fill it). If the rule id already exists you choose Replace, Keep both or Cancel.
     <b>Settings › Try a Sigma folder (this session only)</b> converts a folder of rules without saving them.</p>
+  <h3 id="doc-sigma-check">Check and test a rule</h3>
+  <figure><img src="docs/sigma-check.jpg" alt="The Sigma editor with the check panel and a test on pasted events">
+    <figcaption>The check panel: lint findings with line numbers, then a test on sample events showing which events
+      matched and why.</figcaption></figure>
+  <ul>
+    <li>Open <b>Settings › Check a Sigma rule…</b>, or use the check panel in any Sigma editor. <b>Lint</b> flags
+      errors (missing detection or condition, unknown modifiers, bad ids) and warnings or hints (no tags, no level,
+      unusual fields). Click a finding to jump to its line.</li>
+    <li><b>Test on sample logs</b>: choose files or paste events. Artemis reads Windows event XML (Event Viewer
+      <i>Save as XML</i> or <code>wevtutil</code>), JSON, JSON lines, Elasticsearch hits and <code>.evtx</code>
+      files (on Windows, read with <code>wevtutil</code>). The rule is evaluated by Artemis itself, with the Sigma
+      modifiers and conditions, and the result lists the matching events. Events never leave this computer.</li>
+  </ul>
+  <h3 id="doc-sigma-sync">Sync from SigmaHQ or your own repository</h3>
+  <figure><img src="docs/sigma-sync.jpg" alt="The Sync Sigma rules window with new, changed and removed counts">
+    <figcaption><b>Settings › Sync Sigma rules…</b>: check a source and see what is new, changed or removed before
+      anything is installed.</figcaption></figure>
+  <ul>
+    <li><b>SigmaHQ</b> pulls the latest Windows rules from GitHub and replaces the set built into Artemis
+      (<b>Use built-in</b> goes back).</li>
+    <li><b>Add a repository…</b> accepts a github.com or gitlab.com repository (with a branch and folder), an https
+      link to a <code>.zip</code>, or a local folder. For a private repository enter a read-only token: it is sent
+      in a header for that download only and never saved.</li>
+    <li><b>Check for updates</b> lists new, changed, removed and unchanged rules. Installing adds the new and
+      changed rules as your own Sigma rules; tick the option to also remove rules deleted upstream.</li>
+    <li>The last sync of each source is remembered in the data folder (<code>sigma-sync</code>) so the next check
+      shows only what changed.</li>
+  </ul>
 </section>
 
 <section id="doc-yara">
@@ -273,8 +423,12 @@
     <li><b>Export my hunts / Import hunts… / Import…</b>: see <a href="#doc-my-hunts">My hunts</a> and
       <a href="#doc-import">Importing</a>.</li>
     <li><b>Connect SIEM…</b>: see <a href="#doc-siem">Connect SIEM</a>.</li>
+    <li><b>Live connections…</b>: see <a href="#doc-live">Run and export hunts</a>.</li>
+    <li><b>Check a Sigma rule… / Sync Sigma rules…</b>: see <a href="#doc-sigma-check">Check and test a rule</a>
+      and <a href="#doc-sigma-sync">Sync</a>.</li>
     <li><b>Open data folder</b>: your hunts (<code>my-hunts</code>), YARA (<code>my-yara</code>), Sigma
-      (<code>my-sigma</code>), environments (<code>siem-profiles</code>) and window settings. The folder is
+      (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), Sigma
+      sync state (<code>sigma-sync</code>) and window settings. Tokens are never stored there. The folder is
       <code>%LOCALAPPDATA%\ArtemisThreatHunter</code>; set <code>ARTEMIS_DATA_DIR</code> to use another one.</li>
     <li><b>Try a Sigma folder (this session only)</b>: converts a folder of rules until you close Artemis.</li>
     <li><b>Zoom</b> 80–150 %, also with <kbd>Ctrl</kbd> <kbd>+</kbd>, <kbd>Ctrl</kbd> <kbd>-</kbd>,
@@ -290,7 +444,7 @@
     <tbody>
       <tr><td><kbd>/</kbd></td><td>Search techniques (or rules in the Rules tab)</td></tr>
       <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next technique</td></tr>
-      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Docs</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, IOCs, Docs</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in, out, reset</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close a menu, window or the technique drawer</td></tr>
     </tbody>
@@ -329,6 +483,11 @@ event_types:
     <li>KATA cannot express a literal <code>*</code> or <code>?</code> in a value; such values are refused there.</li>
     <li>Elastic KQL matches case-sensitively; EQL cards are single-event queries.</li>
     <li>Generated Sigma rules are experimental: review them before deploying.</li>
+    <li>Run returns at most 1,000 rows per query and needs a connection for the session; Elastic KQL,
+      Kaspersky, CrowdStrike, Cortex XDR and SentinelOne queries are copy-only.</li>
+    <li>QRadar exports are guided steps: its API cannot create a saved search from AQL.</li>
+    <li>Testing <code>.evtx</code> files needs Windows (<code>wevtutil</code>); elsewhere, export the events as XML
+      or JSON first.</li>
     <li>Connect SIEM reads a sample: an event type with no events in the time window shows as "Not in sample"
       and uses its channel's source.</li>
   </ul>
