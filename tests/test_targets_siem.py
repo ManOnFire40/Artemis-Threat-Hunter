@@ -28,7 +28,7 @@ def test_five_siem_targets_load():
 
 def test_siem_after_kaspersky_in_order():
     ids = list(versions)
-    assert ids[-5:] == SIEM_IDS
+    assert ids[-7:-2] == SIEM_IDS
 
 
 @pytest.mark.parametrize("vid", SIEM_IDS)

@@ -234,8 +234,8 @@ def test_rule_views_on_the_exported_page(browser, exported_page):
         _pick_platform(page, "splunk_spl")                   # the last real platform is not the default one
         page.click("#platform-button")
         groups = page.evaluate(MENU_JS)
-        assert [g["label"] for g in groups] == ["Kaspersky EDR", "SIEM", "Rules"]
-        assert groups[2]["items"] == [["SIGMA", "Sigma", "%d techniques with Sigma rules" % n_sigma],
+        assert [g["label"] for g in groups] == ["Kaspersky EDR", "SIEM", "EDR / XDR", "Rules"]
+        assert groups[3]["items"] == [["SIGMA", "Sigma", "%d techniques with Sigma rules" % n_sigma],
                                       ["YARA", "YARA", "%d techniques with YARA rules" % n_yara]]
         page.click("#platform-opt-view-sigma")
         _select_technique(page, "T1003.002")

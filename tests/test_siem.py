@@ -314,3 +314,47 @@ def test_api_import_pasted_text_and_switch_target(tmp_path):
     assert "Event ID" in api.siem_queries("qradar", {})["text"]
     info = api.siem_info()
     assert [p["id"] for p in info["platforms"]] == ["splunk", "qradar", "elastic"]
+
+
+SIGMA = """title: Combined Sigma Rule
+id: bbbbbbbb-0000-4000-8000-0000000000e5
+status: test
+tags:
+    - attack.t1059.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        CommandLine|contains: 'combined-marker'
+    condition: selection
+"""
+
+
+def test_environment_lives_beside_edr_targets(tmp_path):
+    """A saved environment sits in the SIEM group, after the bundled SIEMs and before the EDR/XDR group, and a
+    Sigma rule converts for it and for CrowdStrike / Cortex in the same session."""
+    for sub in ("my-hunts", "my-yara", "my-sigma"):
+        (tmp_path / sub).mkdir()
+    api = Api(data_dir=tmp_path)
+    res = api.siem_import("splunk", [_text("splunk_discovery.csv")])
+    saved = api.siem_save("Prod", res["inventory"], res["mapping"])
+    vs = saved["payload"]["versions"]
+    groups = [v["group"] for v in vs]
+    assert groups == sorted(groups, key=["kaspersky", "siem", "edr"].index)
+    ids = [v["id"] for v in vs]
+    assert ids.index("splunk_spl") < ids.index(saved["id"]) < ids.index("crowdstrike_cql")
+    assert {"crowdstrike_cql", "cortex_xql"} <= set(ids)
+    env = api.preview_sigma(SIGMA, None, saved["id"])
+    assert env["query"].startswith('index="win_sysmon"') and "combined-marker" in env["query"]
+    assert env["conversion"][saved["id"]]["ok"] and env["conversion"]["crowdstrike_cql"]["ok"]
+    assert "combined-marker" in api.preview_sigma(SIGMA, None, "cortex_xql")["query"]
+    hunt = {"technique_id": "T1059.001", "title": "h", "description": "", "false_positives": "", "mode": "build",
+            "event": "process_start", "detection": {"sel": {"process.command_line|contains": ["-enc"]},
+                                                    "condition": "sel"}}
+    for target in (saved["id"], "crowdstrike_cql", "cortex_xql"):
+        out = api.preview_hunt(hunt, target)
+        assert "error" not in out and out["query"] and "enc" in out["query"], (target, out)
+    raw = dict(hunt, mode="raw", raw_queries={saved["id"]: "index=win_sysmon x", "cortex_xql": "dataset = xdr_data"})
+    raw.pop("detection")
+    assert "error" not in api.save_hunt(raw)  # a pasted query may target an environment and an EDR at once

@@ -49,7 +49,7 @@ def data_base() -> Path:
     return base
 
 
-def _bundled_defaults():
+def _bundled_defaults(profiles: Path | None = None):
     """(vocabulary, event_kinds, known target ids) from the bundled content dir, with target overrides
     beside the exe (override_dir) applied as build_payload applies them, so save accepts what the UI shows."""
     from artemis.bundle import override_dir, resource_path
@@ -58,7 +58,7 @@ def _bundled_defaults():
     vocabulary, kinds = load_vocabulary(content)
     from artemis.siem import PROFILE_DIR
     return vocabulary, kinds, {v.id for v in load_versions(content, override_dir(),
-                                                         profiles=data_base() / PROFILE_DIR)}
+                                                         profiles=profiles or data_base() / PROFILE_DIR)}
 
 
 # ---------------------------------------------------------------- yaml io
@@ -385,9 +385,11 @@ def _current_user() -> str | None:
     return name if isinstance(name, str) and name.strip() else None
 
 
-def _defaults(vocabulary, event_kinds, known_targets):
+def _defaults(vocabulary, event_kinds, known_targets, dirpath: Path | None = None):
+    """`dirpath`: the my-hunts folder; environment profiles beside it (Connect SIEM) count as known targets."""
     if vocabulary is None or event_kinds is None or known_targets is None:
-        v, k, t = _bundled_defaults()
+        from artemis.siem import PROFILE_DIR
+        v, k, t = _bundled_defaults(None if dirpath is None else Path(dirpath).parent / PROFILE_DIR)
         vocabulary = v if vocabulary is None else vocabulary
         event_kinds = k if event_kinds is None else event_kinds
         known_targets = t if known_targets is None else known_targets
@@ -413,7 +415,7 @@ def save_hunt(dirpath: Path, hunt: dict, *, vocabulary: set[str] | None = None,
     fail validation or whose age is unknown are left in place (load reports them). The new `modified`
     is always later than the shown copy's. The destination is written first, then stale copies are
     removed from other files, so a crash can leave a stale copy but never loses the hunt."""
-    vocabulary, event_kinds, known_targets = _defaults(vocabulary, event_kinds, known_targets)
+    vocabulary, event_kinds, known_targets = _defaults(vocabulary, event_kinds, known_targets, dirpath)
     dirpath = Path(dirpath)
     norm, _ = _validate(hunt, vocabulary, event_kinds, known_targets)
     hid = norm["hunt_id"]

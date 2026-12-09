@@ -32,7 +32,8 @@
   var TACTIC_ORDER = ["Reconnaissance", "Resource Development", "Initial Access", "Execution", "Persistence",
     "Privilege Escalation", "Defense Evasion", "Credential Access", "Discovery", "Lateral Movement",
     "Collection", "Command and Control", "Exfiltration", "Impact"];
-  var GROUPS = [{ id: "kaspersky", label: "Kaspersky EDR" }, { id: "siem", label: "SIEM" }];
+  var GROUPS = [{ id: "kaspersky", label: "Kaspersky EDR", short: "Kaspersky" }, { id: "siem", label: "SIEM", short: "SIEM" },
+    { id: "edr", label: "EDR / XDR", short: "EDR/XDR" }];
   var FILTERS = [
     { id: "all", label: "All" },
     { id: "has", label: "Has queries" },
@@ -204,11 +205,13 @@
 
   function findTechnique(id) { return (id && list.byId[id]) || null; }
 
-  function groupOf(v) { return v && v.group === "siem" ? "siem" : "kaspersky"; }
+  function groupOf(v) { return v && (v.group === "siem" || v.group === "edr") ? v.group : "kaspersky"; }
+
+  function groupInfo(id) { return GROUPS.filter(function (g) { return g.id === id; })[0] || GROUPS[0]; }
 
   function langOf(v) {
     if (!v) return "";
-    if (groupOf(v) === "siem") {
+    if (groupOf(v) !== "kaspersky") {
       var m = /\(([^()]+)\)\s*$/.exec(v.label || "");
       if (m) return m[1];
       var id = v.id || "";
@@ -542,7 +545,7 @@
 
   function groupedVersions() {
     var out = GROUPS.map(function (g) { return { id: g.id, label: g.label, items: [] }; });
-    versions().forEach(function (v) { out[groupOf(v) === "siem" ? 1 : 0].items.push(v); });
+    versions().forEach(function (v) { out[GROUPS.indexOf(groupInfo(groupOf(v)))].items.push(v); });
     return out.filter(function (g) { return g.items.length; });
   }
 
@@ -829,7 +832,7 @@
     d.appendChild(head);
 
     d.appendChild(el("p", "about-lede",
-      "Turns MITRE ATT&CK techniques into hunting queries for Kaspersky EDR and SIEM platforms. Works offline."));
+      "Turns MITRE ATT&CK techniques into hunting queries for Kaspersky EDR, SIEM and EDR/XDR platforms. Works offline."));
 
     var dl = el("dl", "about-list");
     var src = p.catalog_source || "unknown";
@@ -852,7 +855,7 @@
       var row = el("div", "about-target");
       row.appendChild(el("span", "lang-badge", langOf(v)));
       row.appendChild(el("span", "about-target-name", v.label));
-      row.appendChild(el("span", "about-target-group", groupOf(v) === "siem" ? "SIEM" : "Kaspersky EDR"));
+      row.appendChild(el("span", "about-target-group", groupInfo(groupOf(v)).label));
       row.appendChild(el("span", "menu-status status-" + statusKey(v), statusText(v)));
       table.appendChild(row);
     });
@@ -1727,7 +1730,7 @@
     if (!version) return;
     if (!version.supported) {
       detail.appendChild(stateBox(version.unsupported_message || version.label + " isn't supported yet.",
-        "Pick a KATA version or a SIEM in the Platform menu to see queries.", true));
+        "Pick a KATA version, a SIEM or an EDR/XDR in the Platform menu to see queries.", true));
       var yb = el("div", "detail-body");
       yb.appendChild(yaraSection(technique));
       yb.appendChild(sigmaSection(technique));
@@ -2380,7 +2383,7 @@
     }
   }
 
-  /* 12 dots, one per platform, grouped Kaspersky | SIEM; the header platform is ringed. */
+  /* One dot per platform, grouped Kaspersky | SIEM | EDR/XDR; the header platform is ringed. */
   function sigmaStrip(conversion) {
     var conv = conversion || {};
     var strip = el("div", "sigma-strip");
@@ -2388,7 +2391,7 @@
     var ok = 0, total = 0, yes = [], no = [];
     groupedVersions().forEach(function (g) {
       var grp = el("span", "strip-group");
-      grp.appendChild(el("span", "strip-label", g.id === "siem" ? "SIEM" : "Kaspersky"));
+      grp.appendChild(el("span", "strip-label", groupInfo(g.id).short));
       g.items.forEach(function (v) {
         var c = conv[v.id];
         var good = !!(c && c.ok);

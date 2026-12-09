@@ -1,0 +1,70 @@
+id: cortex_xql
+label: "Cortex XDR (XQL)"
+order: 2
+group: edr
+dialect: xql
+status: docs-only
+supported: true
+unsupported_message: null
+query_template: >-
+  config case_sensitive = false | dataset = xdr_data | filter agent_os_type = ENUM.AGENT_OS_WINDOWS and {event_filter} and {conditions} | fields _time, agent_hostname, actor_effective_username, actor_process_image_path, actor_process_command_line, action_process_image_path, action_process_image_command_line | limit 1000
+event_filters:
+  process_start: 'event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START'
+  file_change: 'event_type = ENUM.FILE'
+  registry: 'event_type = ENUM.REGISTRY'
+  network: 'event_type = ENUM.NETWORK'
+  dns: 'event_type = ENUM.NETWORK and dns_query_name != null'
+  winlog: 'event_type = ENUM.EVENT_LOG'
+  process_access: null
+  injection: null
+  wmi: null
+  pipe: null
+  script_scan: null
+  console_input: null
+event_types: {}
+fields:
+  # Outside process_start the acting process is the actor; on process_start the actor is the parent.
+  host.name: agent_hostname
+  user.name: actor_effective_username
+  process.name: actor_process_image_name
+  process.image: actor_process_image_path
+  actor.image: actor_process_image_path
+  process.command_line: actor_process_command_line
+  parent.image: causality_actor_process_image_path
+  parent.command_line: causality_actor_process_command_line
+  file.name: action_file_name
+  file.path: action_file_path
+  file.full_name: action_file_path
+  registry.key: action_registry_key_name
+  registry.value_name: action_registry_value_name
+  registry.value: action_registry_data
+  net.remote_ip: action_remote_ip
+  net.remote_port: action_remote_port
+  net.remote_host: action_external_hostname
+  dns.query: dns_query_name
+  winlog.event_id: action_evtlog_event_id
+field_overrides:
+  process_start:
+    user.name: action_process_username
+    process.name: action_process_image_name
+    process.image: action_process_image_path
+    process.command_line: action_process_image_command_line
+    actor.image: actor_process_image_path
+    parent.image: actor_process_image_path
+    parent.command_line: actor_process_command_line
+caveats:
+  - "XQL for Cortex XDR (dataset xdr_data). Matching is case-insensitive through `config case_sensitive = false`; startswith/endswith use XQL's wildcard form `in (\"x*\")`, so a value containing * is refused."
+  - "On process_start the new process is action_process_* and its parent is actor_process_*; on other events the acting process is actor_process_* and parent.* maps to the causality actor (the process chain's root), which is not always the direct parent."
+  - "Windows event log hunts only map the event id (action_evtlog_event_id); detections on other event log fields show 'not collected' because XDR keeps them in the message text."
+sources:
+  - https://cortex-docs.paloaltonetworks.com/cortex-xdr/reference-and-developer-docs/cortex-xdr-xql/get-started-with-xql/supported-operators
+  - https://cortex-docs.paloaltonetworks.com/cortex-xdr/reference-and-developer-docs/cortex-xdr-xql/get-started-with-xql/understanding-string-manipulation-in-xql
+  - https://docs-cortex.paloaltonetworks.com/r/Cortex-XDR/Cortex-XDR-XQL-Language-Reference/case_sensitive
+  - https://cortex-docs.paloaltonetworks.com/xql-schema-reference/xdr-data-fields
+  - https://pypi.org/project/pysigma-backend-cortexxdr/
+notes:
+  - "CONFIRMED (supported operators): =, !=, contains, not contains, in / not in with * wildcards for strings (\"*word_1*\"), ~= regex, incidr."
+  - "CONFIRMED (string manipulation): in \"...\" a backslash is a plain character and only \\\" is an escape, and a string must not end with a backslash; in \"\"\"...\"\"\" escapes are processed (\\\\ and \\\"). The renderer uses \"...\" when it can and triple quotes otherwise."
+  - "CONFIRMED (pySigma Cortex XDR pipeline): ENUM.PROCESS + ENUM.PROCESS_START, ENUM.FILE, ENUM.REGISTRY, ENUM.NETWORK; action_process_* for the new process and actor_process_* for its parent on process creation; actor_* / causality_actor_* elsewhere; action_file_path, action_registry_key_name/value_name/data, action_remote_ip/port, action_external_hostname; prefixes queries with `config case_sensitive = false`."
+  - "CONFIRMED (xdr_data schema): dns_query_name (DNS request name), agent_hostname, event_type WindowsEventLog = 15. UNVERIFIED: the ENUM.EVENT_LOG name for it, action_evtlog_event_id as an integer column, and dns_query_name being set on ENUM.NETWORK events."
+  - "Not mapped on purpose: process_access, injection, wmi, pipe, script_scan and console_input (no documented xdr_data fields equivalent to the Sysmon/AMSI ones), registry.path, net.url, access.*, injection.dll_name, winlog fields other than the event id."
