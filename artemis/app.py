@@ -19,6 +19,7 @@ from artemis.bundle import (APP_NAME, build_payload, load_taxonomy, override_dir
 from artemis.compiler import compile_card
 from artemis.exporter import render_html
 from artemis import ioc as iocmod
+from artemis import sigma_check
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
 from artemis.mysigma import DuplicateError, _atomic_write_bytes, _file_stem as _safe_stem, delete_sigma, export_sigma_entries, get_sigma, \
@@ -778,6 +779,47 @@ class Api:
             current[key] = value
             save_settings(self._data_dir, current)
             return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Sigma lint and sample-log test
+
+    def sigma_lint(self, text: str) -> dict:
+        """Errors, warnings and hints for a Sigma rule text, each with its line."""
+        try:
+            return {"issues": sigma_check.lint(text)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def sigma_test(self, text: str, samples: list | None = None) -> dict:
+        """Run a Sigma rule over sample logs: pasted `samples` ([{"name", "text"}]) or files chosen in a dialog
+        (Windows event XML, JSON / JSON lines, or .evtx read through wevtutil)."""
+        try:
+            if samples is None:
+                paths = self._ask_many("open_many")
+                if not paths:
+                    return {"cancelled": True}
+                samples = []
+                for path in paths:
+                    p = Path(path)
+                    if p.stat().st_size > 200 * 1024 * 1024:
+                        raise ValueError(f"{p.name} is larger than 200 MB")
+                    body = sigma_check.evtx_to_xml(str(p)) if p.suffix.lower() == ".evtx" else \
+                        p.read_text(encoding="utf-8-sig", errors="replace")
+                    samples.append({"name": p.name, "text": body})
+            events, names = [], []
+            for s in samples:
+                if not isinstance(s, dict) or not isinstance(s.get("text"), str):
+                    raise ValueError("each sample needs a name and its text")
+                name = str(s.get("name") or "pasted events")
+                events += sigma_check.load_events(name, s["text"])
+                names.append(name)
+                if len(events) >= sigma_check.MAX_EVENTS:
+                    events = events[:sigma_check.MAX_EVENTS]
+                    break
+            res = sigma_check.test_rule(text, events)
+            res["files"] = names
+            return res
         except Exception as exc:
             return {"error": str(exc)}
 

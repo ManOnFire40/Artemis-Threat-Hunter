@@ -3607,7 +3607,7 @@
     sed = {
       technique: technique, ruleId: rule && !opts.asCopy ? rule.rule_id : null, asCopy: !!opts.asCopy,
       text: text, techs: techs.filter(function (t, i) { return t && techs.indexOf(t) === i; }),
-      seen: seen, removed: {}, dirty: !!opts.asCopy, seq: 0, timer: null, saving: false,
+      seen: seen, removed: {}, dirty: !!opts.asCopy, seq: 0, lintSeq: 0, timer: null, saving: false,
       returnFocus: opts.returnFocus || document.activeElement, dom: {}
     };
     renderSigmaEditor();
@@ -3706,7 +3706,10 @@
     right.appendChild(pb);
     right.appendChild(el("p", "preview-foot", "Pick another platform in the header to see its query. Saving converts the rule for every platform."));
     sed.dom.preview = pb;
-    grid.appendChild(right);
+    var rightCol = el("div", "sigma-side");
+    rightCol.appendChild(right);
+    rightCol.appendChild(sigmaCheckPanel());
+    grid.appendChild(rightCol);
     body.appendChild(grid);
     d.appendChild(body);
 
@@ -3750,6 +3753,164 @@
     sed.dom.save = save;
     foot.appendChild(actions);
     d.appendChild(foot);
+  }
+
+
+  /* ---------- Sigma check: lint and test on sample logs (inside the Sigma editor) ---------- */
+
+  function sigmaCheckPanel() {
+    var box = el("section", "sigma-check");
+    box.setAttribute("aria-label", "Check the rule");
+    var head = el("div", "preview-head");
+    head.appendChild(el("span", "preview-title", "Check"));
+    var badge = el("span", "check-badge", "");
+    head.appendChild(badge);
+    box.appendChild(head);
+    var lintList = el("ul", "lint-list");
+    lintList.setAttribute("aria-live", "polite");
+    box.appendChild(lintList);
+    var test = el("div", "sigma-test");
+    test.appendChild(el("p", "sigma-test-title", "Test on sample logs"));
+    test.appendChild(el("p", "field-hint", "Windows event XML (Event Viewer \u201cSave as XML\u201d, wevtutil), JSON or JSON lines " +
+      "(Winlogbeat, EVTX to JSON), or .evtx files. Events stay on this computer."));
+    var row = el("div", "tool-actions");
+    var choose = button("", "upload", "Choose files\u2026", function () { runSigmaTest(null, choose); });
+    var pasteToggle = button("button-ghost", "edit", "Paste events", function () {
+      pasteBox.hidden = !pasteBox.hidden;
+      if (!pasteBox.hidden) pasteArea.focus();
+    });
+    row.appendChild(choose);
+    row.appendChild(pasteToggle);
+    test.appendChild(row);
+    var pasteBox = el("div", "sigma-test-paste");
+    pasteBox.hidden = true;
+    var pasteArea = el("textarea", "input sigma-test-input");
+    pasteArea.rows = 5;
+    pasteArea.spellcheck = false;
+    pasteArea.placeholder = '{"EventID": 1, "Image": "C:\\\\Windows\\\\System32\\\\cmd.exe", "CommandLine": "cmd /c whoami"}';
+    pasteArea.setAttribute("aria-label", "Sample events");
+    pasteBox.appendChild(pasteArea);
+    var runPaste = button("button-primary", "scan", "Test pasted events", function () {
+      if (!pasteArea.value.trim()) { pasteArea.focus(); return; }
+      runSigmaTest([{ name: "pasted events", text: pasteArea.value }], runPaste);
+    });
+    pasteBox.appendChild(runPaste);
+    test.appendChild(pasteBox);
+    var result = el("div", "sigma-test-result");
+    result.setAttribute("aria-live", "polite");
+    test.appendChild(result);
+    box.appendChild(test);
+    sed.dom.lint = lintList;
+    sed.dom.lintBadge = badge;
+    sed.dom.testResult = result;
+    if (!hasApi("sigma_lint")) {
+      lintList.appendChild(el("li", "lint-item is-hint", "Checks need the Artemis desktop app."));
+      choose.disabled = true;
+      pasteToggle.disabled = true;
+    }
+    return box;
+  }
+
+  function runSigmaLint() {
+    if (!sed || !sed.dom.lint || !hasApi("sigma_lint")) return;
+    var current = sed;
+    var seq = ++sed.lintSeq;
+    var text = sed.text;
+    Promise.resolve(state.api.sigma_lint(text)).then(function (res) {
+      if (sed !== current || seq !== sed.lintSeq) return;
+      renderLint(res && !res.error ? res.issues || [] : null, res && res.error);
+    });
+  }
+
+  function renderLint(issues, error) {
+    var host = sed.dom.lint;
+    host.textContent = "";
+    var badge = sed.dom.lintBadge;
+    if (!sed.text.trim()) { badge.textContent = ""; badge.className = "check-badge"; return; }
+    if (!issues) { host.appendChild(el("li", "lint-item is-error", "Couldn't check the rule: " + (error || "no answer"))); return; }
+    var n = { error: 0, warning: 0, hint: 0 };
+    issues.forEach(function (i) { n[i.level] = (n[i.level] || 0) + 1; });
+    badge.className = "check-badge " + (n.error ? "is-error" : n.warning ? "is-warning" : "is-ok");
+    badge.textContent = n.error ? plural(n.error, "error") : n.warning ? plural(n.warning, "warning") : "Looks good";
+    if (!issues.length) {
+      var ok = el("li", "lint-item is-ok");
+      ok.appendChild(icon("check"));
+      ok.appendChild(el("span", null, "No problems found: the rule follows the Sigma specification."));
+      host.appendChild(ok);
+      return;
+    }
+    issues.forEach(function (i) {
+      var li = el("li", "lint-item is-" + i.level);
+      li.appendChild(icon(i.level === "hint" ? "info" : "alert"));
+      var t = el("span", "lint-text");
+      t.appendChild(el("span", "lint-line", "line " + i.line));
+      t.appendChild(document.createTextNode(" " + i.message));
+      li.appendChild(t);
+      li.title = "Go to line " + i.line;
+      li.addEventListener("click", function () { gotoLine(sed.dom.text, i.line); });
+      host.appendChild(li);
+    });
+  }
+
+  function gotoLine(ta, line) {
+    var lines = ta.value.split("\n");
+    var start = 0;
+    for (var k = 0; k < Math.min(line - 1, lines.length); k++) start += lines[k].length + 1;
+    ta.focus();
+    ta.setSelectionRange(start, start + (lines[line - 1] || "").length);
+    var lh = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+    ta.scrollTop = Math.max(0, (line - 3) * lh);
+  }
+
+  function runSigmaTest(samples, btn) {
+    if (!sed || !hasApi("sigma_test")) return;
+    if (!sed.text.trim()) { showToast("Write or paste a rule first", true); return; }
+    var current = sed;
+    var host = sed.dom.testResult;
+    btn.disabled = true;
+    host.textContent = "";
+    host.appendChild(el("p", "tool-note", "Testing\u2026"));
+    Promise.resolve(state.api.sigma_test(sed.text, samples)).then(function (res) {
+      btn.disabled = false;
+      if (sed !== current) return;
+      host.textContent = "";
+      if (!res || res.cancelled) return;
+      if (res.error) { host.appendChild(el("p", "lint-item is-error", res.error)); return; }
+      renderSigmaTest(host, res);
+    }, function (err) {
+      btn.disabled = false;
+      host.textContent = "";
+      host.appendChild(el("p", "lint-item is-error", String(err && err.message || err)));
+    });
+  }
+
+  function renderSigmaTest(host, res) {
+    var sum = el("p", "sigma-test-sum " + (res.matched ? "is-hit" : "is-miss"));
+    sum.appendChild(el("strong", null, res.matched ? plural(res.matched, "event") + " matched" : "No event matched"));
+    sum.appendChild(document.createTextNode(" \u00b7 " + plural(res.checked, "event") + " read from " +
+      (res.files || []).join(", ") + ", " + res.in_scope + " in the rule's log source"));
+    host.appendChild(sum);
+    if (res.in_scope === 0 && res.checked) {
+      host.appendChild(el("p", "tool-note is-warning", "None of the events belongs to the rule's log source " +
+        "(event ids and channels are compared). Check that the sample is from the right log."));
+    }
+    (res.matches || []).forEach(function (m) {
+      var d = el("details", "sigma-hit");
+      var s = el("summary");
+      s.appendChild(el("span", "mono", "#" + m.index));
+      s.appendChild(el("span", "sigma-hit-sel", (m.selections || []).join(", ") || "matched"));
+      var first = m.fields.CommandLine || m.fields.Image || m.fields.TargetFilename || m.fields.QueryName || "";
+      if (first) s.appendChild(el("span", "sigma-hit-main mono", first));
+      d.appendChild(s);
+      var dl = el("dl", "sigma-hit-fields");
+      Object.keys(m.fields).forEach(function (k) {
+        dl.appendChild(el("dt", null, k));
+        dl.appendChild(el("dd", "mono", m.fields[k]));
+      });
+      d.appendChild(dl);
+      host.appendChild(d);
+    });
+    if (res.truncated) host.appendChild(el("p", "tool-note", "Only the first " + res.matches.length + " matches are listed."));
   }
 
   function renderTechChips() {
@@ -3852,6 +4013,7 @@
   }
 
   function runPreviewSigma() {
+    runSigmaLint();
     if (!sed || !sed.dom.preview) return;
     var seq = ++sed.seq;   // first, so a preview still pending can't overwrite the hint below
     var current = sed;
@@ -8091,6 +8253,16 @@
         var siemItem = menuItem("target", "Connect SIEM…", function () { closePopover(false); openSiem(els.settingsButton); });
         siemItem.appendChild(el("span", "popover-sub", "Map your Splunk, QRadar or Elastic indexes, log sources and fields"));
         menu.appendChild(siemItem);
+        menu.appendChild(el("div", "popover-sep"));
+      }
+      if (hasApi("sigma_lint")) {
+        menu.appendChild(el("p", "popover-label", "Sigma"));
+        var checkItem = menuItem("scan", "Check a Sigma rule\u2026", function () {
+          closePopover(false);
+          openSigmaEditor({ technique: findTechnique(state.techniqueId) || { id: "", name: "" }, returnFocus: els.settingsButton });
+        });
+        checkItem.appendChild(el("span", "popover-sub", "Lint a rule and test it on sample logs (EVTX, XML, JSON) before you deploy it"));
+        menu.appendChild(checkItem);
         menu.appendChild(el("div", "popover-sep"));
       }
       menu.appendChild(menuItem("folder", "Open data folder", function () { closePopover(true); runOpenFolder(); }));
