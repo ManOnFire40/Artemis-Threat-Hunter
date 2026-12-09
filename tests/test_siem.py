@@ -101,6 +101,16 @@ def test_url_rules():
         normalize_url("https://admin:pw@splunk:8089")
     with pytest.raises(ConnectError):
         normalize_url("ftp://x")
+    assert normalize_url("http://localhost:9200") == "http://localhost:9200"
+
+
+@pytest.mark.parametrize("platform", ["splunk", "qradar", "elastic"])
+def test_token_is_never_sent_over_plain_http(platform):
+    sent = []
+    mod = {"splunk": splunk, "qradar": qradar, "elastic": elastic}[platform]
+    with pytest.raises(ConnectError, match="https"):
+        mod.discover("http://siem.example.com:8089", "SECRET", opener=lambda req: sent.append(req))
+    assert sent == []
 
 
 # ---------------------------------------------------------------- mapping

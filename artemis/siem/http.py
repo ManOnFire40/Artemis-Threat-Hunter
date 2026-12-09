@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 
 TIMEOUT = 60
+_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 
 
 class ConnectError(Exception):
@@ -25,6 +26,10 @@ def normalize_url(url: str) -> str:
         raise ConnectError("the address must look like https://server:port")
     if parts.username or parts.password:
         raise ConnectError("put the token in the token box, not in the address")
+    if parts.scheme == "http" and parts.hostname not in _LOOPBACK:
+        # The token travels in a request header: never send it unencrypted over the network.
+        raise ConnectError("use https:// - the token would be sent unencrypted over http "
+                           "(http is only allowed for this computer: localhost)")
     return url
 
 
