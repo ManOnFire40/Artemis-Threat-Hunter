@@ -118,6 +118,7 @@ class CardStore:
                  catalog: list[dict] | None = None):
         self._versions = list(versions)
         self.catalog_ids: set[str] | None = None  # set by build_payload when a real ATT&CK catalog is loaded
+        self.names = {c["id"]: c.get("name") or c["id"] for c in catalog or []}  # technique id -> name
         self._yara: dict[str, list[dict]] = {}
         yara_sorted = sorted(yara_rules or [], key=lambda r: (_YARA_ORDER.get(r.source, 9), r.name, r.rule_id))
         for r in yara_sorted:

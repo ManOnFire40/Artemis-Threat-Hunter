@@ -28,6 +28,8 @@
               aria-controls="techniques-view" title="Techniques (g t)">Techniques</button>
       <button id="view-rules" class="view-tab" type="button" role="tab" data-view="rules" aria-selected="false"
               aria-controls="rules-view" tabindex="-1" title="All YARA and Sigma rules (g r)">Rules</button>
+      <button id="view-campaigns" class="view-tab" type="button" role="tab" data-view="campaigns" aria-selected="false"
+              aria-controls="campaigns-view" tabindex="-1" title="Hunt campaigns: packs of techniques with run tracking (g c)">Campaigns</button>
       <button id="view-iocs" class="view-tab" type="button" role="tab" data-view="iocs" aria-selected="false"
               aria-controls="iocs-view" tabindex="-1" title="Hunt for pasted hashes, IPs, domains and URLs (g i)">IOCs</button>
       <button id="view-docs" class="view-tab" type="button" role="tab" data-view="docs" aria-selected="false"
@@ -77,6 +79,7 @@
   </section>
 </main>
 <main class="rules-layout" id="rules-view" aria-label="Rules library" hidden></main>
+<main class="tool-layout" id="campaigns-view" aria-label="Hunt campaigns" hidden></main>
 <main class="tool-layout" id="iocs-view" aria-label="IOC hunt" hidden></main>
 <main class="docs-layout" id="docs-view" aria-label="Documentation" hidden></main>
 <template id="docs-source"><!--__ARTEMIS_DOCS__--></template>

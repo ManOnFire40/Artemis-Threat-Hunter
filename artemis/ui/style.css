@@ -3059,3 +3059,62 @@ html.view-iocs .drawer-button, html.view-campaigns .drawer-button, html.view-cov
 .sigma-hit-fields dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
 .sigma-side .preview { position: static; }
 .sigma-side .sigma-preview .preview-body { max-height: 30vh; min-height: calc(120 * var(--u)); }
+
+/* ---------- Hunt campaigns ---------- */
+.camp-list { display: flex; flex-direction: column; gap: var(--sp-1); }
+.camp-item {
+  display: flex; flex-direction: column; gap: 3px; align-items: stretch; width: 100%;
+  padding: var(--sp-2) var(--sp-3); background: transparent; border: 1px solid transparent; border-radius: var(--radius);
+  color: var(--text-2); text-align: left; cursor: pointer; font: inherit;
+}
+.camp-item:hover { background: var(--hover); }
+.camp-item.is-selected { background: var(--selected); border-color: rgba(59, 130, 246, 0.45); color: var(--text); }
+.camp-item-name { font-weight: 600; font-size: var(--fs-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camp-item-meta { color: var(--muted); font-size: var(--fs-xs); }
+.camp-bar { display: flex; height: calc(5 * var(--u)); background: var(--none); border-radius: 999px; overflow: hidden; }
+.camp-bar-seg.is-findings { background: var(--red); }
+.camp-bar-seg.is-clean { background: var(--green); }
+.camp-bar-seg.is-skipped { background: var(--faint); }
+.camp-head { display: flex; gap: var(--sp-4); justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.camp-name { margin: 0; font: 600 var(--fs-2xl)/1.2 var(--font-display); color: var(--text); }
+.camp-sub { margin: var(--sp-1) 0 0; color: var(--muted); }
+.camp-ref { margin: 2px 0 0; font-size: var(--fs-s); overflow-wrap: anywhere; }
+.camp-ref a { color: var(--accent-text); }
+.camp-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.camp-actions .is-armed { color: var(--red); border-color: rgba(248, 113, 113, 0.45); }
+.camp-desc { color: var(--text-2); margin: var(--sp-3) 0 0; white-space: pre-wrap; }
+.camp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); margin: var(--sp-4) 0 var(--sp-2); }
+.camp-stat { display: flex; flex-direction: column; padding: var(--sp-2) var(--sp-3); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+.camp-stat-num { font: 600 var(--fs-xl)/1.2 var(--font-display); color: var(--text); font-variant-numeric: tabular-nums; }
+.camp-stat-label { color: var(--muted); font-size: var(--fs-xs); }
+.camp-stat.is-findings .camp-stat-num { color: var(--red); }
+.camp-stat.is-clean .camp-stat-num { color: var(--green); }
+.camp-platform { margin: var(--sp-3) 0; }
+.camp-techs { display: flex; flex-direction: column; gap: var(--sp-1); }
+.camp-tech { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--none); border-radius: var(--radius); }
+.camp-tech.is-findings { border-left-color: var(--red); }
+.camp-tech.is-clean { border-left-color: var(--green); }
+.camp-tech.is-skipped { border-left-color: var(--faint); opacity: 0.85; }
+.camp-tech-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); cursor: pointer; list-style: none; flex-wrap: wrap; }
+.camp-tech-head::-webkit-details-marker { display: none; }
+.camp-tech-head > svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); color: var(--faint); transition: transform 0.12s; flex: none; }
+.camp-tech[open] .camp-tech-head > svg { transform: rotate(90deg); }
+.camp-tech-id { color: var(--accent-text); font-size: var(--fs-s); }
+.camp-tech-name { flex: 1; min-width: calc(120 * var(--u)); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camp-tech-count { color: var(--muted); font-size: var(--fs-xs); }
+.camp-tech-count.is-none { color: var(--faint); font-style: italic; }
+.camp-seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.camp-seg-item { height: calc(22 * var(--u)); padding: 0 var(--sp-2); background: transparent; border: 0; border-radius: var(--radius-s); color: var(--muted); font: var(--fs-xs) var(--font-ui); cursor: pointer; }
+.camp-seg-item:hover { background: var(--hover); color: var(--text-2); }
+.camp-seg-item[aria-checked="true"] { background: var(--selected); color: var(--text); }
+.camp-seg-item.is-findings[aria-checked="true"] { background: var(--red-soft); color: #fecaca; box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.5); }
+.camp-seg-item.is-clean[aria-checked="true"] { background: var(--green-soft); color: #a7f3d0; box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.5); }
+.camp-tech-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-3) calc(30 * var(--u)); }
+.camp-tech-meta { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.camp-note { width: 100%; font-size: var(--fs-s); }
+.camp-form { display: flex; flex-direction: column; gap: var(--sp-3); max-width: calc(760 * var(--u)); margin-top: var(--sp-4); }
+.camp-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); max-height: calc(200 * var(--u)); overflow-y: auto; padding: var(--sp-1) 0; }
+.camp-chip-name { color: var(--muted); max-width: calc(220 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camp-paste { width: 100%; font-size: var(--fs-s); }
+.camp-group { width: calc(260 * var(--u)); }
+.camp-foot { margin-top: var(--sp-4); }

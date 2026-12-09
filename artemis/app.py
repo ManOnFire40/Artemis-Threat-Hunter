@@ -20,6 +20,8 @@ from artemis.compiler import compile_card
 from artemis.exporter import render_html
 from artemis import ioc as iocmod
 from artemis import sigma_check
+from artemis import campaigns as campmod
+from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
 from artemis.mysigma import DuplicateError, _atomic_write_bytes, _file_stem as _safe_stem, delete_sigma, export_sigma_entries, get_sigma, \
@@ -820,6 +822,82 @@ class Api:
             res = sigma_check.test_rule(text, events)
             res["files"] = names
             return res
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Hunt campaigns
+
+    def _card_store(self):
+        if self._store is None:
+            self._store = build_payload(resource_path("content"), override_dir())[1]
+        return self._store
+
+    def campaign_list(self) -> dict:
+        try:
+            items, errors = campmod.list_all(self._data_dir)
+            return {"campaigns": items, "errors": errors, "groups": len(load_groups(resource_path("content")))}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_get(self, campaign_id: str) -> dict:
+        try:
+            camp = campmod.load(self._need_data(), campaign_id)
+            camp["progress"] = campmod.progress(camp)
+            return {"campaign": camp}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_save(self, campaign: dict) -> dict:
+        """Create (no id) or update a campaign: name, actor, reference, description and its technique ids."""
+        try:
+            camp = campmod.save(self._need_data(), campaign)
+            camp["progress"] = campmod.progress(camp)
+            return {"campaign": camp}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_delete(self, campaign_id: str) -> dict:
+        try:
+            campmod.delete(self._need_data(), campaign_id)
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_set_status(self, campaign_id: str, technique_id: str, status: str, note: str | None = None,
+                            target_id: str | None = None) -> dict:
+        """Record a technique's hunt: status (todo, clean, findings, skipped), a note and the platform used."""
+        try:
+            camp = campmod.set_status(self._need_data(), campaign_id, technique_id, status, note, target_id)
+            camp["progress"] = campmod.progress(camp)
+            return {"campaign": camp}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_parse(self, text: str) -> dict:
+        """Technique ids named in pasted text (a report, a list), with their names; unknown ids separately."""
+        try:
+            store = self._card_store()
+            ids, unknown = campmod.techniques_in_text(text, store.catalog_ids)
+            return {"techniques": [{"id": t, "name": store.names.get(t, t)} for t in ids], "unknown": unknown}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_groups(self) -> dict:
+        """ATT&CK groups (id, name, aliases, technique ids) from the bundled catalog, to start a campaign from."""
+        try:
+            return {"groups": load_groups(resource_path("content"))}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_report(self, campaign_id: str, target_id: str) -> dict:
+        """Save the campaign as a Markdown hunt sheet with every query for `target_id`."""
+        try:
+            camp = campmod.load(self._need_data(), campaign_id)
+            store = self._card_store()
+            label = next((v.label for v in self._versions() if v.id == target_id), target_id)
+            cards = {t["id"]: store.get_cards(target_id, t["id"]) for t in camp["techniques"]}
+            text = campmod.report(camp, store.names, cards, label)
+            return self.save_text(re.sub(r"[^A-Za-z0-9_.-]+", "_", camp["name"]).strip("_") + ".md", text)
         except Exception as exc:
             return {"error": str(exc)}
 

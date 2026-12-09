@@ -60,3 +60,25 @@ def test_sigma_check_lints_and_tests_pasted_events(tmp_path):
         ed.locator(".sigma-test-sum", has_text="1 event matched").wait_for()
         assert "2 events read" in ed.locator(".sigma-test-sum").inner_text()
         assert not errors
+
+
+def test_campaign_create_track_and_copy(tmp_path):
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        pg.click("#view-campaigns")
+        pg.get_by_role("button", name="New campaign").click()
+        body = pg.locator("#campaigns-view")
+        body.get_by_role("textbox", name="Name").fill("APT29 pack")
+        body.locator(".camp-paste").fill("The actor ran T1059.001 then dumped LSASS (T1003.001).")
+        body.get_by_role("button", name="Add techniques").click()
+        body.locator(".camp-chips .tech-chip").nth(1).wait_for()
+        body.get_by_role("button", name="Create campaign").click()
+        body.locator(".camp-tech").nth(1).wait_for()
+        assert "0/2 hunted" in body.locator(".camp-item").inner_text()
+        body.locator(".camp-tech").first.get_by_role("radio", name="Findings").click()
+        body.locator(".camp-item", has_text="1/2 hunted").wait_for()
+        assert body.locator(".camp-stat.is-findings .camp-stat-num").inner_text() == "1"
+        body.locator(".camp-tech-head").first.click()
+        body.locator(".camp-cards .card .copy-button").first.wait_for()   # Copy stays on every query
+        saved = list((data / "my-campaigns").glob("cmp_*.json"))
+        assert len(saved) == 1 and '"status": "findings"' in saved[0].read_text(encoding="utf-8")
+        assert not errors

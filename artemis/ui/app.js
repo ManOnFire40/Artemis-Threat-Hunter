@@ -8056,6 +8056,410 @@
     onPayload: function () { if (iocv.built && !hasApi("ioc_hunt") !== !iocv.input) { iocv.built = false; buildIocView(); } }
   };
 
+  /* ---------- Hunt campaigns ---------- */
+
+  var cv = { built: false, list: [], groups: 0, current: null, mode: "detail", draft: null, open: {} };
+  var CAMP_STATUS = [
+    { id: "todo", label: "To do" }, { id: "clean", label: "Nothing found" },
+    { id: "findings", label: "Findings" }, { id: "skipped", label: "Skipped" }];
+
+  function campStatusLabel(id) { return (CAMP_STATUS.filter(function (s) { return s.id === id; })[0] || CAMP_STATUS[0]).label; }
+
+  function buildCampaignView() {
+    var parts = toolLayout(els.campaignsView, { title: "Hunt campaigns",
+      sub: "Group hunts by threat actor, report or incident, and track which ones you have run." });
+    cv.side = parts.side;
+    cv.body = parts.body;
+    cv.built = true;
+    if (!hasApi("campaign_list")) { desktopOnly(parts.body, "Hunt campaigns"); return; }
+    var actions = el("div", "tool-actions");
+    actions.appendChild(button("button-primary", "plus", "New campaign", function () { campEdit(null); }));
+    parts.side.appendChild(actions);
+    cv.listEl = el("div", "camp-list");
+    cv.listEl.setAttribute("role", "list");
+    parts.side.appendChild(cv.listEl);
+    campRefresh();
+  }
+
+  function campRefresh(selectId) {
+    apiCall(function () { return state.api.campaign_list(); }, function (res) {
+      cv.list = res.campaigns || [];
+      cv.groups = res.groups || 0;
+      if (selectId) cv.currentId = selectId;
+      if (!cv.list.some(function (c) { return c.id === cv.currentId; })) cv.currentId = cv.list.length ? cv.list[0].id : null;
+      renderCampList();
+      if (cv.mode === "edit") return;
+      if (cv.currentId) campOpen(cv.currentId);
+      else renderCampEmpty();
+    }, "Couldn't load campaigns");
+  }
+
+  function progressBar(pr) {
+    var bar = el("div", "camp-bar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", pr.done + " of " + pr.total + " hunted");
+    ["findings", "clean", "skipped"].forEach(function (k) {
+      if (!pr[k]) return;
+      var seg = el("span", "camp-bar-seg is-" + k);
+      seg.style.width = (100 * pr[k] / Math.max(pr.total, 1)) + "%";
+      bar.appendChild(seg);
+    });
+    return bar;
+  }
+
+  function renderCampList() {
+    var host = cv.listEl;
+    host.textContent = "";
+    if (!cv.list.length) {
+      host.appendChild(el("p", "tool-note", "No campaign yet. Start one from a threat report, a technique list" +
+        (cv.groups ? " or an ATT&CK group." : ".")));
+      return;
+    }
+    cv.list.forEach(function (c) {
+      var b = el("button", "camp-item" + (c.id === cv.currentId ? " is-selected" : ""));
+      b.type = "button";
+      b.setAttribute("role", "listitem");
+      b.appendChild(el("span", "camp-item-name", c.name));
+      var meta = el("span", "camp-item-meta", (c.actor ? c.actor + " · " : "") + c.progress.done + "/" + c.progress.total + " hunted" +
+        (c.progress.findings ? " · " + c.progress.findings + " with findings" : ""));
+      b.appendChild(meta);
+      b.appendChild(progressBar(c.progress));
+      b.addEventListener("click", function () { cv.mode = "detail"; cv.currentId = c.id; renderCampList(); campOpen(c.id); });
+      host.appendChild(b);
+    });
+  }
+
+  function renderCampEmpty() {
+    cv.body.textContent = "";
+    cv.body.appendChild(stateBox("No campaign selected",
+      "A campaign is a pack of techniques to hunt together, for example everything a threat report says an actor " +
+      "used. Press New campaign, paste the report or the technique ids" + (cv.groups ? ", or pick an ATT&CK group" : "") +
+      ", then mark each technique as you hunt it."));
+  }
+
+  function campOpen(id) {
+    apiCall(function () { return state.api.campaign_get(id); }, function (res) {
+      cv.current = res.campaign;
+      cv.mode = "detail";
+      renderCampDetail();
+    }, "Couldn't open the campaign");
+  }
+
+  function renderCampDetail() {
+    var c = cv.current;
+    var body = cv.body;
+    body.textContent = "";
+    if (!c) { renderCampEmpty(); return; }
+    var v = currentVersion();
+    var head = el("header", "camp-head");
+    var titles = el("div", "camp-titles");
+    titles.appendChild(el("h2", "camp-name", c.name));
+    var sub = [];
+    if (c.actor) sub.push(c.actor);
+    sub.push(plural(c.techniques.length, "technique"));
+    titles.appendChild(el("p", "camp-sub", sub.join(" · ")));
+    if (c.reference) {
+      var ref = el("p", "camp-ref");
+      if (/^https?:\/\//i.test(c.reference)) {
+        var a = el("a", null, c.reference);
+        a.href = c.reference;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        ref.appendChild(a);
+      } else ref.textContent = c.reference;
+      titles.appendChild(ref);
+    }
+    head.appendChild(titles);
+    var acts = el("div", "camp-actions");
+    acts.appendChild(button("", "edit", "Edit", function () { campEdit(c); }));
+    var copyAll = button("", "copy", "Copy all queries", function () {
+      campAllQueries(function (text) {
+        if (!text) { showToast("No query for these techniques on " + (v ? v.label : "this platform"), true); return; }
+        copyWithFeedback(copyAll, text, "copy", "Copy all queries");
+      });
+    });
+    acts.appendChild(copyAll);
+    acts.appendChild(button("", "download", "Hunt sheet", function () {
+      apiCall(function () { return state.api.campaign_report(c.id, state.versionId); }, function (res) {
+        showToast("Saved the hunt sheet" + (res.path ? " to " + res.path : ""));
+      }, "Couldn't save the hunt sheet");
+    }));
+    var del = button("button-ghost", "trash", "Delete", function () {
+      if (!del.classList.contains("is-armed")) {
+        del.classList.add("is-armed");
+        setButtonContent(del, "trash", "Delete campaign?");
+        setTimeout(function () { del.classList.remove("is-armed"); setButtonContent(del, "trash", "Delete"); }, 4000);
+        return;
+      }
+      apiCall(function () { return state.api.campaign_delete(c.id); }, function () {
+        showToast("Deleted " + c.name);
+        cv.current = null;
+        cv.currentId = null;
+        campRefresh();
+      }, "Couldn't delete the campaign");
+    });
+    del.title = "Press twice to delete this campaign";
+    acts.appendChild(del);
+    head.appendChild(acts);
+    body.appendChild(head);
+    if (c.description) body.appendChild(el("p", "camp-desc", c.description));
+
+    var pr = c.progress;
+    var stats = el("div", "camp-stats");
+    CAMP_STATUS.forEach(function (s) {
+      var st = el("div", "camp-stat is-" + s.id);
+      st.appendChild(el("span", "camp-stat-num", String(pr[s.id] || 0)));
+      st.appendChild(el("span", "camp-stat-label", s.label));
+      stats.appendChild(st);
+    });
+    body.appendChild(stats);
+    body.appendChild(progressBar(pr));
+    body.appendChild(el("p", "tool-note camp-platform", "Queries for " + (v ? v.label : "the selected platform") +
+      ". Change the platform in the header to hunt elsewhere; a status records the platform it was set on."));
+
+    var listNode = el("div", "camp-techs");
+    c.techniques.forEach(function (t) { listNode.appendChild(campTechRow(c, t)); });
+    body.appendChild(listNode);
+  }
+
+  function campTechRow(c, t) {
+    var tech = findTechnique(t.id) || { id: t.id, name: t.id, tactics: [] };
+    var cov = coverageOf(state.versionId, t.id);
+    var n = coverageTotal(cov);
+    var row = el("details", "camp-tech is-" + t.status);
+    row.open = !!cv.open[c.id + t.id];
+    var sum = el("summary", "camp-tech-head");
+    sum.appendChild(icon("chevron"));
+    sum.appendChild(el("span", "mono camp-tech-id", t.id));
+    sum.appendChild(el("span", "camp-tech-name", tech.name || t.id));
+    sum.appendChild(el("span", "camp-tech-count" + (n ? "" : " is-none"), n ? plural(n, "query", "queries") : "no query here"));
+    var seg = el("span", "camp-seg");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", "Hunt status of " + t.id);
+    CAMP_STATUS.forEach(function (s) {
+      var b = el("button", "camp-seg-item is-" + s.id, s.label);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", t.status === s.id ? "true" : "false");
+      b.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        campSetStatus(c, t, s.id, undefined);
+      });
+      seg.appendChild(b);
+    });
+    sum.appendChild(seg);
+    row.appendChild(sum);
+    var inner = el("div", "camp-tech-body");
+    var meta = el("div", "camp-tech-meta");
+    if (t.updated) {
+      var on = findVersion(t.platform);
+      meta.appendChild(el("span", "tool-note", campStatusLabel(t.status) + " on " + (on ? on.label : t.platform || "?") +
+        ", " + String(t.updated).slice(0, 10)));
+    }
+    var openLink = button("button-ghost", "target", "Open technique", function () { setView("techniques"); selectTechnique(t.id, true); });
+    meta.appendChild(openLink);
+    inner.appendChild(meta);
+    var note = el("textarea", "input camp-note");
+    note.rows = 2;
+    note.placeholder = "Note: hosts, findings, why it was skipped…";
+    note.value = t.note || "";
+    note.setAttribute("aria-label", "Note for " + t.id);
+    note.addEventListener("change", function () { campSetStatus(c, t, t.status, note.value); });
+    inner.appendChild(note);
+    var cardsHost = el("div", "cards camp-cards");
+    inner.appendChild(cardsHost);
+    row.appendChild(inner);
+    function fill() {
+      if (cardsHost.dataset.loaded === state.versionId) return;
+      cardsHost.dataset.loaded = state.versionId;
+      cardsHost.textContent = "";
+      var v = currentVersion();
+      loadCards(state.versionId, t.id).then(function (cards) {
+        cardsHost.textContent = "";
+        var ok = cards.filter(function (x) { return !!x.query; });
+        if (!ok.length) { cardsHost.appendChild(el("p", "tool-note", "No query for " + t.id + " on " + (v ? v.label : "this platform") + ".")); return; }
+        ok.forEach(function (x) { cardsHost.appendChild(renderCard(x, v, (v && v.caveats) || [])); });
+      }, function () { cardsHost.appendChild(el("p", "tool-note is-warning", "Couldn't load the queries.")); });
+    }
+    row.addEventListener("toggle", function () {
+      cv.open[c.id + t.id] = row.open;
+      if (row.open) fill();
+    });
+    if (row.open) fill();
+    return row;
+  }
+
+  function campSetStatus(c, t, status, note) {
+    apiCall(function () { return state.api.campaign_set_status(c.id, t.id, status, note === undefined ? null : note, state.versionId); },
+      function (res) {
+        cv.current = res.campaign;
+        var item = cv.list.filter(function (x) { return x.id === c.id; })[0];
+        if (item) item.progress = res.campaign.progress;
+        renderCampList();
+        if (note === undefined) renderCampDetail();
+      }, "Couldn't save the status");
+  }
+
+  function campAllQueries(done) {
+    var c = cv.current;
+    Promise.all(c.techniques.map(function (t) {
+      return loadCards(state.versionId, t.id).catch(function () { return []; });
+    })).then(function (all) {
+      var out = [];
+      all.forEach(function (cards, i) {
+        cards.filter(function (x) { return !!x.query; }).forEach(function (x) {
+          out.push("// " + c.techniques[i].id + " " + x.title + "\n" + x.query);
+        });
+      });
+      done(out.join("\n\n"));
+    });
+  }
+
+  function campEdit(c) {
+    cv.mode = "edit";
+    cv.draft = {
+      id: c ? c.id : null, name: c ? c.name : "", actor: c ? c.actor : "", reference: c ? c.reference : "",
+      description: c ? c.description : "",
+      techniques: c ? c.techniques.map(function (t) { return { id: t.id, name: (findTechnique(t.id) || {}).name || t.id }; }) : []
+    };
+    renderCampEditor();
+  }
+
+  function renderCampEditor() {
+    var d = cv.draft;
+    var body = cv.body;
+    body.textContent = "";
+    body.appendChild(el("h2", "camp-name", d.id ? "Edit campaign" : "New campaign"));
+    var form = el("div", "camp-form");
+    function text(label, key, hint, multi) {
+      var input = el(multi ? "textarea" : "input", "input");
+      if (!multi) input.type = "text";
+      else input.rows = 3;
+      input.value = d[key] || "";
+      input.addEventListener("input", function () { d[key] = input.value; });
+      form.appendChild(field(label, input, hint));
+      return input;
+    }
+    var nameInput = text("Name", "name", "For example “APT29 pack” or “Q4 ransomware report”.");
+    text("Threat actor", "actor", "Optional.");
+    text("Reference", "reference", "Optional: the report's URL or title.");
+    text("Description", "description", "Optional.", true);
+
+    var techField = el("div", "field");
+    techField.appendChild(el("span", "field-label", "Techniques"));
+    var chips = el("div", "camp-chips");
+    function renderChips() {
+      chips.textContent = "";
+      if (!d.techniques.length) chips.appendChild(el("span", "tool-note", "No technique yet."));
+      d.techniques.forEach(function (t, i) {
+        var chip = el("span", "value-chip tech-chip");
+        chip.appendChild(el("span", "mono", t.id));
+        chip.appendChild(el("span", "camp-chip-name", t.name && t.name !== t.id ? t.name : ""));
+        var x = iconButton("close", "Remove " + t.id, function () { d.techniques.splice(i, 1); renderChips(); });
+        chip.appendChild(x);
+        chips.appendChild(chip);
+      });
+      count.textContent = plural(d.techniques.length, "technique");
+    }
+    var count = el("span", "tool-note");
+    techField.appendChild(count);
+    techField.appendChild(chips);
+    var paste = el("textarea", "input camp-paste");
+    paste.rows = 4;
+    paste.placeholder = "Paste technique ids or a whole report: Artemis picks out every T1234 / T1234.001";
+    paste.setAttribute("aria-label", "Technique ids or report text");
+    techField.appendChild(paste);
+    var row = el("div", "tool-actions");
+    var addBtn = button("", "plus", "Add techniques", function () {
+      if (!paste.value.trim()) { paste.focus(); return; }
+      apiCall(function () { return state.api.campaign_parse(paste.value); }, function (res) {
+        var have = {};
+        d.techniques.forEach(function (t) { have[t.id] = 1; });
+        var added = 0;
+        (res.techniques || []).forEach(function (t) { if (!have[t.id]) { d.techniques.push(t); have[t.id] = 1; added++; } });
+        paste.value = "";
+        renderChips();
+        var msg = added ? "Added " + plural(added, "technique") : "No new technique id found";
+        if (res.unknown && res.unknown.length) msg += "; not in ATT&CK: " + res.unknown.join(", ");
+        showToast(msg, !added);
+      }, "Couldn't read the techniques");
+    });
+    row.appendChild(addBtn);
+    if (cv.groups) {
+      var gInput = el("input", "input camp-group");
+      gInput.type = "search";
+      gInput.placeholder = "ATT&CK group, e.g. APT29";
+      gInput.setAttribute("aria-label", "ATT&CK group");
+      gInput.setAttribute("list", "camp-groups");
+      var dl = el("datalist");
+      dl.id = "camp-groups";
+      row.appendChild(gInput);
+      row.appendChild(dl);
+      var groups = null;
+      apiCall(function () { return state.api.campaign_groups(); }, function (res) {
+        groups = res.groups || [];
+        groups.forEach(function (g) {
+          var o = el("option");
+          o.value = g.name + " (" + g.id + ")";
+          o.label = g.aliases && g.aliases.length ? g.aliases.slice(0, 4).join(", ") : "";
+          dl.appendChild(o);
+        });
+      }, "Couldn't load ATT&CK groups");
+      row.appendChild(button("", "target", "Add group's techniques", function () {
+        var q = gInput.value.trim().toLowerCase();
+        var g = (groups || []).filter(function (x) {
+          return (x.name + " (" + x.id + ")").toLowerCase() === q || x.name.toLowerCase() === q || x.id.toLowerCase() === q ||
+            (x.aliases || []).some(function (a) { return a.toLowerCase() === q; });
+        })[0];
+        if (!g) { showToast("Pick a group from the list", true); gInput.focus(); return; }
+        var have = {};
+        d.techniques.forEach(function (t) { have[t.id] = 1; });
+        var added = 0;
+        g.techniques.forEach(function (id) {
+          if (!have[id]) { d.techniques.push({ id: id, name: (findTechnique(id) || {}).name || id }); added++; }
+        });
+        if (!d.name) { d.name = g.name + " pack"; nameInput.value = d.name; }
+        if (!d.actor) { d.actor = g.name; form.querySelectorAll("input")[1].value = g.name; }
+        if (!d.reference) { d.reference = "https://attack.mitre.org/groups/" + g.id + "/"; form.querySelectorAll("input")[2].value = d.reference; }
+        renderChips();
+        showToast("Added " + plural(added, "technique") + " from " + g.name);
+      }));
+    }
+    techField.appendChild(row);
+    form.appendChild(techField);
+    renderChips();
+    body.appendChild(form);
+    var err = el("p", "form-error");
+    err.hidden = true;
+    body.appendChild(err);
+    var foot = el("div", "tool-actions camp-foot");
+    foot.appendChild(button("", "close", "Cancel", function () {
+      cv.mode = "detail";
+      if (cv.current) renderCampDetail(); else renderCampEmpty();
+    }));
+    foot.appendChild(button("button-primary", "check", d.id ? "Save changes" : "Create campaign", function () {
+      Promise.resolve(state.api.campaign_save({ id: d.id, name: d.name, actor: d.actor, reference: d.reference,
+        description: d.description, techniques: d.techniques.map(function (t) { return t.id; }) })).then(function (res) {
+        if (!res || res.error) { err.textContent = (res && res.error) || "Couldn't save"; err.hidden = false; return; }
+        cv.mode = "detail";
+        cv.current = res.campaign;
+        cv.currentId = res.campaign.id;
+        campRefresh(res.campaign.id);
+      });
+    }));
+    body.appendChild(foot);
+    nameInput.focus();
+  }
+
+  EXTRA_VIEWS.campaigns = {
+    key: "c",
+    main: function () { return els.campaignsView; },
+    show: function () { if (!cv.built) buildCampaignView(); else if (cv.mode === "detail" && cv.current) renderCampDetail(); },
+    onVersion: function () { if (cv.built && cv.mode === "detail" && cv.current) renderCampDetail(); },
+    onPayload: function () { if (cv.built && cv.mode === "detail" && cv.current) renderCampDetail(); }
+  };
+
   function buildDocsView() {
     if (docs.built) return;
     docs.built = true;
@@ -8601,6 +9005,7 @@
     els.viewDocs = document.getElementById("view-docs");
     els.docsView = document.getElementById("docs-view");
     els.iocsView = document.getElementById("iocs-view");
+    els.campaignsView = document.getElementById("campaigns-view");
     els.docsZoom = document.getElementById("docs-zoom");
     els.content.tabIndex = -1;
     viewTabs().forEach(function (b, i, tabs) {
