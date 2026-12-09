@@ -2724,3 +2724,83 @@ html[data-rule-view] .meter-curated { background: var(--rule-color); }
 
 /* Only one section under the header: it needs no divider from the queries above it. */
 .rule-view-body > .yara-section { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* ---------- Connect SIEM ---------- */
+
+.siem-window { width: min(92vw, var(--modal-max-wide)); }
+
+.siem-window.is-busy .modal-body { opacity: 0.6; }
+
+.siem-body { display: flex; flex-direction: column; gap: var(--sp-4); }
+
+.siem-section { display: flex; flex-direction: column; gap: var(--sp-2); }
+
+.siem-h { margin: 0; font: 650 var(--fs-l)/1.3 var(--font-display); }
+
+.siem-note { margin: 0; color: var(--muted); font-size: var(--fs-s); }
+
+.siem-warn { margin: 0; color: var(--amber, #fbbf24); font-size: var(--fs-s); }
+
+.siem-step { margin: 0; color: var(--text-2); font-size: var(--fs-m); }
+
+.siem-busy { margin: 0; color: var(--muted); font-size: var(--fs-m); }
+
+.siem-seg { display: inline-flex; flex-wrap: wrap; gap: 0; align-self: flex-start; border: 1px solid var(--border); border-radius: var(--radius-m); overflow: hidden; }
+
+.siem-seg-btn { padding: calc(6 * var(--u)) calc(14 * var(--u)); background: transparent; border: 0; border-right: 1px solid var(--border); color: var(--muted); font: inherit; font-size: var(--fs-m); cursor: pointer; }
+
+.siem-seg-btn:last-child { border-right: 0; }
+
+.siem-seg-btn:hover { color: var(--text); background: var(--hover); }
+
+.siem-seg-btn.is-on { color: #fff; background: var(--accent); }
+
+.siem-form { max-width: calc(760 * var(--u)); }
+
+.siem-check { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--text-2); font-size: var(--fs-m); }
+
+.siem-ca, .siem-go { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); }
+
+.siem-query { position: relative; display: flex; gap: var(--sp-2); align-items: flex-start; }
+
+.siem-code, .siem-mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-s); }
+
+.siem-code { flex: 1; resize: vertical; white-space: pre-wrap; }
+
+.siem-paste { resize: vertical; font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-s); }
+
+.siem-profiles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+
+.siem-profile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--panel); }
+
+.siem-profile-name { display: flex; align-items: center; gap: var(--sp-2); font-weight: 600; min-width: 0; }
+
+.siem-profile-meta { grid-column: 1; color: var(--muted); font-size: var(--fs-s); overflow-wrap: anywhere; }
+
+.siem-profile-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 2px; }
+
+.siem-map-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(220 * var(--u)), 1fr)); gap: var(--sp-3); }
+
+.siem-table { display: flex; flex-direction: column; gap: calc(6 * var(--u)); }
+
+.siem-row { display: grid; grid-template-columns: minmax(calc(180 * var(--u)), 0.9fr) calc(110 * var(--u)) minmax(0, 2fr); align-items: center; gap: var(--sp-3); }
+
+.siem-key { color: var(--text-2); font-size: var(--fs-m); overflow-wrap: anywhere; }
+
+.siem-badge { justify-self: start; padding: 1px calc(8 * var(--u)); border-radius: 999px; font-size: var(--fs-xs, 11px); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+
+.siem-ok { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.08); }
+
+.siem-info { color: #bfdbfe; border-color: rgba(96, 165, 250, 0.45); background: rgba(96, 165, 250, 0.08); }
+
+.siem-warn.siem-badge, .siem-badge.siem-warn { color: #fde68a; border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.08); }
+
+.siem-bad { color: #fecaca; border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.08); }
+
+.siem-off { opacity: 0.75; }
+
+.siem-back .icon { transform: rotate(180deg); }
+
+.pill-environment { color: #bfdbfe; background: rgba(96, 165, 250, 0.10); border-color: rgba(96, 165, 250, 0.45); }
+
+.status-environment { color: #93c5fd; }

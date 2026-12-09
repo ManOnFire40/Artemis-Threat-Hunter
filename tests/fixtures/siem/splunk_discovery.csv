@@ -1,0 +1,7 @@
+index,sourcetype,source,EventCode,artemis_events,Image,CommandLine,ParentImage,ParentCommandLine,User,TargetFilename,TargetObject,Details,DestinationIp,DestinationPort,QueryName,SourceImage,TargetImage,GrantedAccess,host,ScriptBlockText,TargetUserName,LogonType,_time
+win_sysmon,XmlWinEventLog,XmlWinEventLog:Microsoft-Windows-Sysmon/Operational,1,5000,10,20,5,7,3,0,0,0,0,0,0,0,0,0,4,0,0,0,1
+win_sysmon,XmlWinEventLog,XmlWinEventLog:Microsoft-Windows-Sysmon/Operational,3,900,10,0,0,0,3,0,0,0,40,5,0,0,0,0,4,0,0,0,1
+win_sysmon,XmlWinEventLog,XmlWinEventLog:Microsoft-Windows-Sysmon/Operational,10,90,0,0,0,0,0,0,0,0,0,0,0,4,4,3,4,0,0,0,1
+win_sysmon,XmlWinEventLog,XmlWinEventLog:Microsoft-Windows-Sysmon/Operational,13,90,4,0,0,0,0,0,30,9,0,0,0,0,0,0,4,0,0,0,1
+win_sec,XmlWinEventLog,XmlWinEventLog:Security,4624,9000,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,20,3,1
+win_ps,XmlWinEventLog,XmlWinEventLog:Microsoft-Windows-PowerShell/Operational,4104,60,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,50,0,0,1

@@ -1,0 +1,75 @@
+# Knowledge used by "Connect SIEM" (artemis/siem) to map a discovered environment onto Artemis.
+#
+# kinds: where each Artemis event kind lives. `channel` names a log channel recognised from source names
+#   (see channels); `codes` are the Windows/Sysmon event ids that select the kind inside that channel.
+#   A kind with no codes (winlog) takes every event of the channel.
+# channels: regexes (case-insensitive) matched against a discovered source's name
+#   (Splunk index/sourcetype/source, QRadar log source type, Elastic event.dataset).
+# fields: for each Artemis field, the names it is known by, most specific first
+#   (Sysmon/Windows XML names, Splunk CIM, Elastic ECS, QRadar properties). A discovered field
+#   matching one of these (exact, then ignoring case) is suggested; the analyst confirms or changes it.
+# event_code_fields: the field that holds the Windows event id, per platform, most likely first.
+kinds:
+  process_start: {channel: sysmon, codes: ["1"]}
+  network: {channel: sysmon, codes: ["3"]}
+  injection: {channel: sysmon, codes: ["8"]}
+  process_access: {channel: sysmon, codes: ["10"]}
+  file_change: {channel: sysmon, codes: ["11"]}
+  registry: {channel: sysmon, codes: ["12", "13", "14"]}
+  pipe: {channel: sysmon, codes: ["17", "18"]}
+  wmi: {channel: sysmon, codes: ["19", "20", "21"]}
+  dns: {channel: sysmon, codes: ["22"]}
+  script_scan: {channel: powershell, codes: ["4104"]}
+  winlog: {channel: windows, codes: []}
+  console_input: null
+channels:
+  sysmon: 'sysmon'
+  powershell: 'powershell'
+  windows: 'wineventlog|winlog|windows|security|system'
+event_code_fields:
+  splunk: [EventCode, EventID, event_id, signature_id]
+  qradar: ["Event ID", "EventID", "Event Id", "EventCode"]
+  elastic: [event.code]
+fields:
+  host.name: [host, Computer, ComputerName, dest, dvc, host.name, host.hostname, Hostname, "Machine Name"]
+  user.name: [User, user, user.name, username, Username, "User Name"]
+  process.name: [process_name, process.name, "Process Name", ProcessName]
+  process.image: [Image, process_path, process.executable, "Process Path", NewProcessName]
+  actor.image: [Image, process_path, process.executable, "Process Path", NewProcessName]
+  process.command_line: [CommandLine, process, process.command_line, Command, "Process CommandLine", "Process Command Line"]
+  parent.image: [ParentImage, parent_process_path, process.parent.executable, "Parent Process Path", ParentProcessName]
+  parent.command_line: [ParentCommandLine, parent_process, process.parent.command_line, "Parent Command", "Parent Process CommandLine", "Parent Command Line"]
+  file.name: [file_name, file.name, Filename, "File Name"]
+  file.path: [TargetFilename, file_path, file.path, "File Path"]
+  file.full_name: [TargetFilename, file_path, file.path, "File Path"]
+  registry.key: [TargetObject, registry_key_name, "Registry Key", registry.path]
+  registry.path: [TargetObject, registry_path, registry.path]
+  registry.value_name: [registry_value_name, registry.value, "Registry Value Name"]
+  registry.value: [Details, registry_value_data, registry.data.strings, "Registry Value Data"]
+  net.remote_ip: [DestinationIp, dest_ip, destination.ip, destinationip]
+  net.remote_port: [DestinationPort, dest_port, destination.port, destinationport]
+  net.remote_host: [DestinationHostname, dest_host, destination.domain, "Destination Hostname"]
+  net.url: [url, url.full, URL]
+  dns.query: [QueryName, query, dns.question.name, "DNS Query", "Query Name"]
+  winlog.event_id: [EventCode, EventID, event_id, winlog.event_id, "Event ID"]
+  pipe.name: [PipeName, pipe_name, winlog.event_data.PipeName, "Pipe Name"]
+  wmi.query: [Query, winlog.event_data.Query, "WMI Query"]
+  wmi.consumer_text: [Destination, winlog.event_data.Destination, "WMI Consumer"]
+  access.target_command_line: [TargetImage, winlog.event_data.TargetImage, "Target Process Path"]
+  access.rights: [GrantedAccess, winlog.event_data.GrantedAccess, "Granted Access"]
+  injection.dll_name: [StartModule, winlog.event_data.StartModule, "Start Module"]
+  console.input: []
+  script.content: [ScriptBlockText, powershell.file.script_block_text, "Script Block Text"]
+  winlog.target_user: [TargetUserName, winlog.event_data.TargetUserName, "Target Username"]
+  winlog.subject_user: [SubjectUserName, winlog.event_data.SubjectUserName, "Initiator Username"]
+  winlog.logon_type: [LogonType, Logon_Type, winlog.event_data.LogonType, "Logon Type"]
+  winlog.service_name: [ServiceName, Service_Name, winlog.event_data.ServiceName, "Service Name"]
+  winlog.ticket_encryption: [TicketEncryptionType, winlog.event_data.TicketEncryptionType, "Ticket Encryption Type"]
+  winlog.status: [Status, winlog.event_data.Status]
+  winlog.sub_status: [SubStatus, Sub_Status, winlog.event_data.SubStatus]
+  winlog.channel: [Channel, LogName, winlog.channel]
+# Names a bundled target uses in field_overrides (per kind), with the names they are known by elsewhere.
+override_aliases:
+  SourceImage: [SourceImage, src_process_path, "Source Process Path"]
+  TargetImage: [TargetImage, "Target Process Path"]
+  GrantedAccess: [GrantedAccess, "Granted Access"]

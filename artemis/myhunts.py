@@ -30,6 +30,14 @@ _DUP_MODES = ("keep_both", "replace", "skip")
 def data_dir() -> Path:
     """ARTEMIS_DATA_DIR, else %LOCALAPPDATA%\\ArtemisThreatHunter, else ~/.artemis-threat-hunter.
     Creates my-hunts/, my-yara/ and my-sigma/ inside it."""
+    base = data_base()
+    for sub in ("my-hunts", "my-yara", "my-sigma"):
+        (base / sub).mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def data_base() -> Path:
+    """Where data_dir() is, without creating anything."""
     env = os.environ.get("ARTEMIS_DATA_DIR")
     local = os.environ.get("LOCALAPPDATA")
     if env:
@@ -38,8 +46,6 @@ def data_dir() -> Path:
         base = Path(local) / APP_DIR
     else:
         base = Path.home() / FALLBACK_DIR
-    for sub in ("my-hunts", "my-yara", "my-sigma"):
-        (base / sub).mkdir(parents=True, exist_ok=True)
     return base
 
 
@@ -50,7 +56,9 @@ def _bundled_defaults():
     from artemis.versions import load_versions, load_vocabulary
     content = resource_path("content")
     vocabulary, kinds = load_vocabulary(content)
-    return vocabulary, kinds, {v.id for v in load_versions(content, override_dir())}
+    from artemis.siem import PROFILE_DIR
+    return vocabulary, kinds, {v.id for v in load_versions(content, override_dir(),
+                                                         profiles=data_base() / PROFILE_DIR)}
 
 
 # ---------------------------------------------------------------- yaml io

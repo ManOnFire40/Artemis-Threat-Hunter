@@ -742,9 +742,12 @@
     try { if (window.localStorage) window.localStorage.setItem(VIEW_STORAGE_KEY, v); } catch (e) { /* private mode */ }
   }
 
-  function statusKey(v) { return !v.supported ? "unsupported" : v.status === "verified" ? "verified" : "docs-only"; }
+  function statusKey(v) {
+    if (!v.supported) return "unsupported";
+    return v.status === "verified" ? "verified" : v.status === "environment" ? "environment" : "docs-only";
+  }
 
-  function statusText(v) { return v.supported ? v.status : "not supported"; }
+  function statusText(v) { return !v.supported ? "not supported" : v.status === "environment" ? "your SIEM" : v.status; }
 
   function renderStatus() {
     var v = currentVersion();
@@ -757,6 +760,8 @@
     pill.title = !v.supported ? (v.unsupported_message || v.label + " isn't supported yet.")
       : v.status === "verified"
       ? "Queries on this platform have been checked in a real console."
+      : v.status === "environment"
+      ? "Built from the indexes, log sources and field names discovered in your SIEM (Settings > Connect SIEM)."
       : "Queries follow the vendor documentation and haven't been checked in a real console yet.";
   }
 
@@ -2652,7 +2657,8 @@
 
   function modalOpen() {
     return !!((els.editor && els.editor.open) || (els.yaraEditor && els.yaraEditor.open) ||
-      (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open));
+      (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open) ||
+      (els.siemWin && els.siemWin.open));
   }
 
   function modalHead(idText, technique, titleText, onClose) {
@@ -7118,6 +7124,550 @@
     if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
   }
 
+  /* ---------- Connect SIEM ---------- */
+
+  var SIEM_KIND_LABELS = {
+    process_start: "Process start", file_change: "File created", registry: "Registry change",
+    network: "Network connection", dns: "DNS query", winlog: "Windows event log (Security, System …)",
+    process_access: "Process access", injection: "Remote thread (injection)", wmi: "WMI activity",
+    pipe: "Named pipe", console_input: "Console input", script_scan: "PowerShell script block"
+  };
+  var SIEM_STATUS = {
+    found: ["Found", "ok"], kept: ["Found", "ok"], matched: ["Matched", "info"],
+    guessed: ["Not in sample", "warn"], not_seen: ["Not in sample", "warn"], unverified: ["Unverified", "warn"],
+    missing: ["Not found", "bad"], unmapped: ["Not mapped", "off"], unsupported: ["Not supported", "off"],
+    off: ["Not collected", "off"], edited: ["Your choice", "info"]
+  };
+  var SIEM_HELP = {
+    splunk: {
+      url: "https://splunk.example.com:8089",
+      token: "Authentication token (Settings > Tokens) of a user whose role can only search the Windows indexes.",
+      urlHint: "The REST management port (usually 8089), not the web port.",
+      run: "Run this search in Splunk (Search & Reporting, time range Last 24 hours), then Export > CSV.",
+      files: "The exported CSV"
+    },
+    qradar: {
+      url: "https://qradar.example.com",
+      token: "Authorized service token (Admin > Authorized Services) with a read-only security profile.",
+      urlHint: "The QRadar console address.",
+      run: "1) In the API page (https://<console>/api_doc, Ariel > /databases/{database_name}, name: events) " +
+        "run GET and save the response as a .json file. 2) Run this AQL in Log Activity (Advanced search), " +
+        "then Actions > Export to CSV.",
+      files: "Select both files together: the property list (.json) and the AQL result (.csv)"
+    },
+    elastic: {
+      url: "https://elastic.example.com:9200",
+      token: "Encoded API key with the read and view_index_metadata privileges on the indices below.",
+      urlHint: "The Elasticsearch address (not Kibana).",
+      run: "Run both requests in Kibana > Dev Tools and save each response (or paste them below).",
+      files: "Select both saved responses (.json) together"
+    }
+  };
+
+  var sw = null;   // the open Connect SIEM window
+
+  function openSiem(returnFocus) {
+    if (!hasApi("siem_info")) return;
+    closePopover(false);
+    sw = { view: "home", platform: "splunk", mode: "live", busy: false, info: null, returnFocus: returnFocus ||
+      document.activeElement, opts: { verify: true }, paste: "", dom: {} };
+    showDialog(els.siemWin);
+    renderSiem();
+    Promise.resolve(state.api.siem_info()).then(function (res) {
+      if (!sw) return;
+      if (!res || res.error) { siemError((res && res.error) || "Couldn't load"); return; }
+      sw.info = res;
+      renderSiem();
+    }, function (e) { siemError(String(e)); });
+  }
+
+  function closeSiem() {
+    if (!sw) return;
+    var ret = sw.returnFocus;
+    sw = null;
+    hideDialog(els.siemWin);
+    els.siemWin.textContent = "";
+    if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
+  }
+
+  function requestCloseSiem() {
+    if (sw && sw.busy) return;
+    if (sw && sw.view === "map" && sw.dirty && !window.confirm("Close without saving this environment?")) return;
+    closeSiem();
+  }
+
+  function siemError(msg) {
+    if (!sw || !sw.dom.err) return;
+    sw.dom.err.textContent = msg || "";
+    sw.dom.err.hidden = !msg;
+  }
+
+  function siemBusy(on, label) {
+    sw.busy = on;
+    els.siemWin.classList.toggle("is-busy", on);
+    if (sw.dom.busy) { sw.dom.busy.textContent = on ? (label || "Working…") : ""; sw.dom.busy.hidden = !on; }
+    Array.prototype.forEach.call(els.siemWin.querySelectorAll("button, input, select, textarea"), function (b) {
+      if (on) { b.dataset.wasDisabled = b.disabled ? "1" : ""; b.disabled = true; }
+      else { b.disabled = b.dataset.wasDisabled === "1"; }
+    });
+  }
+
+  function siemPlatform(id) {
+    var ps = (sw.info && sw.info.platforms) || [];
+    for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i];
+    return null;
+  }
+
+  function renderSiem() {
+    var d = els.siemWin;
+    d.textContent = "";
+    sw.dom = {};
+    var title = sw.view === "map" ? "Review the mapping" : "Connect SIEM";
+    var kicker = sw.view === "map" ? (siemPlatform(sw.platform) || {}).label || "" : "Your environment";
+    d.appendChild(modalHead("siem-title", kicker, title, requestCloseSiem));
+    var body = el("div", "modal-body siem-body");
+    d.appendChild(body);
+    if (!sw.info) body.appendChild(el("p", "siem-note", "Loading…"));
+    else if (sw.view === "map") renderSiemMap(body);
+    else renderSiemHome(body);
+    var foot = el("footer", "modal-foot");
+    var err = el("p", "form-error");
+    err.setAttribute("role", "alert");
+    err.hidden = true;
+    foot.appendChild(err);
+    sw.dom.err = err;
+    var busy = el("p", "siem-busy");
+    busy.setAttribute("aria-live", "polite");
+    busy.hidden = true;
+    foot.appendChild(busy);
+    sw.dom.busy = busy;
+    var actions = el("div", "modal-actions");
+    if (sw.view === "map") {
+      actions.appendChild(button("siem-back", "chevron", "Back", function () {
+        if (sw.dirty && !window.confirm("Go back and lose these changes?")) return;
+        sw.view = "home"; sw.dirty = false; renderSiem();
+      }));
+      actions.appendChild(button("", "scan", "Preview", siemPreview));
+      actions.appendChild(button("button-primary", "check", sw.profileId ? "Save changes" : "Save environment", siemSave));
+    } else {
+      actions.appendChild(button("", "close", "Close", requestCloseSiem));
+    }
+    foot.appendChild(actions);
+    d.appendChild(foot);
+  }
+
+  function siemSection(parent, heading, sub) {
+    var s = el("section", "siem-section");
+    s.appendChild(el("h3", "siem-h", heading));
+    if (sub) s.appendChild(el("p", "siem-note", sub));
+    parent.appendChild(s);
+    return s;
+  }
+
+  function renderSiemHome(body) {
+    var profiles = sw.info.profiles || [];
+    if (profiles.length) {
+      var saved = siemSection(body, "Saved environments", "Each one is a platform in the platform menu, with " +
+        "queries built for your indexes, log sources and field names.");
+      var ul = el("ul", "siem-profiles");
+      profiles.forEach(function (p) {
+        var li = el("li", "siem-profile");
+        var name = el("div", "siem-profile-name");
+        name.appendChild(el("span", "lang-badge", (/\(([^()]+)\)\s*$/.exec(p.label || "") || [])[1] || "SIEM"));
+        name.appendChild(el("span", null, p.label));
+        li.appendChild(name);
+        li.appendChild(el("span", "siem-profile-meta", p.error ? "Unreadable: " + p.error :
+          [p.built, p.mode === "import" ? "from imported files" : p.url].filter(Boolean).join(" · ")));
+        var acts = el("div", "siem-profile-actions");
+        if (!p.error) {
+          acts.appendChild(button("button-ghost", "target", "Use", function () {
+            if (findVersion(p.id)) { setVersion(p.id); closeSiem(); }
+          }));
+          acts.appendChild(button("button-ghost", "edit", "Edit", function () { siemEdit(p.id); }));
+        }
+        acts.appendChild(button("button-ghost", "trash", "Delete", function () { siemDelete(p); }));
+        li.appendChild(acts);
+        ul.appendChild(li);
+      });
+      saved.appendChild(ul);
+    }
+
+    var conn = siemSection(body, profiles.length ? "Connect another environment" : "Connect your SIEM",
+      "Artemis reads which indexes and log sources hold your Windows and Sysmon events and what the fields " +
+      "are called, then builds every hunt for them. It only reads: nothing is changed in your SIEM.");
+    var seg = el("div", "siem-seg");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", "SIEM");
+    (sw.info.platforms || []).forEach(function (p) {
+      var b = el("button", "siem-seg-btn" + (sw.platform === p.id ? " is-on" : ""), p.label);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", sw.platform === p.id ? "true" : "false");
+      b.addEventListener("click", function () { sw.platform = p.id; sw.paste = ""; renderSiem(); });
+      seg.appendChild(b);
+    });
+    conn.appendChild(seg);
+    var modes = el("div", "siem-seg");
+    modes.setAttribute("role", "radiogroup");
+    modes.setAttribute("aria-label", "How");
+    [["live", "Connect with a read-only token"], ["import", "Import an export (offline)"]].forEach(function (m) {
+      var b = el("button", "siem-seg-btn" + (sw.mode === m[0] ? " is-on" : ""), m[1]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", sw.mode === m[0] ? "true" : "false");
+      b.addEventListener("click", function () { sw.mode = m[0]; renderSiem(); });
+      modes.appendChild(b);
+    });
+    conn.appendChild(modes);
+    if (sw.mode === "live") renderSiemLive(conn); else renderSiemImport(conn);
+  }
+
+  function siemInput(o, key, placeholder, type) {
+    var inp = el("input", "input");
+    inp.type = type || "text";
+    inp.spellcheck = false;
+    inp.autocomplete = "off";
+    if (placeholder) inp.placeholder = placeholder;
+    inp.value = o[key] || "";
+    inp.addEventListener("input", function () { o[key] = inp.value; });
+    return inp;
+  }
+
+  function siemScopeFields(parent, onChange) {
+    var off = (sw.info.offline || {})[sw.platform] || {};
+    var o = sw.opts;
+    var pair = el("div", "field-pair");
+    if (sw.platform === "elastic") {
+      var pat = siemInput(o, "pattern", off.pattern);
+      if (onChange) pat.addEventListener("change", onChange);
+      pair.appendChild(field("Indices", pat, "Comma-separated patterns holding your Windows events."));
+    } else {
+      var scope = siemInput(o, "scope", off.scope);
+      if (onChange) scope.addEventListener("change", onChange);
+      pair.appendChild(field(sw.platform === "splunk" ? "Which events" : "AQL filter", scope,
+        "Leave empty for the default (Windows, Sysmon and PowerShell logs)."));
+    }
+    var win = siemInput(o, "window", off.window);
+    if (onChange) win.addEventListener("change", onChange);
+    pair.appendChild(field("Time window", win, "How far back to sample."));
+    parent.appendChild(pair);
+  }
+
+  function renderSiemLive(parent) {
+    var help = SIEM_HELP[sw.platform];
+    var o = sw.opts;
+    var form = el("div", "editor-fields siem-form");
+    form.appendChild(field("Server", siemInput(o, "url", help.url), help.urlHint));
+    var tok = siemInput(o, "token", "", "password");
+    form.appendChild(field("Token", tok, help.token + " Used for this connection only; never saved."));
+    var tls = el("label", "siem-check");
+    var cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = o.verify !== false;
+    cb.addEventListener("change", function () { o.verify = cb.checked; });
+    tls.appendChild(cb);
+    tls.appendChild(el("span", null, "Check the server certificate"));
+    var caRow = el("div", "siem-ca");
+    caRow.appendChild(tls);
+    caRow.appendChild(button("button-ghost", "file", o.ca_file ? "CA: " + o.ca_file.split(/[\\/]/).pop() : "Use a CA file…",
+      function () {
+        Promise.resolve(state.api.siem_choose_ca()).then(function (r) {
+          if (r && r.path) { o.ca_file = r.path; renderSiem(); }
+        });
+      }));
+    form.appendChild(caRow);
+    siemScopeFields(form);
+    var go = button("button-primary", "scan", "Discover", siemDiscover);
+    var row = el("div", "siem-go");
+    row.appendChild(go);
+    form.appendChild(row);
+    parent.appendChild(form);
+  }
+
+  function siemQueryBox(parent, text, label) {
+    var wrap = el("div", "siem-query");
+    var ta = el("textarea", "input siem-code");
+    ta.readOnly = true;
+    ta.value = text;
+    ta.rows = Math.min(10, text.split("\n").length + 1);
+    ta.setAttribute("aria-label", label);
+    wrap.appendChild(ta);
+    var copy = button("button-ghost", "copy", "Copy", function () { copyWithFeedback(copy, ta.value, "copy", "Copy"); });
+    wrap.appendChild(copy);
+    parent.appendChild(wrap);
+    return ta;
+  }
+
+  function renderSiemImport(parent) {
+    var help = SIEM_HELP[sw.platform];
+    var off = (sw.info.offline || {})[sw.platform] || {};
+    var form = el("div", "editor-fields siem-form");
+    var box;
+    function refresh() {
+      Promise.resolve(state.api.siem_queries(sw.platform, sw.opts)).then(function (r) {
+        if (r && r.text && box) box.value = r.text;
+      });
+    }
+    siemScopeFields(form, refresh);
+    form.appendChild(el("p", "siem-step", help.run));
+    var first = sw.platform === "splunk" ? off.search : sw.platform === "qradar" ? off.aql :
+      (off.requests || []).join("\n\n");
+    box = siemQueryBox(form, first || "", "Discovery query");
+    if (sw.opts.scope || sw.opts.window || sw.opts.pattern) refresh();
+    var row = el("div", "siem-go");
+    row.appendChild(button("button-primary", "upload", "Choose files…", function () { siemImport(null); }));
+    row.appendChild(el("span", "siem-note", help.files));
+    form.appendChild(row);
+    var paste = el("textarea", "input siem-paste");
+    paste.placeholder = "…or paste a result here";
+    paste.value = sw.paste || "";
+    paste.rows = 4;
+    paste.addEventListener("input", function () { sw.paste = paste.value; });
+    form.appendChild(field("Paste instead", paste));
+    var prow = el("div", "siem-go");
+    prow.appendChild(button("", "check", "Use pasted text", function () {
+      if (!sw.paste.trim()) { siemError("Paste a result first."); return; }
+      siemImport([sw.paste]);
+    }));
+    form.appendChild(prow);
+    parent.appendChild(form);
+  }
+
+  function siemTakeResult(res, extra) {
+    if (!sw) return;
+    if (!res || res.cancelled) return;
+    if (res.error) { siemError(res.error); return; }
+    sw.inventory = res.inventory;
+    sw.mapping = res.mapping;
+    sw.profileId = (extra && extra.id) || null;
+    sw.name = (extra && extra.name) || sw.name || "";
+    sw.platform = res.inventory.platform;
+    sw.view = "map";
+    sw.dirty = !extra;
+    renderSiem();
+  }
+
+  function siemDiscover() {
+    if (!sw.opts.url || !String(sw.opts.url).trim()) { siemError("Enter the server address."); return; }
+    if (!sw.opts.token || !String(sw.opts.token).trim()) { siemError("Enter the token."); return; }
+    siemError("");
+    siemBusy(true, "Reading your environment…");
+    var opts = {};
+    Object.keys(sw.opts).forEach(function (k) { opts[k] = sw.opts[k]; });
+    Promise.resolve(state.api.siem_discover(sw.platform, opts, null)).then(function (res) {
+      if (!sw) return;
+      siemBusy(false);
+      if (res && !res.error) sw.opts.token = "";   // used once; ask again for the next connection
+      siemTakeResult(res);
+    }, function (e) { if (sw) { siemBusy(false); siemError(String(e)); } });
+  }
+
+  function siemImport(texts) {
+    siemError("");
+    siemBusy(true, "Reading the files…");
+    Promise.resolve(state.api.siem_import(sw.platform, texts, null, sw.opts)).then(function (res) {
+      if (!sw) return;
+      siemBusy(false);
+      if (res && !res.error && !res.cancelled) sw.paste = "";
+      siemTakeResult(res);
+    }, function (e) { if (sw) { siemBusy(false); siemError(String(e)); } });
+  }
+
+  function siemEdit(id) {
+    siemError("");
+    Promise.resolve(state.api.siem_get(id)).then(function (res) {
+      if (!sw) return;
+      if (!res || res.error) { siemError((res && res.error) || "Couldn't open it"); return; }
+      siemTakeResult({ inventory: res.inventory, mapping: res.mapping }, { id: res.id, name: res.name });
+    });
+  }
+
+  function siemDelete(p) {
+    if (!window.confirm("Delete " + p.label + "? Its queries disappear from the platform menu.")) return;
+    Promise.resolve(state.api.siem_delete(p.id)).then(function (res) {
+      if (!sw) return;
+      if (!res || res.error || !res.payload) { siemError((res && res.error) || "Couldn't delete"); return; }
+      setPayload(res.payload);
+      sw.info.profiles = (sw.info.profiles || []).filter(function (x) { return x.id !== p.id; });
+      renderSiem();
+      showToast("Deleted " + p.label);
+    });
+  }
+
+  function siemBadge(status) {
+    var s = SIEM_STATUS[status] || [status, "off"];
+    return el("span", "siem-badge siem-" + s[1], s[0]);
+  }
+
+  function siemSourceName(id) {
+    var ss = (sw.inventory && sw.inventory.sources) || [];
+    for (var i = 0; i < ss.length; i++) if (ss[i].id === id) return ss[i].name;
+    return id;
+  }
+
+  function renderSiemMap(body) {
+    var inv = sw.inventory, m = sw.mapping;
+    var top = el("div", "siem-map-top");
+    var name = siemInput(sw, "name", siemPlatform(sw.platform) ? "e.g. Production " + siemPlatform(sw.platform).label : "");
+    name.addEventListener("input", function () { sw.dirty = true; });
+    top.appendChild(field("Name", name, "Shown in the platform menu."));
+    var p = siemPlatform(sw.platform);
+    if (p && p.targets.length > 1) {
+      var sel = el("select", "input select");
+      p.targets.forEach(function (t) {
+        var o = el("option", null, t.label);
+        o.value = t.id;
+        o.selected = t.id === m.target;
+        sel.appendChild(o);
+      });
+      sel.addEventListener("change", function () {
+        Promise.resolve(state.api.siem_suggest(inv, sel.value)).then(function (r) {
+          if (!sw) return;
+          if (!r || r.error) { siemError((r && r.error) || "Couldn't switch"); return; }
+          sw.mapping = r.mapping; sw.dirty = true; renderSiem();
+        });
+      });
+      top.appendChild(field("Query language", sel));
+    }
+    if (m.platform === "elastic") {
+      var ip = el("input", "input");
+      ip.value = m.index_pattern || "";
+      ip.addEventListener("input", function () { m.index_pattern = ip.value; sw.dirty = true; });
+      top.appendChild(field("Indices", ip, "ES|QL reads FROM these; for KQL/EQL pick a matching data view."));
+    } else {
+      var cf = el("input", "input");
+      cf.value = m.event_code_field || "";
+      cf.addEventListener("input", function () { m.event_code_field = cf.value; sw.dirty = true; });
+      top.appendChild(field("Event id field", cf));
+    }
+    body.appendChild(top);
+
+    var summary = el("p", "siem-note", plural((inv.sources || []).length, "source") + " and " +
+      plural((inv.fields || []).length, "field name") + " found" +
+      (inv.meta && inv.meta.window ? " (" + inv.meta.window + ")" : "") + ".");
+    body.appendChild(summary);
+    (inv.warnings || []).forEach(function (w) { body.appendChild(el("p", "siem-warn", w)); });
+
+    var ks = siemSection(body, "Where each event type is", "Pick the source that holds it. “Not collected” " +
+      "makes hunts on that event type say so instead of returning a query that finds nothing.");
+    var table = el("div", "siem-table");
+    var order = Object.keys(SIEM_KIND_LABELS);
+    Object.keys(m.kinds).sort(function (a, b) {
+      var ia = order.indexOf(a), ib = order.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    }).forEach(function (kind) {
+      var k = m.kinds[kind];
+      var row = el("div", "siem-row");
+      row.appendChild(el("span", "siem-key", SIEM_KIND_LABELS[kind] || kind));
+      var badge = siemBadge(k.status);
+      row.appendChild(badge);
+      if (k.status === "unsupported") {
+        row.appendChild(el("span", "siem-note", "No query for this event type on this platform"));
+        table.appendChild(row);
+        return;
+      }
+      var sel = el("select", "input select");
+      sel.setAttribute("aria-label", SIEM_KIND_LABELS[kind] || kind);
+      var opts = [["__off", "Not collected"]];
+      if (m.platform === "elastic") opts.push(["__all", "All data (ECS filter)"]);
+      if ((k.sources || []).length > 1) opts.push(["__suggested", k.sources.map(siemSourceName).join(" + ")]);
+      (inv.sources || []).forEach(function (s) { opts.push([s.id, s.name]); });
+      var current = k.status === "off" ? "__off" : (k.sources || []).length > 1 ? "__suggested" :
+        (k.sources || []).length === 1 ? k.sources[0] : (m.platform === "elastic" ? "__all" : "__off");
+      var keepSources = (k.sources || []).slice();
+      opts.forEach(function (o) {
+        var opt = el("option", null, o[1]);
+        opt.value = o[0];
+        opt.selected = o[0] === current;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener("change", function () {
+        var v = sel.value;
+        if (v === "__off") { k.sources = []; k.status = "off"; }
+        else if (v === "__all") { k.sources = []; k.status = "kept"; }
+        else if (v === "__suggested") { k.sources = keepSources.slice(); k.status = "edited"; }
+        else { k.sources = [v]; k.status = "edited"; }
+        row.replaceChild(siemBadge(k.status), row.children[1]);
+        sw.dirty = true;
+      });
+      row.appendChild(sel);
+      table.appendChild(row);
+    });
+    ks.appendChild(table);
+
+    var fs = siemSection(body, "Field names", "Type or pick the name your SIEM uses. Leave empty when the " +
+      "field is not collected.");
+    var dl = el("datalist");
+    dl.id = "siem-fields";
+    (inv.fields || []).forEach(function (f) { var o = el("option"); o.value = f; dl.appendChild(o); });
+    fs.appendChild(dl);
+    var ft = el("div", "siem-table");
+    function fieldRow(labelText, entry) {
+      var row = el("div", "siem-row");
+      row.appendChild(el("span", "siem-key siem-mono", labelText));
+      row.appendChild(siemBadge(entry.status));
+      var inp = el("input", "input siem-mono");
+      inp.setAttribute("list", "siem-fields");
+      inp.setAttribute("aria-label", labelText);
+      inp.spellcheck = false;
+      inp.value = entry.value || "";
+      inp.placeholder = "not collected";
+      inp.addEventListener("input", function () {
+        entry.value = inp.value.trim() || null;
+        entry.status = entry.value ? "edited" : "off";
+        row.replaceChild(siemBadge(entry.status), row.children[1]);
+        sw.dirty = true;
+      });
+      row.appendChild(inp);
+      ft.appendChild(row);
+    }
+    Object.keys(m.fields).forEach(function (f) { fieldRow(f, m.fields[f]); });
+    Object.keys(m.overrides || {}).forEach(function (kind) {
+      Object.keys(m.overrides[kind]).forEach(function (f) {
+        fieldRow(f + " (" + (SIEM_KIND_LABELS[kind] || kind) + ")", m.overrides[kind][f]);
+      });
+    });
+    fs.appendChild(ft);
+    var pv = el("section", "siem-section");
+    pv.hidden = true;
+    sw.dom.preview = pv;
+    body.appendChild(pv);
+  }
+
+  function siemPreview() {
+    siemError("");
+    Promise.resolve(state.api.siem_preview(sw.name || "Preview", sw.inventory, sw.mapping)).then(function (r) {
+      if (!sw) return;
+      if (!r || r.error) { siemError((r && r.error) || "Couldn't build it"); return; }
+      var pv = sw.dom.preview;
+      pv.textContent = "";
+      pv.appendChild(el("h3", "siem-h", "What " + r.label + " will search"));
+      var lines = ["Template: " + r.query_template, ""];
+      Object.keys(r.event_filters).forEach(function (k) {
+        lines.push((SIEM_KIND_LABELS[k] || k) + ": " + (r.event_filters[k] || "not collected"));
+      });
+      siemQueryBox(pv, lines.join("\n"), "Preview");
+      pv.hidden = false;
+      pv.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  function siemSave() {
+    if (!sw.name || !String(sw.name).trim()) { siemError("Give this environment a name."); return; }
+    siemError("");
+    siemBusy(true, "Saving…");
+    Promise.resolve(state.api.siem_save(sw.name, sw.inventory, sw.mapping, sw.profileId)).then(function (res) {
+      if (!sw) return;
+      siemBusy(false);
+      if (!res || res.error || !res.payload) { siemError((res && res.error) || "Couldn't save"); return; }
+      setPayload(res.payload);
+      var v = findVersion(res.id);
+      closeSiem();
+      if (v) setVersion(res.id);
+      showToast("Saved. Queries now use " + (v ? v.label : "your environment"));
+    }, function (e) { if (sw) { siemBusy(false); siemError(String(e)); } });
+  }
+
   /* ---------- Settings (gear) menu ---------- */
 
   function renderSettingsMenu(view) {
@@ -7157,6 +7707,12 @@
         menu.appendChild(bulkItem);
       }
       menu.appendChild(el("div", "popover-sep"));
+      if (hasApi("siem_info")) {
+        var siemItem = menuItem("target", "Connect SIEM…", function () { closePopover(false); openSiem(els.settingsButton); });
+        siemItem.appendChild(el("span", "popover-sub", "Map your Splunk, QRadar or Elastic indexes, log sources and fields"));
+        menu.appendChild(siemItem);
+        menu.appendChild(el("div", "popover-sep"));
+      }
       menu.appendChild(menuItem("folder", "Open data folder", function () { closePopover(true); runOpenFolder(); }));
       menu.appendChild(el("div", "popover-sep"));
     }
@@ -7478,6 +8034,7 @@
     els.yaraEditor = document.getElementById("yara-editor");
     els.sigmaEditor = document.getElementById("sigma-editor");
     els.importWin = document.getElementById("import-window");
+    els.siemWin = document.getElementById("siem-window");
     els.settings = document.getElementById("settings");
     els.settingsButton = document.getElementById("settings-button");
     els.settingsMenu = document.getElementById("settings-menu");
@@ -7529,7 +8086,8 @@
       if (p && !p.menu.contains(e.target) && !p.trigger.contains(e.target)) closePopover(false);
     });
     [[els.editor, function () { requestCloseEditor(); }], [els.yaraEditor, requestCloseYara],
-     [els.sigmaEditor, requestCloseSigma], [els.importWin, requestCloseImport]].forEach(function (pair) {
+     [els.sigmaEditor, requestCloseSigma], [els.importWin, requestCloseImport],
+     [els.siemWin, requestCloseSiem]].forEach(function (pair) {
       var d = pair[0];
       d.addEventListener("keydown", function (e) {
         if (e.key === "Escape") {

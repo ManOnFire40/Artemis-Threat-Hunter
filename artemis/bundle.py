@@ -17,6 +17,7 @@ from artemis.sigma import ImportReport, convert_text
 from artemis.sigma_bundle import load_bundle, load_bundle_rules
 from artemis.sigma_rules import generated_rules, resolve_techniques, sigma_empty_reason
 from artemis.sigma_rules import load_not_applicable as load_sigma_not_applicable
+from artemis.siem import PROFILE_DIR
 from artemis.store import CardStore, rule_sources, sigma_summary
 from artemis.versions import load_versions, load_vocabulary
 from artemis.yara import (compile_check, load_keyword_map, load_not_applicable, load_yara_bundle, map_rule,
@@ -195,7 +196,8 @@ def build_payload(content_dir: Path, override: Path | None = None, sigma: Import
                   yara_bundle_path: Path | None = None) -> tuple[dict, CardStore]:
     content_dir = Path(content_dir)
     version_errors: list[str] = []
-    versions = load_versions(content_dir, override, errors=version_errors)
+    versions = load_versions(content_dir, override, errors=version_errors,
+                             profiles=None if my_dir is None else Path(my_dir) / PROFILE_DIR)
     fields, event_kinds = load_vocabulary(content_dir)
     dirs = [content_dir / "techniques"]
     if override is not None and (Path(override) / "techniques").is_dir():

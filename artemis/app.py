@@ -22,6 +22,12 @@ from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, c
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
 from artemis.mysigma import DuplicateError, _atomic_write_bytes, _file_stem as _safe_stem, delete_sigma, export_sigma_entries, get_sigma, \
     save_sigma
+from artemis import siem
+from artemis.siem import elastic as siem_elastic
+from artemis.siem import inventory as siem_inventory
+from artemis.siem import profile as siem_profile
+from artemis.siem import qradar as siem_qradar
+from artemis.siem import splunk as siem_splunk
 from artemis.sigma import convert_text, import_sigma_folder
 from artemis.sigma_rules import parse_sigma, techniques_from_tags, text_rule_id
 from artemis.store import KINDS, NO_CONVERSION
@@ -229,7 +235,7 @@ class Api:
         try:
             content = resource_path("content")
             # The same targets build_payload uses, overrides beside the exe included, so preview == saved card.
-            versions = {v.id: v for v in load_versions(content, override_dir())}
+            versions = {v.id: v for v in load_versions(content, override_dir(), profiles=self._profiles())}
             if target_id not in versions:
                 raise ValueError(f"unknown target {target_id!r}")
             vocab, kinds = load_vocabulary(content)
@@ -397,7 +403,7 @@ class Api:
                                            or not all(isinstance(t, str) for t in techniques)):
                 raise ValueError("techniques must be a list of technique ids")
             content = resource_path("content")
-            versions = load_versions(content, override_dir())
+            versions = load_versions(content, override_dir(), profiles=self._profiles())
             if target_id not in {v.id for v in versions}:
                 raise ValueError(f"unknown target {target_id!r}")
             rule, errors = parse_sigma(text, "Untitled")
@@ -771,6 +777,183 @@ class Api:
             current[key] = value
             save_settings(self._data_dir, current)
             return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Connect SIEM
+
+    def _profiles(self):
+        return None if self._data_dir is None else self._data_dir / siem.PROFILE_DIR
+
+    def _need_data(self):
+        if self._data_dir is None:
+            raise ValueError("environment storage is not available")
+        return self._data_dir
+
+    def siem_info(self) -> dict:
+        """Platforms, their tailorable targets, the offline discovery queries and the saved environments."""
+        try:
+            content = resource_path("content")
+            labels = {v.id: v.label for v in load_versions(content)}
+            return {
+                "platforms": [{"id": p, "label": info["label"],
+                               "targets": [{"id": t, "label": labels.get(t, t)} for t in info["targets"]]}
+                              for p, info in siem.PLATFORMS.items()],
+                "offline": {
+                    "splunk": {"search": siem_splunk.discovery_search(), "scope": siem_splunk.DEFAULT_SCOPE,
+                               "window": siem_splunk.DEFAULT_WINDOW},
+                    "qradar": {"aql": siem_qradar.discovery_aql(), "scope": siem_qradar.DEFAULT_SCOPE,
+                               "window": siem_qradar.DEFAULT_WINDOW,
+                               "columns_api": "/api/ariel/databases/events"},
+                    "elastic": {"requests": siem_elastic.dev_tools(), "pattern": siem_elastic.DEFAULT_PATTERN,
+                                "window": siem_elastic.DEFAULT_WINDOW},
+                },
+                "profiles": siem_profile.list_profiles(self._data_dir),
+            }
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_queries(self, platform: str, options: dict | None = None) -> dict:
+        """The offline discovery query with the analyst's scope / window / pattern."""
+        try:
+            o = options or {}
+            if platform == "splunk":
+                return {"text": siem_splunk.discovery_search(o.get("scope") or "", o.get("code_field") or "EventCode")}
+            if platform == "qradar":
+                return {"text": siem_qradar.discovery_aql(o.get("code_field") or "Event ID", o.get("scope") or "",
+                                                          o.get("window") or "")}
+            if platform == "elastic":
+                return {"text": "\n\n".join(siem_elastic.dev_tools(o.get("pattern") or "", o.get("window") or ""))}
+            raise ValueError(f"unknown platform {platform!r}")
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _siem_result(self, inv, target: str | None) -> dict:
+        platform = inv.platform
+        target = target or siem.PLATFORMS[platform]["targets"][0]
+        mapping = siem_profile.suggest(inv, target, resource_path("content"))
+        return {"inventory": inv.to_dict(), "mapping": mapping}
+
+    def siem_discover(self, platform: str, options: dict, target: str | None = None) -> dict:
+        """Live, read-only discovery. `options`: url, token, verify (bool), ca_file, and per platform scope /
+        window / pattern. The token is used for this call only and is not stored or returned."""
+        try:
+            if platform not in siem.PLATFORMS:
+                raise ValueError(f"unknown platform {platform!r}")
+            o = dict(options or {})
+            common = {"url": o.get("url") or "", "token": o.pop("token", "") or "",
+                      "verify": o.get("verify", True) is not False, "ca_file": o.get("ca_file") or None}
+            if platform == "splunk":
+                inv = siem_splunk.discover(**common, scope=o.get("scope") or siem_splunk.DEFAULT_SCOPE,
+                                           window=o.get("window") or siem_splunk.DEFAULT_WINDOW)
+            elif platform == "qradar":
+                inv = siem_qradar.discover(**common, scope=o.get("scope") or siem_qradar.DEFAULT_SCOPE,
+                                           window=o.get("window") or siem_qradar.DEFAULT_WINDOW)
+            else:
+                inv = siem_elastic.discover(**common, pattern=o.get("pattern") or siem_elastic.DEFAULT_PATTERN,
+                                            window=o.get("window") or siem_elastic.DEFAULT_WINDOW)
+            return self._siem_result(inv, target)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_import(self, platform: str, texts: list | None = None, target: str | None = None,
+                    options: dict | None = None) -> dict:
+        """Offline discovery: the exported results, pasted (`texts`) or chosen in a file dialog (texts None)."""
+        try:
+            if platform not in siem.PLATFORMS:
+                raise ValueError(f"unknown platform {platform!r}")
+            if texts is None:
+                paths = self._ask_many("open_many")
+                if not paths:
+                    return {"cancelled": True}
+                texts = []
+                for path in paths:
+                    if Path(path).stat().st_size > 50 * 1024 * 1024:
+                        raise ValueError(f"{Path(path).name} is larger than 50 MB")
+                    texts.append(Path(path).read_text(encoding="utf-8-sig", errors="replace"))
+            texts = [t for t in texts if isinstance(t, str) and t.strip()]
+            if not texts:
+                raise ValueError("nothing to import")
+            parse = {"splunk": siem_splunk.parse_csv, "qradar": siem_qradar.parse_text,
+                     "elastic": siem_elastic.parse_text}[platform]
+            inv = None
+            for t in texts:
+                got = parse(t)
+                inv = got if inv is None else inv.merge(got)
+            o = options or {}
+            inv.meta.update({"mode": "import"})
+            if platform == "elastic":
+                inv.meta["index_pattern"] = (o.get("pattern") or siem_elastic.DEFAULT_PATTERN).replace(" ", "")
+            if platform == "qradar" and not inv.meta.get("event_code_field"):
+                inv.meta["event_code_field"] = siem_qradar.pick_code_field(inv.fields) or "Event ID"
+            if not inv.sources:
+                inv.warnings.append("no sources found yet: also import the event count result")
+            if not inv.fields:
+                inv.warnings.append("no field names found yet: field names are kept as Artemis knows them "
+                                    "(unverified) until you import the field list")
+            return self._siem_result(inv, target)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_suggest(self, inventory: dict, target: str) -> dict:
+        """Re-map a discovery result for another target of the same platform (e.g. Elastic KQL -> ES|QL)."""
+        try:
+            inv = siem_inventory.Inventory.from_dict(inventory)
+            return {"mapping": siem_profile.suggest(inv, target, resource_path("content"))}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_preview(self, name: str, inventory: dict, mapping: dict) -> dict:
+        """The target the mapping would save (event filters and template), without saving it."""
+        try:
+            inv = siem_inventory.Inventory.from_dict(inventory)
+            prof = siem_profile.build_profile(name or "Preview", inv, mapping, resource_path("content"))
+            return {"query_template": prof["query_template"], "event_filters": prof["event_filters"],
+                    "fields": prof["fields"], "label": prof["label"]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_save(self, name: str, inventory: dict, mapping: dict, profile_id: str | None = None) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            data = self._need_data()
+            inv = siem_inventory.Inventory.from_dict(inventory)
+            prof = siem_profile.build_profile(name, inv, mapping, resource_path("content"), profile_id or None)
+            existing = {p["id"] for p in siem_profile.list_profiles(data)}
+            if not profile_id and prof["id"] in existing:
+                raise ValueError(f"an environment called {name!r} already exists for this platform; "
+                                 "open it from the list to update it, or choose another name")
+            siem_profile.save_profile(data, prof)
+            return {"payload": self._rebuild()[0], "id": prof["id"]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_get(self, profile_id: str) -> dict:
+        """A saved environment's name, discovery result and mapping, to review or change it again."""
+        try:
+            prof = siem_profile.load_profile(self._need_data(), profile_id)
+            env = prof.get("environment") or {}
+            if "inventory" not in env or "mapping" not in env:
+                raise ValueError("this environment file has no discovery data; connect again to rebuild it")
+            return {"id": prof.get("id"), "name": env.get("name", ""), "inventory": env["inventory"],
+                    "mapping": env["mapping"], "url": env.get("url", ""), "built": env.get("built", "")}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_delete(self, profile_id: str) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            siem_profile.delete_profile(self._need_data(), profile_id)
+            return {"payload": self._rebuild()[0]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_choose_ca(self) -> dict:
+        try:
+            path = self._ask("open")
+            return {"cancelled": True} if path is None else {"path": str(path)}
         except Exception as exc:
             return {"error": str(exc)}
 

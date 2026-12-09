@@ -175,10 +175,27 @@ def _read_yaml(path: Path) -> dict:
     return data
 
 
+def bundled_target(content_dir: Path, target_id: str) -> dict:
+    """A bundled target's data (with `inherits` applied), looked up by its id."""
+    raw = {p.stem: (p, _read_yaml(p)) for p in sorted((Path(content_dir) / "versions").glob("*.yaml"))}
+    for stem, (_, d) in raw.items():
+        if d.get("id") == target_id:
+            return _resolve(stem, raw)
+    raise ValueError(f"unknown target {target_id!r}")
+
+
+def validate_target(data: dict, name: str = "profile.yaml") -> VersionSpec:
+    """Build a spec from one complete target mapping (no `inherits`), raising ValueError when it is invalid."""
+    path = Path(name)
+    return _build_spec(path.stem, path, {path.stem: (path, data)}, require_id=True)
+
+
 def load_versions(content_dir: Path, override: Path | None = None,
-                  errors: list[str] | None = None) -> list[VersionSpec]:
+                  errors: list[str] | None = None, profiles: Path | None = None) -> list[VersionSpec]:
     """Load targets. A broken file in `override` falls back to the bundled file with the same stem (or is
-    ignored when none exists) and is appended to `errors`; a broken bundled file is a developer error and raises."""
+    ignored when none exists) and is appended to `errors`; a broken bundled file is a developer error and raises.
+    `profiles`: a folder of environment profiles (env_*.yaml, written by Connect SIEM), added as extra targets;
+    a broken one is ignored and reported in `errors`."""
     bundled: dict[str, tuple[Path, dict]] = {}
     for path in sorted((Path(content_dir) / "versions").glob("*.yaml")):
         bundled[path.stem] = (path, _read_yaml(path))
@@ -190,6 +207,15 @@ def load_versions(content_dir: Path, override: Path | None = None,
                 overrides[path.stem] = (path, _read_yaml(path))
             except Exception as e:
                 errors.append(f"versions/{path.name}: {_first_line(e)} (override ignored)")
+    if profiles is not None and Path(profiles).is_dir():
+        for path in sorted(Path(profiles).glob("env_*.yaml")):
+            try:
+                data = _read_yaml(path)
+                if data.get("inherits"):
+                    raise ValueError("an environment profile cannot use inherits")
+                overrides[path.stem] = (path, data)
+            except Exception as e:
+                errors.append(f"siem-profiles/{path.name}: {_first_line(e)} (profile ignored)")
     for stem in list(overrides):
         if stem in bundled and _is_partial(overrides[stem][1]):
             try:

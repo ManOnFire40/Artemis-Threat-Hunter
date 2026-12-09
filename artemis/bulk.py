@@ -90,7 +90,9 @@ class Context:
             content_dir, override = resource_path("content"), override_dir() if override is None else override
         content = Path(content_dir)
         vocabulary, kinds = load_vocabulary(content)
-        targets = {v.id: v.label for v in load_versions(content, override)}
+        from artemis.siem import PROFILE_DIR
+        profiles = Path(data_dir) / PROFILE_DIR if data_dir is not None else None
+        targets = {v.id: v.label for v in load_versions(content, override, profiles=profiles)}
         kmap_path = content / "yara_attack_map.yaml"
         kmap = load_keyword_map(kmap_path) if kmap_path.is_file() else {}
         bundle = content / "sigma_bundle.json"

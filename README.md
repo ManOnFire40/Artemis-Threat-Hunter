@@ -23,6 +23,9 @@ dialect, with notes on false positives and what is not available.
 
 ## What's new
 
+- **Connect SIEM.** Point Artemis at your own Splunk, QRadar or Elastic and it
+  builds every hunt for *your* environment: your indexes, sourcetypes, log
+  source types or datasets, and your field names. See "Connect SIEM" below.
 - **KEDR Expert 8.0 (on-prem).** Now a supported `docs-only` platform with SQL
   queries for the 8.0 event model. The 8.0 help names no `EventType` values, so
   until you add them (see "KEDR Expert 8.0" below) its cards say
@@ -277,6 +280,37 @@ The export never includes the path of your local data folder.
 With a full bundle (built by `build_windows.bat`) that file can be large
 (the curated-only export measured about 3.6 MB; Sigma adds every converted rule for
 every platform), so it opens more slowly.
+
+## Connect SIEM
+
+Settings (gear) > **Connect SIEM…** reads where your Windows, Sysmon and
+PowerShell events live and what their fields are called, then saves an
+*environment*: a new platform in the menu (e.g. `Production (SPL)`, status
+`your SIEM`) whose queries are ready to paste and run. Discovery only reads;
+nothing in your SIEM is changed.
+
+| SIEM | Live (read-only token) | Offline import |
+|---|---|---|
+| Splunk | REST API (port 8089), authentication token of a user whose role can search the Windows indexes. Runs one search: `stats count dc(*) AS * by index sourcetype source EventCode` over a sample | Run the search Artemis shows, Export > CSV, import the CSV |
+| QRadar | Authorized service token with a read-only profile. Reads `GET /api/ariel/databases/events` (property names) and runs one AQL count per log source type and Event ID | Save that API response (`/api_doc`) as JSON and export the AQL result as CSV; import both |
+| Elastic | Elasticsearch API key with `read` + `view_index_metadata`. Reads `_field_caps` (fields that hold data) and one `_search` with aggregations (`size: 0`) | Run the two Dev Tools requests Artemis shows, save both responses, import them |
+
+The token is used for that connection only: it is never written to disk or kept
+after the window closes. TLS certificates are checked by default; choose your
+CA file for a private CA, or untick the check for a lab server.
+
+**Review the mapping.** For each event type Artemis proposes the source that
+holds it (`Found`), the Sysmon/PowerShell source when the sample just had no
+such event (`Not in sample`), or `Not collected`. Each Artemis field gets the
+name your SIEM uses: kept from the shipped target when it exists, otherwise
+matched from known Sysmon, Windows, Splunk CIM, ECS and QRadar names
+(`content/siem_discovery.yaml`). Change any of them, `Preview` the filters and
+save. A field or event type you mark as not collected makes those hunts say so
+instead of returning a query that matches nothing.
+
+Environments are stored as ordinary target files in the data folder
+(`siem-profiles/env_*.yaml`, with the discovery result, so you can reopen and
+edit them without reconnecting). Re-run Connect SIEM when your sources change.
 
 ## Query dialects
 
