@@ -1,4 +1,4 @@
-"""Render a detection AST into Kaspersky EDR / KATA / KEDR Expert 8.0 and SIEM query dialects."""
+"""Render a detection AST into Kaspersky EDR / KATA / KEDR Expert 8.0, SIEM and EDR/XDR (CrowdStrike, Cortex) dialects."""
 import re
 
 from artemis.detection_ast import And, Cond, Or, count_leaves, normalize
@@ -212,9 +212,92 @@ def kedr8_event_filter(values):
     return f"EventType IN ({', '.join(_ch_literal(x) for x in values)})"
 
 
+# --- CrowdStrike Falcon: CrowdStrike Query Language (CQL, the LogScale/Humio syntax of Advanced Event Search) ---
+
+_REGEX_META = set("\\^$.|?*+()[]{}/\"")  # " too: harmless in a regex, safe in the query bar
+# Falcon stores these paths as \Device\HarddiskVolumeN\... rather than C:\..., so a leading drive letter is
+# rendered as "drive letter or device volume" (an exact alternative, not a widening of the value).
+FALCON_DEVICE_PATH_FIELDS = {"ImageFileName", "TargetFileName", "TargetImageFileName"}
+_DRIVE = re.compile(r"^[A-Za-z]:\\")
+_FALCON_DRIVE_RE = r"(?:[a-z]:|\\Device\\HarddiskVolume\d+)"
+
+
+def _regex_escape(text: str) -> str:
+    """Escape regex metacharacters and the `/` that closes a CQL regex literal."""
+    return "".join("\\" + ch if ch in _REGEX_META else ch for ch in text)
+
+
+# Falcon fields holding a file name without its path. A path suffix '\\x.exe' (endswith) is the exact name 'x.exe'
+# there; any other value with a backslash cannot be matched against a bare name and is refused, never widened.
+FALCON_BASENAME_FIELDS = {"ParentBaseFileName", "ContextBaseFileName"}
+
+
+def _cql_leaf(field, cond):
+    if "\n" in cond.value or "\r" in cond.value:
+        raise RenderError("value cannot be expressed in a CQL regex (line break)")
+    if field in FALCON_BASENAME_FIELDS and "\\" in cond.value:
+        name = cond.value[1:]
+        if cond.op != "endswith" or not cond.value.startswith("\\") or not name or "\\" in name:
+            raise RenderError(f"value cannot be expressed on {field} (file name only, no path)")
+        cond = Cond(cond.field, "eq", name, cond.negate)
+    if field in FALCON_DEVICE_PATH_FIELDS and _DRIVE.match(cond.value):
+        v = _FALCON_DRIVE_RE + _regex_escape(cond.value[2:])
+    else:
+        v = _regex_escape(cond.value)
+    pattern = {"eq": f"^{v}$", "contains": v, "startswith": f"^{v}", "endswith": f"{v}$"}[cond.op]
+    return f"{'not ' if cond.negate else ''}{field}=/{pattern}/i"
+
+
+def render_cql(node, field_map):
+    """CrowdStrike Falcon CQL (LogScale syntax). Plain `field=value` is case-sensitive in CQL, so every condition
+    is a case-insensitive regex literal: eq -> /^x$/i, contains -> /x/i, startswith -> /^x/i, endswith -> /x$/i.
+    Regex metacharacters and `/` are escaped, so values are matched literally; negation is `not field=/x/i`.
+    CQL binds OR tighter than AND; the renderer always parenthesizes mixed nesting, so precedence never matters."""
+    return _render(normalize(node), field_map, _cql_leaf, " and ", " or ")
+
+
+# --- Palo Alto Cortex XDR: XQL ---
+
+# Integer columns in xdr_data: compared as numbers, never as strings.
+XQL_INT_FIELDS = {"action_remote_port", "action_local_port", "action_evtlog_event_id"}
+
+
+def _xql_str(text: str) -> str:
+    """XQL string literal. In "..." a backslash is a plain character (only \\" is an escape), so a value without
+    a double quote and not ending in a backslash is written as is. Otherwise a triple-quoted string is used,
+    where escapes are processed: \\ -> \\\\ and " -> \\"."""
+    if '"' not in text and not text.endswith("\\"):
+        return f'"{text}"'
+    return '"""' + text.replace("\\", "\\\\").replace('"', '\\"') + '"""'
+
+
+def _xql_leaf(field, cond):
+    if field in XQL_INT_FIELDS:
+        if cond.op != "eq" or not cond.value.isdigit():
+            raise RenderError(f"value cannot be expressed on the numeric XQL field {field}")
+        return f"{field} {'!=' if cond.negate else '='} {cond.value}"
+    if "*" in cond.value:
+        raise RenderError("value contains * (wildcard in XQL)")
+    if cond.op == "eq":
+        return f"{field} {'!=' if cond.negate else '='} {_xql_str(cond.value)}"
+    if cond.op == "contains":
+        return f"{field} {'not contains' if cond.negate else 'contains'} {_xql_str(cond.value)}"
+    pattern = f"{cond.value}*" if cond.op == "startswith" else f"*{cond.value}"
+    return f"{field} {'not in' if cond.negate else 'in'} ({_xql_str(pattern)})"
+
+
+def render_xql(node, field_map):
+    """Palo Alto Cortex XDR XQL `filter` conditions. Case-insensitivity comes from the target's
+    `config case_sensitive = false` stage. eq -> `=`, contains -> `contains`, startswith/endswith -> `in ("x*")` /
+    `in ("*x")` (XQL's documented wildcard form); negation uses `!=`, `not contains`, `not in`.
+    A literal * is refused (it would be a wildcard); integer columns take whole numbers only."""
+    return _render(normalize(node), field_map, _xql_leaf, " and ", " or ")
+
+
 DIALECTS = {"kata7": render_kata7, "kata_legacy": render_kata_legacy,
             "spl": render_spl, "aql": render_aql, "elastic_kql": render_elastic_kql,
-            "eql": render_eql, "esql": render_esql, "kedr8": render_kedr8}
+            "eql": render_eql, "esql": render_esql, "kedr8": render_kedr8,
+            "cql": render_cql, "xql": render_xql}
 
 # Dialects whose targets build their event filter from `event_types` values (Kaspersky targets with a template).
 EVENT_FILTERS = {"kedr8": kedr8_event_filter}

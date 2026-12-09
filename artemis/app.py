@@ -159,7 +159,7 @@ class Api:
 
     def get_technique_sigma(self, technique_id: str) -> "list[dict] | dict":
         """Sigma rules filed under a technique for its Sigma section (CardStore.sigma): mine, then SigmaHQ,
-        then generated; each with text, conversion for all 12 targets, mapping and the rest."""
+        then generated; each with text, conversion for every target, mapping and the rest."""
         try:
             if not isinstance(technique_id, str) or not technique_id:
                 raise ValueError("technique_id is required")

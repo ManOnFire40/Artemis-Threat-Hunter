@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>ATT&amp;CK technique in, hunting query out.</b><br>
-  Kaspersky KATA/KEDR · QRadar · Splunk · Elastic · Sigma · YARA
+  Kaspersky KATA/KEDR · QRadar · Splunk · Elastic · CrowdStrike · Cortex XDR · Sigma · YARA
 </p>
 
 <p align="center">
@@ -17,12 +17,18 @@
 </p>
 
 Turns MITRE ATT&CK techniques into hunting queries for Kaspersky EDR (KATA) and
-for the SIEMs QRadar (AQL), Splunk (SPL) and Elastic (KQL, EQL and ES|QL). Pick
+for the SIEMs QRadar (AQL), Splunk (SPL) and Elastic (KQL, EQL and ES|QL), and
+for the EDR/XDR platforms CrowdStrike Falcon (CQL) and Palo Alto Cortex XDR (XQL). Pick
 a technique and a platform; Artemis shows ready-to-paste queries in the right
 dialect, with notes on false positives and what is not available.
 
 ## What's new
 
+- **CrowdStrike Falcon and Cortex XDR.** A new `EDR / XDR` group in the platform
+  menu renders hunting queries in CrowdStrike Query Language (CQL, the LogScale
+  syntax of Falcon Advanced Event Search / Next-Gen SIEM) and in Cortex XDR XQL.
+  Sigma rules convert to both as well (curated, SigmaHQ, generated and your own),
+  and "Build once" hunts compile to them. Both ship `docs-only`.
 - **KEDR Expert 8.0 (on-prem).** Now a supported `docs-only` platform with SQL
   queries for the 8.0 event model. The 8.0 help names no `EventType` values, so
   until you add them (see "KEDR Expert 8.0" below) its cards say
@@ -39,7 +45,7 @@ dialect, with notes on false positives and what is not available.
 - **My hunts.** Add your own hunts (paste a query or build one from fields),
   keep them next to the built-in cards and share them as one file.
 - **Sigma per technique.** Every technique can show Sigma rules from three
-  sources, with a conversion strip for all 12 platforms, plus Add/Edit Sigma
+  sources, with a conversion strip for all 14 platforms, plus Add/Edit Sigma
   for your own.
 - **Rules tab.** One list of every YARA and Sigma rule, with filters and
   multi-select download.
@@ -56,11 +62,14 @@ dialect, with notes on false positives and what is not available.
 | Splunk (SPL) | Sysmon through the Splunk Add-on for Sysmon |
 | Elastic (KQL, EQL, ES\|QL) | Elastic Agent or Winlogbeat, ECS fields |
 | QRadar (AQL) | Sysmon through WinCollect with the Microsoft Windows Security Event Log DSM |
+| CrowdStrike Falcon (CQL) | Falcon sensor telemetry (`#event_simpleName` events) in Advanced Event Search |
+| Cortex XDR (XQL) | Cortex XDR agent data in the `xdr_data` dataset |
 
 If your data differs, copy the shipped target file under the same name into
 `content\versions\` beside `Artemis.exe` and edit it; overrides match by file
 name. The files are `splunk_sysmon.yaml`, `qradar_wincollect.yaml`,
-`elastic_kql.yaml`, `elastic_eql.yaml`, `elastic_esql.yaml`, the shared Elastic
+`elastic_kql.yaml`, `elastic_eql.yaml`, `elastic_esql.yaml`, `crowdstrike_falcon.yaml`,
+`cortex_xdr_xql.yaml`, the shared Elastic
 field map `elastic_ecs_fields.yaml` and `kata_7_1.yaml` (also `kata_7_0`, `kata_6_1`, `kata_6_0`, `kata_5_1`,
 `kata_5_0`, `kedr_8_0`). Typical edits:
 
@@ -147,8 +156,8 @@ Technique pages have a Sigma section under YARA. Each rule shows its source:
 
 Each card shows level, status, author, licence and how it was mapped to the
 technique, the highlighted rule text with Copy and Download .yml (bytes exactly
-as stored), and a strip of 12 dots, one per platform (Kaspersky versions and
-SIEMs). A dot says whether the rule converts to a query there; hover or read the
+as stored), and a strip of 14 dots, one per platform (Kaspersky versions,
+SIEMs and EDR/XDR). A dot says whether the rule converts to a query there; hover or read the
 reason when it does not.
 
 **Empty states.** A technique without a Sigma rule says why: `Sigma doesn't
@@ -158,7 +167,7 @@ macOS and cloud rules come with later phases`, or `No Sigma rules yet`.
 **Add / Edit Sigma.** `Add Sigma` on a technique (or in the Rules tab) opens an
 editor: paste the rule, pick the techniques, and a live preview shows parse
 errors with line numbers, any technique id that is not in the ATT&CK catalog,
-and the conversion for all 12 platforms plus the query for the platform in the
+and the conversion for all 14 platforms plus the query for the platform in the
 header. **The technique list you choose is authoritative:** it is what the rule
 is filed under, whatever its `attack.t...` tags say (the tags only pre-fill the
 list). If the rule id is already yours you choose Replace, Keep both or Cancel.
@@ -286,6 +295,19 @@ every platform), so it opens more slowly.
   case-insensitive `ILIKE` with `%` wildcards. Escaping follows ClickHouse rules
   (KEDR Expert 8.0 runs on OSMP/KUMA): a backslash in a value is written `\\\\`,
   `%` as `\\%`, `_` as `\\_` and `'` as `\'`. Check one query in your console.
+- CrowdStrike Falcon (CQL): `#event_simpleName=<event> event_platform=Win (<conditions>) | table(...)`.
+  Plain `field=value` is case-sensitive in CQL, so every condition is a
+  case-insensitive regex such as `CommandLine=/\/create/i` (anchored with `^`/`$`
+  for equals, starts with and ends with; regex characters and `/` escaped). A
+  leading `C:\` also matches Falcon's `\Device\HarddiskVolumeN\` paths. Falcon
+  has only the parent's file name (`ParentBaseFileName`), so a parent "ends with
+  `\winword.exe`" becomes `ParentBaseFileName=/^winword\.exe$/i`; other parent path
+  or parent command line matches show as not available. This is the current
+  LogScale-based CQL, not the legacy Splunk-based Falcon Event Search.
+- Cortex XDR (XQL): `config case_sensitive = false | dataset = xdr_data | filter <event filter> and (<conditions>) | fields ...`,
+  with `=`, `contains`, and `in ("x*")` / `in ("*x")` for starts/ends with. A
+  value containing `*` is refused (it would be a wildcard). On process start the
+  new process is `action_process_*` and the parent `actor_process_*`.
 
 ### Version support
 
@@ -294,6 +316,7 @@ every platform), so it opens more slowly.
 | KATA 7.1, 7.0, 6.1, 6.0, 5.1, 5.0 | docs-only | Some `EventType` values unverified (cards say so) |
 | KEDR Expert 8.0 (on-prem) | docs-only | No `EventType` value in the 8.0 help: every event kind is "not collected" until you add the values |
 | QRadar, Splunk, Elastic (KQL, EQL, ES\|QL) | docs-only | See "Assumed data per SIEM" |
+| CrowdStrike Falcon (CQL), Cortex XDR (XQL) | docs-only | Windows event logs are not mapped on Falcon; process access, injection, WMI and pipe hunts are not mapped on either |
 
 ### KEDR Expert 8.0: add the event type values
 

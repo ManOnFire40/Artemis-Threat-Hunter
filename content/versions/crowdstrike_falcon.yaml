@@ -1,0 +1,72 @@
+id: crowdstrike_cql
+label: "CrowdStrike Falcon (CQL)"
+order: 1
+group: edr
+dialect: cql
+status: docs-only
+supported: true
+unsupported_message: null
+query_template: >-
+  {event_filter} {conditions} | table([@timestamp, aid, ComputerName, UserName, ImageFileName, CommandLine], limit=1000)
+event_filters:
+  process_start: '#event_simpleName=/^(ProcessRollup2|SyntheticProcessRollup2)$/ event_platform=Win'
+  file_change: '#event_simpleName=/FileWritten$/ event_platform=Win'
+  registry: '#event_simpleName=/^(AsepValueUpdate|RegGenericValueUpdate|RegSystemConfigValueUpdate)$/ event_platform=Win'
+  network: '#event_simpleName=NetworkConnectIP4 event_platform=Win'
+  dns: '#event_simpleName=DnsRequest event_platform=Win'
+  script_scan: '#event_simpleName=ScriptControlScanTelemetry event_platform=Win'
+  console_input: '#event_simpleName=CommandHistory event_platform=Win'
+  winlog: null
+  process_access: null
+  injection: null
+  wmi: null
+  pipe: null
+event_types: {}
+fields:
+  host.name: ComputerName
+  file.name: FileName
+  file.path: TargetFileName
+  file.full_name: TargetFileName
+  registry.key: RegObjectName
+  registry.value_name: RegValueName
+  registry.value: RegStringValue
+  net.remote_ip: RemoteAddressIP4
+  net.remote_port: RemotePort
+  dns.query: DomainName
+  script.content: ScriptContent
+  console.input: CommandHistory
+field_overrides:
+  # Only process events carry the process image and command line. File, registry, network and DNS events
+  # reference their process by ContextProcessId (network/DNS also by ContextBaseFileName, a base name only),
+  # so process.image is unmapped on file/registry: an endswith '\x.exe' on a base name would never match.
+  process_start:
+    user.name: UserName
+    process.name: FileName
+    process.image: ImageFileName
+    actor.image: ImageFileName
+    process.command_line: CommandLine
+    # The parent's full path is not in ProcessRollup2; its file name is. endswith '\\x.exe' renders as the exact
+    # name, other path values are refused (see dialects.FALCON_BASENAME_FIELDS).
+    parent.image: ParentBaseFileName
+  network:
+    process.name: ContextBaseFileName
+    process.image: ContextBaseFileName
+    actor.image: ContextBaseFileName
+  dns:
+    process.name: ContextBaseFileName
+    process.image: ContextBaseFileName
+    actor.image: ContextBaseFileName
+caveats:
+  - "CrowdStrike Query Language (CQL, LogScale syntax) for Falcon Advanced Event Search / Next-Gen SIEM, not the legacy Splunk-based Event Search."
+  - "Every condition is a case-insensitive regex (/.../i) because plain field=value is case-sensitive in CQL. A leading drive letter (C:\\) also matches Falcon's \\Device\\HarddiskVolumeN\\ form on ImageFileName and TargetFileName."
+  - "ProcessRollup2 has no parent full path or parent command line, only ParentBaseFileName: a parent 'ends with \\x.exe' becomes ParentBaseFileName=/^x\\.exe$/i, other parent path matches and the parent command line are not available. Network and DNS events likewise only carry ContextBaseFileName."
+sources:
+  - https://library.humio.com/crowdstrike-query-language/syntax-operators.html
+  - https://library.humio.com/kb/kb-regular-expressions.html
+  - https://library.humio.com/integrations/integrations-crowdstrike-fltr-tutorial-crowdstrike-fltr-tutorial.html
+  - https://github.com/SigmaHQ/pySigma-pipeline-crowdstrike
+notes:
+  - "CONFIRMED (CQL operators page): space-separated terms are implicitly ANDed; NOT binds tightest, then OR, then AND (OR binds closer than AND). Regexes are not anchored unless ^ / $ are added."
+  - "CONFIRMED (pySigma CrowdStrike backend, logscale.py): renders contains/startswith/endswith as field=/regex/i and escapes * $ ^ . | ? ( ) [ ] + / { } and backslash; ProcessRollup2/SyntheticProcessRollup2 for process creation, DnsRequest (DomainName), NetworkConnectIP4 (RemoteAddressIP4, RemotePort), ScriptControlScanTelemetry/CommandHistory for PowerShell, ParentImage only as ParentBaseFileName; drive letters replaced by \\Device\\HarddiskVolume? on ImageFileName."
+  - "UNVERIFIED: the *FileWritten event family (TargetFileName), registry events AsepValueUpdate/RegGenericValueUpdate/RegSystemConfigValueUpdate (RegObjectName, RegValueName, RegStringValue), ScriptContent on ScriptControlScanTelemetry and FileName on ProcessRollup2 follow the Falcon event data dictionary as commonly used in Advanced Event Search; check them in your tenant's Events Data Dictionary."
+  - "Not mapped on purpose: winlog (Falcon does not collect Windows event logs without a separate log collector), process_access, injection, wmi and pipe (no Sysmon-equivalent event with the same fields), parent.image and parent.command_line (see caveats), registry.path, net.url, access.*, injection.dll_name."

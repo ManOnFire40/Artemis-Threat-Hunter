@@ -48,13 +48,14 @@ def test_every_detection_renders_on_kata_7_1_and_6_0():
 # A renderer may refuse a value it cannot express safely (no query is emitted); anything else is a bug.
 REFUSALS = ("not collected", "wildcard in AQL LIKE", "wildcard", "cannot be expressed", "quote character")
 SIEM_IDS = ["qradar_aql", "splunk_spl", "elastic_kql", "elastic_eql", "elastic_esql"]
+EDR_IDS = ["crowdstrike_cql", "cortex_xql"]
 
 
 def test_every_detection_renders_or_not_collected_on_all_siem_targets():
     techs, _ = _load()
     for tech in techs:
         for d in tech.detections:
-            for vid in SIEM_IDS:
+            for vid in SIEM_IDS + EDR_IDS:
                 c = compile_card(d, tech.id, versions[vid])
                 assert c.query or any(r in c.unavailable_reason for r in REFUSALS), (tech.id, d.title, vid, c.unavailable_reason)
                 assert bool(c.query) != bool(c.unavailable_reason)
@@ -63,7 +64,7 @@ def test_every_detection_renders_or_not_collected_on_all_siem_targets():
 def test_siem_coverage_floor():
     """Process-start detections must actually render on every SIEM (not just be 'not collected')."""
     techs, _ = _load()
-    for vid in SIEM_IDS:
+    for vid in SIEM_IDS + EDR_IDS:
         rendered = [c for t in techs for d in t.detections if d.event == "process_start"
                     for c in [compile_card(d, t.id, versions[vid])] if c.query]
         total = sum(1 for t in techs for d in t.detections if d.event == "process_start")

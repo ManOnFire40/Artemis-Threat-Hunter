@@ -1,4 +1,4 @@
-"""Load target specs (KATA, KEDR Expert 8.0, SIEMs) and the generic vocabulary from content/."""
+"""Load target specs (KATA, KEDR Expert 8.0, SIEMs, EDR/XDR) and the generic vocabulary from content/."""
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -50,6 +50,10 @@ def _resolve(name: str, raw: dict[str, tuple[Path, dict]], seen: tuple[str, ...]
     return merged
 
 
+# Platform groups in menu order. SIEM and EDR/XDR targets are templated: `<event filter>` + `(<conditions>)`.
+GROUPS = ("kaspersky", "siem", "edr")
+TEMPLATED_GROUPS = ("siem", "edr")
+
 _REQUIRED = ("id", "label", "order", "status", "supported")
 
 
@@ -71,8 +75,8 @@ def _build_spec(stem: str, path: Path, raw: dict[str, tuple[Path, dict]],
     if dialect is not None and dialect not in DIALECTS:
         raise ValueError(f"{path.name}: unknown dialect {dialect!r}")
     group = d.get("group", "kaspersky")
-    if group not in ("kaspersky", "siem"):
-        raise ValueError(f"{path.name}: group must be 'kaspersky' or 'siem', got {group!r}")
+    if group not in GROUPS:
+        raise ValueError(f"{path.name}: group must be one of {', '.join(map(repr, GROUPS))}, got {group!r}")
     event_filters = d.get("event_filters") or {}
     query_template = d.get("query_template")
     if not isinstance(event_filters, dict):
@@ -82,9 +86,10 @@ def _build_spec(stem: str, path: Path, raw: dict[str, tuple[Path, dict]],
     for key in ("fields", "field_overrides", "event_types"):
         if not isinstance(d.get(key) or {}, dict):
             raise ValueError(f"{path.name}: {key} must be a mapping")
-    if group == "siem" and (not event_filters or not query_template):
+    templated = group in TEMPLATED_GROUPS
+    if templated and (not event_filters or not query_template):
         raise ValueError(f"{path.name}: SIEM target needs event_filters and query_template")
-    if group == "siem" and not all(p in query_template for p in ("{event_filter}", "{conditions}")):
+    if templated and not all(p in query_template for p in ("{event_filter}", "{conditions}")):
         raise ValueError(f"{path.name}: SIEM query_template must contain {{event_filter}} and {{conditions}}")
     unmapped_reason = d.get("unmapped_reason")
     if unmapped_reason is not None and not isinstance(unmapped_reason, str):
@@ -227,7 +232,7 @@ def load_versions(content_dir: Path, override: Path | None = None,
             else:
                 del raw[n]
             del overrides[n]
-    return sorted(by_id.values(), key=lambda s: (0 if s.group == "kaspersky" else 1, s.order))
+    return sorted(by_id.values(), key=lambda s: (GROUPS.index(s.group), s.order))
 
 
 def _chain(stem: str, raw: dict[str, tuple[Path, dict]]) -> list[str]:
