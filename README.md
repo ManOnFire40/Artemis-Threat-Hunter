@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>ATT&amp;CK technique in, hunting query out.</b><br>
-  Kaspersky KATA/KEDR · QRadar · Splunk · Elastic · CrowdStrike · Cortex XDR · Sigma · YARA
+  Kaspersky KATA/KEDR · QRadar · Splunk · Elastic · CrowdStrike · Cortex XDR · SentinelOne · Sigma · YARA
 </p>
 
 <p align="center">
@@ -18,7 +18,8 @@
 
 Turns MITRE ATT&CK techniques into hunting queries for Kaspersky EDR (KATA) and
 for the SIEMs QRadar (AQL), Splunk (SPL) and Elastic (KQL, EQL and ES|QL), and
-for the EDR/XDR platforms CrowdStrike Falcon (CQL) and Palo Alto Cortex XDR (XQL). Pick
+for the EDR/XDR platforms CrowdStrike Falcon (CQL), Palo Alto Cortex XDR (XQL) and
+SentinelOne Singularity (S1QL). Pick
 a technique and a platform; Artemis shows ready-to-paste queries in the right
 dialect, with notes on false positives and what is not available.
 
@@ -27,6 +28,10 @@ dialect, with notes on false positives and what is not available.
 - **Connect SIEM.** Point Artemis at your own Splunk, QRadar or Elastic and it
   builds every hunt for *your* environment: your indexes, sourcetypes, log
   source types or datasets, and your field names. See "Connect SIEM" below.
+- **SentinelOne.** The `EDR / XDR` group also renders S1QL 2.0, the query
+  language of Singularity Deep Visibility / Event Search on the Singularity Data
+  Lake (dotted fields such as `tgt.process.cmdline`, not the retired S1QL 1.0
+  names). Sigma rules and "Build once" hunts convert to it. Ships `docs-only`.
 - **CrowdStrike Falcon and Cortex XDR.** A new `EDR / XDR` group in the platform
   menu renders hunting queries in CrowdStrike Query Language (CQL, the LogScale
   syntax of Falcon Advanced Event Search / Next-Gen SIEM) and in Cortex XDR XQL.
@@ -67,6 +72,7 @@ dialect, with notes on false positives and what is not available.
 | QRadar (AQL) | Sysmon through WinCollect with the Microsoft Windows Security Event Log DSM |
 | CrowdStrike Falcon (CQL) | Falcon sensor telemetry (`#event_simpleName` events) in Advanced Event Search |
 | Cortex XDR (XQL) | Cortex XDR agent data in the `xdr_data` dataset |
+| SentinelOne (S1QL) | Singularity agent telemetry in Deep Visibility / Event Search (`endpoint.os == "windows"`) |
 
 If your data differs, copy the shipped target file under the same name into
 `content\versions\` beside `Artemis.exe` and edit it; overrides match by file
@@ -342,6 +348,12 @@ edit them without reconnecting). Re-run Connect SIEM when your sources change.
   with `=`, `contains`, and `in ("x*")` / `in ("*x")` for starts/ends with. A
   value containing `*` is refused (it would be a wildcard). On process start the
   new process is `action_process_*` and the parent `actor_process_*`.
+- SentinelOne (S1QL 2.0): `endpoint.os == "windows" AND <event filter> AND (<conditions>)`,
+  every match case-insensitive: `in:anycase ("x")` for equals, `contains:anycase "x"`,
+  and `matches "(?i)^x"` / `matches "(?i)x$"` (regex-escaped) for starts/ends with.
+  On process creation the new process is `tgt.process.*` and the parent `src.process.*`;
+  on other events the acting process is `src.process.*`. Unconfirmed event types
+  and fields are listed as UNVERIFIED in `content/versions/sentinelone_s1ql.yaml`.
 
 ### Version support
 
@@ -350,7 +362,7 @@ edit them without reconnecting). Re-run Connect SIEM when your sources change.
 | KATA 7.1, 7.0, 6.1, 6.0, 5.1, 5.0 | docs-only | Some `EventType` values unverified (cards say so) |
 | KEDR Expert 8.0 (on-prem) | docs-only | No `EventType` value in the 8.0 help: every event kind is "not collected" until you add the values |
 | QRadar, Splunk, Elastic (KQL, EQL, ES\|QL) | docs-only | See "Assumed data per SIEM" |
-| CrowdStrike Falcon (CQL), Cortex XDR (XQL) | docs-only | Windows event logs are not mapped on Falcon; process access, injection, WMI and pipe hunts are not mapped on either |
+| CrowdStrike Falcon (CQL), Cortex XDR (XQL), SentinelOne (S1QL) | docs-only | Windows event logs are not mapped on Falcon; process access, injection, WMI and pipe hunts are not mapped on either |
 
 ### KEDR Expert 8.0: add the event type values
 

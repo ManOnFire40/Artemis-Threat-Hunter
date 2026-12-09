@@ -1,11 +1,11 @@
-"""CrowdStrike Falcon (CQL) and Cortex XDR (XQL): renderers, targets and Sigma conversion."""
+"""CrowdStrike Falcon (CQL), Cortex XDR (XQL) and SentinelOne (S1QL): renderers, targets and Sigma conversion."""
 from pathlib import Path
 
 import pytest
 
 from artemis.compiler import compile_card
 from artemis.detection_ast import And, Cond, Or
-from artemis.dialects import DIALECTS, RenderError, render_cql, render_xql
+from artemis.dialects import DIALECTS, RenderError, render_cql, render_s1ql, render_xql
 from artemis.sigma import import_sigma_folder
 from artemis.versions import load_versions, load_vocabulary
 
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 C = ROOT / "content"
 FIELDS, KINDS = load_vocabulary(C)
 V = {v.id: v for v in load_versions(C)}
-EDR_IDS = ["crowdstrike_cql", "cortex_xql"]
+EDR_IDS = ["crowdstrike_cql", "cortex_xql", "sentinelone_s1ql"]
 
 CM = {"process.image": "ImageFileName", "process.command_line": "CommandLine",
       "parent.image": "ParentBaseFileName", "net.remote_port": "RemotePort"}
@@ -115,9 +115,10 @@ def test_xql_grouping():
 # ---- targets ----
 
 def test_targets_load_last_in_edr_group():
-    assert list(V)[-2:] == EDR_IDS
+    assert list(V)[-3:] == EDR_IDS
     assert (V["crowdstrike_cql"].label, V["crowdstrike_cql"].dialect) == ("CrowdStrike Falcon (CQL)", "cql")
     assert (V["cortex_xql"].label, V["cortex_xql"].dialect) == ("Cortex XDR (XQL)", "xql")
+    assert (V["sentinelone_s1ql"].label, V["sentinelone_s1ql"].dialect) == ("SentinelOne (S1QL)", "s1ql")
     for vid in EDR_IDS:
         v = V[vid]
         assert (v.group, v.status, v.supported) == ("edr", "docs-only", True)
@@ -191,3 +192,62 @@ def test_sigma_preview_lists_edr_targets():
     assert res["conversion"]["crowdstrike_cql"] == {"ok": True, "reason": None}
     assert res["conversion"]["cortex_xql"] == {"ok": True, "reason": None}
     assert res["query"].startswith("config case_sensitive = false | dataset = xdr_data")
+
+
+# ---- SentinelOne S1QL 2.0 ----
+
+SM = {"process.image": "tgt.process.image.path", "process.command_line": "tgt.process.cmdline",
+      "net.remote_port": "dst.port.number"}
+
+
+def test_s1ql_registered():
+    assert DIALECTS["s1ql"] is render_s1ql
+
+
+@pytest.mark.parametrize("op,expected", [
+    ("eq", 'tgt.process.cmdline in:anycase ("a.b")'),
+    ("contains", 'tgt.process.cmdline contains:anycase "a.b"'),
+    ("startswith", 'tgt.process.cmdline matches "(?i)^a\\\\.b"'),
+    ("endswith", 'tgt.process.cmdline matches "(?i)a\\\\.b$"')])
+def test_s1ql_ops(op, expected):
+    assert render_s1ql(Cond("process.command_line", op, "a.b"), SM) == expected
+
+
+def test_s1ql_string_and_regex_escaping():
+    # A path suffix: regex escape (\\ and \.), then string escape (every backslash doubled again).
+    assert render_s1ql(Cond("process.image", "endswith", "\\cmd.exe"), SM) == \
+        'tgt.process.image.path matches "(?i)\\\\\\\\cmd\\\\.exe$"'
+    assert render_s1ql(Cond("process.image", "eq", 'C:\\a "b"'), SM) == \
+        'tgt.process.image.path in:anycase ("C:\\\\a \\"b\\"")'
+    assert render_s1ql(Cond("process.command_line", "contains", "*?"), SM) == \
+        'tgt.process.cmdline contains:anycase "*?"'  # no wildcards in contains: kept literally
+
+
+def test_s1ql_negation_nesting_and_numbers():
+    tree = And((Cond("process.image", "endswith", "x", True),
+                Or((Cond("net.remote_port", "eq", "3389"), Cond("process.command_line", "contains", "y")))))
+    assert render_s1ql(tree, SM) == ('NOT (tgt.process.image.path matches "(?i)x$") AND '
+                                     '(dst.port.number == 3389 OR tgt.process.cmdline contains:anycase "y")')
+    assert render_s1ql(Cond("net.remote_port", "eq", "3389", True), SM) == "dst.port.number != 3389"
+    with pytest.raises(RenderError, match="numeric"):
+        render_s1ql(Cond("net.remote_port", "contains", "33"), SM)
+    with pytest.raises(RenderError, match="line break"):
+        render_s1ql(Cond("process.command_line", "contains", "a\nb"), SM)
+
+
+def test_s1ql_target_process_start_uses_tgt_and_parent_src():
+    v = V["sentinelone_s1ql"]
+    det = And((Cond("process.image", "endswith", "\\powershell.exe"),
+               Cond("parent.image", "endswith", "\\winword.exe")))
+
+    class D:
+        event, ast, title, description, false_positives, source, sigma_id = \
+            "process_start", det, "t", "d", "f", "curated", None
+    card = compile_card(D(), "T1059.001", v)
+    assert card.query.startswith('endpoint.os == "windows" AND event.type == "Process Creation" AND (')
+    assert "tgt.process.image.path matches" in card.query and "src.process.image.path matches" in card.query
+    D.event = "file_change"
+    D.ast = Cond("process.image", "endswith", "\\powershell.exe")
+    assert "src.process.image.path matches" in compile_card(D(), "T1059.001", v).query  # the acting process
+    D.event = "winlog"
+    assert compile_card(D(), "T1059.001", v).unavailable_reason.startswith("not collected")

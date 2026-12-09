@@ -21,7 +21,7 @@ def test_base_payload():
     assert [v["id"] for v in p["versions"]] == [
         "kata_7_1", "kata_7_0", "kata_6_1", "kata_6_0", "kata_5_1", "kata_5_0", "kedr_8_0",
         "qradar_aql", "splunk_spl", "elastic_kql", "elastic_eql", "elastic_esql",
-        "crowdstrike_cql", "cortex_xql"]
+        "crowdstrike_cql", "cortex_xql", "sentinelone_s1ql"]
     assert set(p["versions"][0]) == {"id", "label", "status", "supported", "unsupported_message",
                                      "group", "caveats"}
     assert p["coverage"]["kedr_8_0"] == {}  # supported, but no 8.0 EventType value is documented yet (ruling K1)
@@ -101,7 +101,7 @@ def test_multi_tactic_counted_once_per_technique(tmp_path):
 def test_payload_has_no_cards_key_and_has_coverage_for_all_12_targets():
     p, _ = build_payload(CONTENT)
     assert "cards" not in p
-    assert len(p["coverage"]) == 14 and set(p["coverage"]) == {v["id"] for v in p["versions"]}
+    assert len(p["coverage"]) == 15 and set(p["coverage"]) == {v["id"] for v in p["versions"]}
     assert p["coverage"]["splunk_spl"]
     assert p["bundle"] is None
     assert all(n > 0 for per in p["coverage"].values() for c in per.values() for n in [c["curated"] + c["auto"]])

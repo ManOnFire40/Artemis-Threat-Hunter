@@ -1,4 +1,4 @@
-"""Render a detection AST into Kaspersky EDR / KATA / KEDR Expert 8.0, SIEM and EDR/XDR (CrowdStrike, Cortex) dialects."""
+"""Render a detection AST into Kaspersky EDR / KATA / KEDR Expert 8.0, SIEM and EDR/XDR (CrowdStrike, Cortex, SentinelOne) dialects."""
 import re
 
 from artemis.detection_ast import And, Cond, Or, count_leaves, normalize
@@ -294,10 +294,47 @@ def render_xql(node, field_map):
     return _render(normalize(node), field_map, _xql_leaf, " and ", " or ")
 
 
+# --- SentinelOne Singularity: S1QL 2.0 (Deep Visibility / Event Search on the Singularity Data Lake) ---
+
+# Number columns: compared as numbers (dst.port.number == 3389), never as strings.
+S1QL_INT_FIELDS = {"dst.port.number", "src.port.number"}
+_S1_REGEX_META = set("\\^$.|?*+()[]{}")
+
+
+def _s1_str(text: str) -> str:
+    """S1QL string literal: double-quoted, backslash and double quote escaped with a backslash."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _s1ql_leaf(field, cond):
+    if "\n" in cond.value or "\r" in cond.value:
+        raise RenderError("value cannot be expressed in S1QL (line break)")
+    if field in S1QL_INT_FIELDS:
+        if cond.op != "eq" or not cond.value.isdigit():
+            raise RenderError(f"value cannot be expressed on the numeric S1QL field {field}")
+        return f"{field} {'!=' if cond.negate else '=='} {cond.value}"
+    if cond.op == "eq":
+        text = f"{field} in:anycase ({_s1_str(cond.value)})"
+    elif cond.op == "contains":
+        text = f"{field} contains:anycase {_s1_str(cond.value)}"
+    else:
+        v = "".join("\\" + ch if ch in _S1_REGEX_META else ch for ch in cond.value)
+        text = f"{field} matches {_s1_str('(?i)' + ('^' + v if cond.op == 'startswith' else v + '$'))}"
+    return f"NOT ({text})" if cond.negate else text
+
+
+def render_s1ql(node, field_map):
+    """SentinelOne S1QL 2.0 conditions (dotted field names, e.g. tgt.process.cmdline). Every string match is
+    case-insensitive: eq -> `in:anycase ("x")`, contains -> `contains:anycase "x"`, startswith / endswith ->
+    `matches "(?i)^x"` / `matches "(?i)x$"` with regex metacharacters escaped, so the value is matched literally.
+    Strings are double-quoted with \\ and \" escapes; negation is NOT (...); number columns take whole numbers."""
+    return _render(normalize(node), field_map, _s1ql_leaf, " AND ", " OR ")
+
+
 DIALECTS = {"kata7": render_kata7, "kata_legacy": render_kata_legacy,
             "spl": render_spl, "aql": render_aql, "elastic_kql": render_elastic_kql,
             "eql": render_eql, "esql": render_esql, "kedr8": render_kedr8,
-            "cql": render_cql, "xql": render_xql}
+            "cql": render_cql, "xql": render_xql, "s1ql": render_s1ql}
 
 # Dialects whose targets build their event filter from `event_types` values (Kaspersky targets with a template).
 EVENT_FILTERS = {"kedr8": kedr8_event_filter}

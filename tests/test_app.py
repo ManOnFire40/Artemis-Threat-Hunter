@@ -406,7 +406,7 @@ def test_api_preview_sigma(mine_api):
     res = mine_api.preview_sigma(SG, None, "splunk_spl")
     assert res["errors"] == [] and "api-sigma-marker" in res["query"] and res["unavailable_reason"] is None
     assert res["conversion"]["splunk_spl"] == {"ok": True, "reason": None}
-    assert res["conversion"]["kedr_8_0"]["ok"] is False and len(res["conversion"]) == 14
+    assert res["conversion"]["kedr_8_0"]["ok"] is False and len(res["conversion"]) == 15
     bad = mine_api.preview_sigma("title: [unclosed\n", None, "splunk_spl")
     assert bad["errors"] and bad["errors"][0].startswith("line ") and bad["query"] is None
     skip = mine_api.preview_sigma(SG.replace("process_creation", "nope_category"), ["T1105"], "splunk_spl")
@@ -423,7 +423,7 @@ def test_api_list_and_get_rules(mine_api):
     assert res["total"] > 50 and len(res["items"]) == 5 and all(r["source"] == "generated" for r in res["items"])
     key = res["items"][0]["key"]
     full = mine_api.get_rule("sigma", key)["rule"]
-    assert full["text"] and len(full["conversion"]) == 14
+    assert full["text"] and len(full["conversion"]) == 15
     assert "error" in mine_api.get_rule("sigma", "nope")
     assert "error" in mine_api.list_rules("nope")
     assert "error" in mine_api.list_rules("sigma", "", {"level": "high"})
@@ -1223,7 +1223,7 @@ def test_api_get_technique_sigma_lists_rules_for_the_section(mine_api):
     assert rules[0]["source"] == "mine" and rules[0]["rule_id"] == saved["saved"]
     assert rules[0]["text"] == SG.replace("\n", "\r\n")      # byte-exact, CRLF kept
     assert {"generated"} <= {r["source"] for r in rules}
-    assert all(len(r["conversion"]) == 14 for r in rules)
+    assert all(len(r["conversion"]) == 15 for r in rules)
     assert mine_api.get_technique_sigma("T9999") == []
     assert "error" in Api(dialog=lambda k, n: None).get_technique_sigma(None)
 
