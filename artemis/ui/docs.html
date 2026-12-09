@@ -1,0 +1,335 @@
+<!-- Artemis documentation (the Docs tab). Plain HTML: every <section> with an h2 becomes a table-of-contents entry,
+     its h3 headings become sub-entries. Images under docs/ are inlined as data URIs by exporter.render_html, so the
+     tab works offline in the exe and in an exported HTML file. -->
+
+<section id="doc-start">
+  <h2>Getting started</h2>
+  <p class="doc-lead">Artemis Threat Hunter turns MITRE ATT&amp;CK techniques into hunting queries. Pick a technique,
+    pick a platform, copy the query and run it in your console. Everything is offline: Artemis never sends a query
+    anywhere, and it only connects to a server when you ask it to discover your own SIEM.</p>
+  <figure><img src="docs/overview.jpg" alt="The Techniques view: technique list on the left, queries for the selected technique on the right">
+    <figcaption>The Techniques view. The list on the left holds every ATT&amp;CK technique; the right side shows the
+      queries for the selected technique on the selected platform.</figcaption></figure>
+  <h3 id="doc-layout">The window at a glance</h3>
+  <ul>
+    <li><b>Header:</b> the <b>Techniques | Rules | Docs</b> switch, the <b>Platform</b> menu, the platform's status
+      (<span class="doc-pill doc-verified">verified</span>, <span class="doc-pill doc-docs">docs-only</span> or
+      <span class="doc-pill doc-env">your SIEM</span>), the <b>Settings</b> (gear) menu and <b>About</b>.</li>
+    <li><b>Technique list:</b> grouped by tactic, with a search box (<kbd>/</kbd>), filter chips and a count of
+      techniques that have queries on the current platform.</li>
+    <li><b>Detail:</b> the technique's queries, then its YARA and Sigma sections.</li>
+  </ul>
+  <h3 id="doc-first-hunt">Your first hunt in four steps</h3>
+  <ol>
+    <li>Open the <b>Platform</b> menu and choose your product and version (for example <i>KATA 7.1</i>,
+      <i>Splunk SIEM (SPL)</i> or <i>SentinelOne (S1QL)</i>).</li>
+    <li>Type a technique id or name in the search box, for example <code>T1059.001</code> or <code>PowerShell</code>.</li>
+    <li>Read the card: what it hunts, the false positives to expect and any notes for that platform.</li>
+    <li>Press <b>Copy</b> on a query (or <b>Copy all</b>) and paste it into your console.</li>
+  </ol>
+  <p class="doc-note">Queries are starting points for hunting, not tuned detections. Expect to adjust them for your
+    environment, or use <a href="#doc-siem">Connect SIEM</a> to build them for it.</p>
+</section>
+
+<section id="doc-platforms">
+  <h2>Platforms and query languages</h2>
+  <p>The Platform menu groups every target Artemis can write queries for. The badge shows the query language; the
+    right-hand status says how far the queries have been checked.</p>
+  <figure><img src="docs/platform-menu.jpg" alt="The Platform menu with the Kaspersky EDR, SIEM and EDR / XDR groups">
+    <figcaption>The Platform menu: Kaspersky EDR, SIEM (including environments you connected) and EDR / XDR, then the
+      Rules views.</figcaption></figure>
+  <table>
+    <thead><tr><th>Group</th><th>Platform</th><th>Language</th><th>Assumed data</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="3">Kaspersky EDR</td><td>KATA 7.1, 7.0</td><td>KATA 7 query (<code>==</code> with <code>*</code> wildcards)</td><td>KATA / KEDR Optimum and Expert telemetry</td></tr>
+      <tr><td>KATA 6.1, 6.0, 5.1, 5.0</td><td>Legacy (<code>CONTAINS</code>, <code>STARTS</code>, <code>ENDS</code>)</td><td>Same, older consoles</td></tr>
+      <tr><td>KEDR Expert 8.0 (on-prem)</td><td>SQL on the <code>events</code> table (<code>ILIKE</code>)</td><td>8.0 event model; needs your <code>EventType</code> values (see <a href="#doc-kedr8">KEDR Expert 8.0</a>)</td></tr>
+      <tr><td rowspan="3">SIEM</td><td>QRadar</td><td>AQL</td><td>Sysmon through WinCollect, Windows Security Event Log DSM</td></tr>
+      <tr><td>Splunk</td><td>SPL</td><td>Sysmon through the Splunk Add-on for Sysmon</td></tr>
+      <tr><td>Elastic</td><td>KQL, EQL and ES|QL</td><td>Elastic Agent or Winlogbeat, ECS fields</td></tr>
+      <tr><td rowspan="3">EDR / XDR</td><td>CrowdStrike Falcon</td><td>CQL (LogScale syntax, Advanced Event Search / Next-Gen SIEM)</td><td>Falcon sensor events (<code>#event_simpleName</code>)</td></tr>
+      <tr><td>Cortex XDR</td><td>XQL</td><td><code>xdr_data</code> dataset</td></tr>
+      <tr><td>SentinelOne</td><td>S1QL 2.0 (Deep Visibility / Event Search)</td><td>Singularity agent telemetry, <code>endpoint.os == "windows"</code></td></tr>
+    </tbody>
+  </table>
+  <h3 id="doc-status">What the status means</h3>
+  <ul>
+    <li><span class="doc-pill doc-verified">verified</span>: the queries were run on a real console of that version.</li>
+    <li><span class="doc-pill doc-docs">docs-only</span>: built from the vendor documentation and not yet run on a
+      console. Field names or event types that could not be confirmed are marked in the platform's notes and on
+      the cards.</li>
+    <li><span class="doc-pill doc-env">your SIEM</span>: an environment you connected with
+      <a href="#doc-siem">Connect SIEM</a>, built from your own indexes and field names.</li>
+  </ul>
+  <h3 id="doc-not-available">When a platform cannot run a hunt</h3>
+  <p>Artemis never widens a query or guesses a field. When a hunt cannot be expressed on a platform the card says
+    why instead of showing a query, for example <i>not collected: winlog events are not mapped</i>, <i>field
+    parent.command_line not collected on this platform</i>, <i>exceeds 25 conditions (KATA 7.x limit)</i> or
+    <i>value contains a literal *</i>.</p>
+  <h3 id="doc-edr">CrowdStrike, Cortex XDR and SentinelOne</h3>
+  <figure><img src="docs/edr-sentinelone.jpg" alt="Queries for SentinelOne S1QL">
+    <figcaption>A technique on SentinelOne (S1QL 2.0). The yellow box lists what to know before running the
+      queries on that platform.</figcaption></figure>
+  <ul>
+    <li><b>CrowdStrike Falcon (CQL):</b> every condition is a case-insensitive regex (<code>/…/i</code>); a drive
+      letter also matches Falcon's <code>\Device\HarddiskVolumeN\</code> paths. Process creation has only the
+      parent's file name, so parent path and parent command line hunts show as not available.</li>
+    <li><b>Cortex XDR (XQL):</b> <code>config case_sensitive = false | dataset = xdr_data | filter …</code>. On a
+      process start the new process is <code>action_process_*</code> and the parent <code>actor_process_*</code>.</li>
+    <li><b>SentinelOne (S1QL 2.0):</b> case-insensitive <code>in:anycase</code>, <code>contains:anycase</code> and
+      a <code>(?i)</code> regex for starts / ends with. On a process creation the new process is
+      <code>tgt.process.*</code> and the parent <code>src.process.*</code>. Paste the query in the Event Search bar.</li>
+  </ul>
+  <p>Windows event logs, process access, injection, WMI and named pipes are not mapped where the platform has no
+    matching event; those hunts say "not collected".</p>
+</section>
+
+<section id="doc-techniques">
+  <h2>Techniques and query cards</h2>
+  <figure><img src="docs/query-card.jpg" alt="A technique page with its query cards">
+    <figcaption>A technique page: the header with Add hunt, Copy all and Export hunt sheet, then one card per
+      query.</figcaption></figure>
+  <h3 id="doc-list">Finding a technique</h3>
+  <ul>
+    <li><b>Search</b> (<kbd>/</kbd>) matches technique ids and names. <kbd>↑</kbd> / <kbd>↓</kbd> move through the
+      list and <kbd>Enter</kbd> opens the technique.</li>
+    <li><b>Filter chips</b> show all techniques, those with queries, curated or your own hunts, those with YARA or
+      Sigma rules, or those with no query yet. Each chip shows its count for the current platform.</li>
+    <li>On a narrow window (under 1100 px) the list becomes a drawer: use the menu button at the top left.</li>
+  </ul>
+  <h3 id="doc-cards">Reading a card</h3>
+  <ul>
+    <li>The <b>label</b> says where the query comes from: <code>curated</code> (written for Artemis),
+      <code>auto</code> (converted from a SigmaHQ rule, with its status, level, author and id) or <code>mine</code>
+      (your own hunt).</li>
+    <li>The <b>query</b> is shown with syntax highlighting, its language badge and length; <b>Copy</b> copies it
+      exactly.</li>
+    <li><b>False positives</b> opens the benign activity the query may also match.</li>
+    <li>Platform notes (the yellow box above the cards) list what to check before running the queries.</li>
+  </ul>
+  <h3 id="doc-copy-all">Copy all and Export hunt sheet</h3>
+  <p><b>Copy all</b> copies every query of the technique on the current platform, separated by blank lines.
+    <b>Export hunt sheet</b> saves a Markdown sheet with the technique, each query, its description and false
+    positives, ready for a hunting ticket or a report.</p>
+</section>
+
+<section id="doc-siem">
+  <h2>Connect SIEM</h2>
+  <p class="doc-lead">Connect Artemis to your own Splunk, QRadar or Elastic. It discovers where your Windows,
+    Sysmon and PowerShell events live and what your fields are called, then builds every hunt for your environment.</p>
+  <p>Open it from <b>Settings (gear) › Connect SIEM…</b>. Discovery only reads: nothing in your SIEM is changed.</p>
+  <h3 id="doc-siem-live">Connect live with a read-only token</h3>
+  <figure><img src="docs/siem-connect.jpg" alt="The Connect SIEM window with the live connection form">
+    <figcaption>Choose the SIEM, enter the server address and a read-only token, then press Discover.</figcaption></figure>
+  <table>
+    <thead><tr><th>SIEM</th><th>Address</th><th>Token</th><th>What Artemis reads</th></tr></thead>
+    <tbody>
+      <tr><td>Splunk</td><td>REST management port, e.g. <code>https://splunk:8089</code></td><td>Authentication token of a user whose role can search the Windows indexes</td><td>One search: indexes, sourcetypes, sources, event codes and field names in a sample of events</td></tr>
+      <tr><td>QRadar</td><td>Console, e.g. <code>https://qradar</code></td><td>Authorized service token with a read-only security profile</td><td>The event property names and one AQL count per log source type and Event ID</td></tr>
+      <tr><td>Elastic</td><td>Elasticsearch, e.g. <code>https://elastic:9200</code></td><td>API key with <code>read</code> and <code>view_index_metadata</code></td><td>The fields that hold data and one aggregation per dataset / module and event code</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>The token is used for that connection only. It is never saved, logged or shown in an error.</li>
+    <li>Only <code>https://</code> addresses are accepted (plain http only for <code>localhost</code>), so the token
+      is never sent unencrypted. The server certificate is checked; choose your CA file for a private CA, or untick
+      the check for a lab server.</li>
+    <li><b>Which events</b> / <b>Indices</b> and <b>Time window</b> narrow what is sampled.</li>
+  </ul>
+  <h3 id="doc-siem-offline">Import an export (offline)</h3>
+  <figure><img src="docs/siem-import.jpg" alt="The offline import with the discovery query to run">
+    <figcaption>Offline: run the query Artemis shows in your SIEM, export the result and import it.</figcaption></figure>
+  <ul>
+    <li><b>Splunk:</b> run the search in Search &amp; Reporting, then Export › CSV.</li>
+    <li><b>QRadar:</b> save the response of <code>GET /api/ariel/databases/events</code> from the API page
+      (<code>/api_doc</code>) as JSON, run the AQL in Log Activity and export it as CSV. Select both files together.</li>
+    <li><b>Elastic:</b> run the two requests in Kibana Dev Tools and save both responses. Select both files together.</li>
+  </ul>
+  <p>You can also paste a result in the box instead of choosing a file.</p>
+  <h3 id="doc-siem-review">Review the mapping</h3>
+  <figure><img src="docs/siem-review.jpg" alt="The mapping review: one row per event type and per field">
+    <figcaption>Each event type gets a source and each Artemis field gets your SIEM's name. Every row can be changed.</figcaption></figure>
+  <ul>
+    <li><b>Where each event type is:</b> <span class="doc-pill doc-verified">Found</span> (seen in your data),
+      <span class="doc-pill doc-docs">Not in sample</span> (the Sysmon or PowerShell source is collected but the
+      sample had no such event) or <i>Not collected</i>. A kind you mark as not collected makes those hunts say so
+      instead of returning a query that matches nothing.</li>
+    <li><b>Field names:</b> kept from the shipped platform when your data has them, otherwise matched from known
+      Sysmon, Windows, Splunk CIM, Elastic ECS and QRadar names. Type or pick another name, or leave it empty.</li>
+    <li><b>Event id field</b> (Splunk, QRadar) and <b>Indices</b> (Elastic) can be changed at the top. For Elastic,
+      choose KQL, EQL or ES|QL.</li>
+    <li><b>Preview</b> shows the event filters that will be saved; <b>Save environment</b> adds it to the Platform menu.</li>
+  </ul>
+  <h3 id="doc-siem-use">Use and manage environments</h3>
+  <figure><img src="docs/siem-result.jpg" alt="Queries built for a connected Splunk environment">
+    <figcaption>After saving, the environment is selected: every curated, Sigma and own hunt now uses your
+      <code>index=</code>, sources and field names.</figcaption></figure>
+  <p>Saved environments are listed at the top of Connect SIEM with <b>Use</b>, <b>Edit</b> (reopen the mapping
+    without reconnecting) and <b>Delete</b>. They are stored as target files in the data folder
+    (<code>siem-profiles\env_*.yaml</code>). Run Connect SIEM again when your sources or field names change.</p>
+</section>
+
+<section id="doc-my-hunts">
+  <h2>My hunts</h2>
+  <p>Press <b>Add hunt</b> on a technique to write your own. Your hunts are green <code>mine</code> cards with
+    Edit, Duplicate and Delete.</p>
+  <figure><img src="docs/hunt-editor.jpg" alt="The hunt editor in Build once mode">
+    <figcaption>The hunt editor. <i>Build once</i> describes the detection with Artemis fields and compiles it for
+      every platform; the preview shows the query for the platform in the header.</figcaption></figure>
+  <h3 id="doc-hunt-kinds">Two kinds of hunt</h3>
+  <ul>
+    <li><b>Paste queries (raw):</b> paste a query per platform. It is stored and shown byte for byte, never
+      rewritten or checked; the card says <i>Your query — not checked by Artemis</i>.</li>
+    <li><b>Build once:</b> choose the event type and conditions (field, operator, value; all / any) and Artemis
+      compiles it for every platform with the same rules as the curated cards. A platform that cannot run it shows
+      why. Artemis also generates a Sigma rule from it.</li>
+  </ul>
+  <h3 id="doc-hunt-share">Sharing hunts</h3>
+  <p><b>Settings › Export my hunts</b> writes one <code>.artemis-hunts.yaml</code> file (with your YARA and Sigma
+    rules). A teammate uses <b>Import hunts…</b> and chooses what happens when a hunt already exists: keep both,
+    replace or skip. Nothing is overwritten silently.</p>
+</section>
+
+<section id="doc-sigma">
+  <h2>Sigma rules</h2>
+  <figure><img src="docs/sigma-section.jpg" alt="The Sigma section of a technique with the conversion strip">
+    <figcaption>The Sigma section: each rule with its source, level, status and a strip with one dot per platform
+      showing whether it converts there.</figcaption></figure>
+  <h3 id="doc-sigma-sources">Where the rules come from</h3>
+  <ul>
+    <li><code>sigmahq</code>: SigmaHQ's Windows rules, converted when the app is built (Detection Rule License 1.1).</li>
+    <li><code>generated</code>: written by Artemis from its curated detections. Experimental: review before deploying.</li>
+    <li><code>mine</code>: rules you added, and rules generated from your Build once hunts.</li>
+  </ul>
+  <h3 id="doc-sigma-convert">Conversion to every platform</h3>
+  <p>Every Sigma rule goes through the same compiler as the curated hunts, so it converts to all Kaspersky
+    versions, the SIEMs, CrowdStrike, Cortex XDR, SentinelOne and your connected environments. A grey dot means it
+    does not convert there; hover it, or open the rule, to read why.</p>
+  <h3 id="doc-sigma-edit">Add or edit a Sigma rule</h3>
+  <figure><img src="docs/sigma-editor.jpg" alt="The Sigma editor with live preview">
+    <figcaption>The Sigma editor: paste the rule, choose the techniques, and the preview shows parse errors with
+      line numbers and the conversion for every platform.</figcaption></figure>
+  <p>The technique list you choose is what the rule is filed under (the rule's <code>attack.t…</code> tags only
+    pre-fill it). If the rule id already exists you choose Replace, Keep both or Cancel.
+    <b>Settings › Try a Sigma folder (this session only)</b> converts a folder of rules without saving them.</p>
+</section>
+
+<section id="doc-yara">
+  <h2>YARA rules</h2>
+  <figure><img src="docs/yara-section.jpg" alt="The YARA section of a technique">
+    <figcaption>The YARA section: each rule with its source, licence and why it was mapped to the technique.</figcaption></figure>
+  <ul>
+    <li><b>Sources:</b> <code>curated</code> (written for Artemis), <code>yara-forge</code> (YARA Forge core set,
+      added at build time) and <code>mine</code>.</li>
+    <li><b>Why a rule is here:</b> <i>ATT&amp;CK id in rule</i> (its metadata names the technique),
+      <i>keyword '…'</i> (a keyword match, a guess to review) or <i>curated</i> (mapped by hand).</li>
+    <li><b>Where to run it:</b> a KATA YARA scan task, the <code>yara</code> command line, Velociraptor or THOR.
+      Artemis gives you the text to copy; it does not run rules.</li>
+    <li>Techniques with no file or memory artifact say <i>YARA doesn't apply</i> instead of showing an empty list.</li>
+    <li><b>Add YARA</b> adds your own rule; it is compiled to check it before saving.</li>
+  </ul>
+</section>
+
+<section id="doc-rules">
+  <h2>Rules tab</h2>
+  <figure><img src="docs/rules-tab.jpg" alt="The Rules tab with filters, the rule list and the rule detail">
+    <figcaption>The Rules tab: filters on the left, every YARA or Sigma rule in the middle, the selected rule on the right.</figcaption></figure>
+  <ul>
+    <li>Open it with the <b>Rules</b> switch in the header or <kbd>g</kbd> <kbd>r</kbd>.</li>
+    <li><b>YARA</b> and <b>Sigma</b> tabs; <b>search</b> (<kbd>/</kbd>) covers name, id, techniques, tags, author and text.</li>
+    <li><b>Filters:</b> source, tactic, technique, and for Sigma level, status and "Converts on &lt;platform&gt;".
+      <b>Reset</b> clears them. Sort by name, technique, source, level or recently changed.</li>
+    <li><b>Select</b> with checkboxes, Ctrl-click, Shift-click or Select all, then <b>Download .yar</b> (one
+      ruleset with credits) or <b>Download .zip</b> (one <code>.yml</code> per Sigma rule plus licences).</li>
+    <li>The detail shows the rule, where it is mapped and, for Sigma, the conversion per platform with an
+      <b>Open</b> button that jumps to the technique on that platform.</li>
+  </ul>
+</section>
+
+<section id="doc-import">
+  <h2>Importing many hunts and rules</h2>
+  <figure><img src="docs/import.jpg" alt="The Import window">
+    <figcaption>The Import window: choose a source, check the preview, decide about duplicates, then import.</figcaption></figure>
+  <p>Open <b>Settings › Import…</b> (or <b>Import</b> in the Rules tab). Nothing is written before you confirm the preview.</p>
+  <ul>
+    <li><b>Spreadsheet</b> (<code>.csv</code> or <code>.xlsx</code>): columns <code>technique_id</code>,
+      <code>platform</code>, <code>title</code>, <code>query</code>, optionally <code>description</code>,
+      <code>false_positives</code>, <code>author</code>. <b>Download template</b> gives a file to start from.</li>
+    <li><b>Folder:</b> every Sigma (<code>.yml</code>) and YARA (<code>.yar</code>) file below it.</li>
+    <li><b>Paste many:</b> text split by marker lines such as <code>### T1059.001 | splunk_spl | Encoded PowerShell</code>,
+      <code>### T1059.001 | sigma</code> or <code>### T1059.001 | yara</code>.</li>
+    <li><b>Artemis files:</b> <code>.artemis-hunts.yaml</code> exports from a teammate.</li>
+  </ul>
+  <p>Rules without a technique are listed as <i>Need a technique</i>. Duplicates default to <b>Skip</b>; you can
+    choose Replace or Keep both per row or for all. Up to 5,000 items per import; <b>Save report</b> writes what
+    was imported, skipped and rejected.</p>
+</section>
+
+<section id="doc-settings">
+  <h2>Settings, data and sharing</h2>
+  <figure><img src="docs/settings-menu.jpg" alt="The Settings menu">
+    <figcaption>The Settings (gear) menu.</figcaption></figure>
+  <ul>
+    <li><b>Export my hunts / Import hunts… / Import…</b>: see <a href="#doc-my-hunts">My hunts</a> and
+      <a href="#doc-import">Importing</a>.</li>
+    <li><b>Connect SIEM…</b>: see <a href="#doc-siem">Connect SIEM</a>.</li>
+    <li><b>Open data folder</b>: your hunts (<code>my-hunts</code>), YARA (<code>my-yara</code>), Sigma
+      (<code>my-sigma</code>), environments (<code>siem-profiles</code>) and window settings. The folder is
+      <code>%LOCALAPPDATA%\ArtemisThreatHunter</code>; set <code>ARTEMIS_DATA_DIR</code> to use another one.</li>
+    <li><b>Try a Sigma folder (this session only)</b>: converts a folder of rules until you close Artemis.</li>
+    <li><b>Zoom</b> 80–150 %, also with <kbd>Ctrl</kbd> <kbd>+</kbd>, <kbd>Ctrl</kbd> <kbd>-</kbd>,
+      <kbd>Ctrl</kbd> <kbd>0</kbd> and <kbd>Ctrl</kbd> + mouse wheel. The window remembers its size and place.</li>
+  </ul>
+  <h3 id="doc-export-html">Share Artemis as one HTML file</h3>
+  <p>Run <code>py -m artemis --export-html artemis.html</code> to write a standalone page that opens in any
+    browser, with the Rules tab, Sigma section and this documentation. Add <code>--with-sigma</code> for the
+    SigmaHQ cards, <code>--with-sigmahq-text</code> for their text and <code>--with-yara-forge</code> for YARA
+    Forge rules. Adding and editing need the desktop window; the path of your data folder is never included.</p>
+  <h3 id="doc-keys">Keyboard shortcuts</h3>
+  <table>
+    <tbody>
+      <tr><td><kbd>/</kbd></td><td>Search techniques (or rules in the Rules tab)</td></tr>
+      <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next technique</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Docs</td></tr>
+      <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in, out, reset</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Close a menu, window or the technique drawer</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="doc-customize">
+  <h2>Customizing platforms</h2>
+  <p>Every platform is a YAML file in <code>content\versions\</code>. To change one, copy it under the same name
+    into <code>content\versions\</code> beside <code>Artemis.exe</code> and edit it: narrow <code>index=*</code>,
+    fix QRadar property names, or set <code>status: verified</code> once you have run the queries. A broken
+    override does not stop the app: the shipped file is used and the problem shows in the banner.</p>
+  <h3 id="doc-kedr8">KEDR Expert 8.0: add the event type values</h3>
+  <p>The 8.0 help never states the <code>EventType</code> strings, so KEDR Expert 8.0 says "not collected" until
+    you add them. Run <code>SELECT EventType, count(ID) FROM `events` GROUP BY EventType</code> in your console,
+    then create <code>content\versions\kedr_8_0.yaml</code> beside the exe with only the id and your values:</p>
+  <pre>id: kedr_8_0
+event_types:
+  process_start: &lt;value for Process&gt;
+  file_change: [&lt;File Create&gt;, &lt;File Modify&gt;]</pre>
+  <h3 id="doc-verify">Verify a version</h3>
+  <p>Run a sample of the queries on your console. When they return the expected events, set
+    <code>status: verified</code> in your override file; the menu then shows the platform as verified.</p>
+  <h3 id="doc-add-technique">Add or override a technique</h3>
+  <p>Curated techniques are YAML files in <code>content\techniques\</code>. A file with the same name in
+    <code>content\techniques\</code> beside the exe adds detections; your own hunts (Add hunt) are the easier way
+    for most changes.</p>
+</section>
+
+<section id="doc-limits">
+  <h2>Known limitations</h2>
+  <ul>
+    <li>Queries are starting points for hunting, not tuned detections.</li>
+    <li><span class="doc-pill doc-docs">docs-only</span> platforms have not been run on a real console; some
+      event types and field names are marked unverified.</li>
+    <li>KATA cannot express a literal <code>*</code> or <code>?</code> in a value; such values are refused there.</li>
+    <li>Elastic KQL matches case-sensitively; EQL cards are single-event queries.</li>
+    <li>Generated Sigma rules are experimental: review them before deploying.</li>
+    <li>Connect SIEM reads a sample: an event type with no events in the time window shows as "Not in sample"
+      and uses its channel's source.</li>
+  </ul>
+</section>

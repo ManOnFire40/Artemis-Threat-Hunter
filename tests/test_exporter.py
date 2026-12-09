@@ -1,3 +1,4 @@
+import re
 import subprocess
 import sys
 
@@ -9,7 +10,7 @@ def test_export_inlines_payload(tmp_path):
     export_html({"app": {"name": "Artemis Threat Hunter"}, "x": "</script>"}, out)
     html = out.read_text(encoding="utf-8")
     assert "Artemis Threat Hunter" in html and "<\\/script>" in html
-    assert "<link" not in html and 'src="' not in html   # fully inlined, offline
+    assert "<link" not in html and not re.search(r'src="(?!data:)', html)   # fully inlined, offline
 
 
 def test_cli_export(tmp_path):

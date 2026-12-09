@@ -102,3 +102,39 @@ def test_live_form_validates_before_calling(page):
     pg.keyboard.press("Escape")
     pg.wait_for_selector("#siem-window[open]", state="detached")
     assert errors == []
+
+
+def test_docs_tab(page):
+    """The Docs tab: contents built from the sections, search narrows them, screenshots zoom, g d / g t switch."""
+    pg, _, errors = page
+    pg.click("#view-docs")
+    assert pg.locator("#docs-view").is_visible() and pg.locator("#techniques-view").is_hidden()
+    toc = pg.locator(".docs-toc-link")
+    assert toc.count() == pg.locator(".docs-body section").count() >= 10
+    assert pg.locator(".docs-body img").count() >= 10
+    assert pg.locator(".docs-body img[src^='data:image/']").count() == pg.locator(".docs-body img").count()
+    pg.locator(".docs-toc-link", has_text="Connect SIEM").click()
+    pg.wait_for_timeout(100)
+    assert pg.locator(".docs-toc-link.is-current").inner_text() == "Connect SIEM"
+    pg.keyboard.press("/")
+    pg.keyboard.type("sentinelone")
+    shown = pg.locator(".docs-body section:not([hidden])").count()
+    assert 0 < shown < toc.count()
+    pg.fill("#docs-search", "zzzz-nothing")
+    assert pg.locator(".docs-empty").is_visible()
+    pg.fill("#docs-search", "")
+    pg.locator(".docs-body img").first.click()
+    assert pg.locator("#docs-zoom[open]").count() == 1
+    pg.keyboard.press("Escape")
+    assert pg.locator("#docs-zoom[open]").count() == 0
+    pg.locator(".docs-scroll").focus()
+    pg.keyboard.press("g")
+    pg.keyboard.press("t")
+    assert pg.locator("#techniques-view").is_visible() and pg.locator("#docs-view").is_hidden()
+    pg.keyboard.press("g")
+    pg.keyboard.press("d")
+    assert pg.locator("#docs-view").is_visible()
+    pg.focus("#view-docs")
+    pg.keyboard.press("ArrowLeft")
+    assert pg.locator("#rules-view").is_visible()
+    assert errors == []

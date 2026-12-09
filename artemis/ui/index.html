@@ -28,6 +28,8 @@
               aria-controls="techniques-view" title="Techniques (g t)">Techniques</button>
       <button id="view-rules" class="view-tab" type="button" role="tab" data-view="rules" aria-selected="false"
               aria-controls="rules-view" tabindex="-1" title="All YARA and Sigma rules (g r)">Rules</button>
+      <button id="view-docs" class="view-tab" type="button" role="tab" data-view="docs" aria-selected="false"
+              aria-controls="docs-view" tabindex="-1" title="Documentation for every feature (g d)">Docs</button>
     </div>
     <div class="platform" id="platform">
       <span class="platform-label" id="platform-label">Platform</span>
@@ -73,6 +75,9 @@
   </section>
 </main>
 <main class="rules-layout" id="rules-view" aria-label="Rules library" hidden></main>
+<main class="docs-layout" id="docs-view" aria-label="Documentation" hidden></main>
+<template id="docs-source"><!--__ARTEMIS_DOCS__--></template>
+<dialog id="docs-zoom" class="docs-zoom" aria-label="Screenshot"></dialog>
 <datalist id="technique-ids"></datalist>
 <dialog id="about" class="about" aria-labelledby="about-title"></dialog>
 <dialog id="editor" class="modal editor" aria-labelledby="editor-title" aria-modal="true"></dialog>

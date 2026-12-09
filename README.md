@@ -25,6 +25,12 @@ dialect, with notes on false positives and what is not available.
 
 ## What's new
 
+- **Docs tab.** The header switch is now **Techniques | Rules | Docs** (`g d`).
+  The Docs tab explains every feature with screenshots of the app: platforms,
+  query cards, Connect SIEM, My hunts, Sigma, YARA, the Rules tab, Import,
+  Settings and customizing platforms. It has a table of contents, a search box
+  (`/`) and click-to-zoom screenshots, and works offline: the screenshots are
+  inlined into the page from `artemis\ui\docs\`.
 - **Connect SIEM.** Point Artemis at your own Splunk, QRadar or Elastic and it
   builds every hunt for *your* environment: your indexes, sourcetypes, log
   source types or datasets, and your field names. See "Connect SIEM" below.
@@ -53,7 +59,7 @@ dialect, with notes on false positives and what is not available.
 - **My hunts.** Add your own hunts (paste a query or build one from fields),
   keep them next to the built-in cards and share them as one file.
 - **Sigma per technique.** Every technique can show Sigma rules from three
-  sources, with a conversion strip for all 14 platforms, plus Add/Edit Sigma
+  sources, with a conversion strip for all 15 platforms, plus Add/Edit Sigma
   for your own.
 - **Rules tab.** One list of every YARA and Sigma rule, with filters and
   multi-select download.
@@ -165,7 +171,7 @@ Technique pages have a Sigma section under YARA. Each rule shows its source:
 
 Each card shows level, status, author, licence and how it was mapped to the
 technique, the highlighted rule text with Copy and Download .yml (bytes exactly
-as stored), and a strip of 14 dots, one per platform (Kaspersky versions,
+as stored), and a strip of 15 dots, one per platform (Kaspersky versions,
 SIEMs and EDR/XDR). A dot says whether the rule converts to a query there; hover or read the
 reason when it does not.
 
@@ -176,7 +182,7 @@ macOS and cloud rules come with later phases`, or `No Sigma rules yet`.
 **Add / Edit Sigma.** `Add Sigma` on a technique (or in the Rules tab) opens an
 editor: paste the rule, pick the techniques, and a live preview shows parse
 errors with line numbers, any technique id that is not in the ATT&CK catalog,
-and the conversion for all 14 platforms plus the query for the platform in the
+and the conversion for all 15 platforms plus the query for the platform in the
 header. **The technique list you choose is authoritative:** it is what the rule
 is filed under, whatever its `attack.t...` tags say (the tags only pre-fill the
 list). If the rule id is already yours you choose Replace, Keep both or Cancel.
@@ -191,7 +197,7 @@ Sigma rules for this session. Nothing is saved; use Import (below) to keep them.
 
 ## Rules tab
 
-The **Techniques | Rules** switch in the header (or `g t` / `g r`) opens a
+The **Techniques | Rules | Docs** switch in the header (or `g t` / `g r` / `g d`) opens a
 library of every YARA and Sigma rule, whichever technique it is on.
 
 - **Tabs:** `YARA (n)` and `Sigma (n)`, with the source and counts.
@@ -205,7 +211,7 @@ library of every YARA and Sigma rule, whichever technique it is on.
   shared helper rules once) or **Download .zip** (Sigma, one `.yml` per rule plus
   `LICENSES.txt`). A rule whose name clashes with a different rule is left out of
   the `.yar` and listed in its header.
-- **Detail:** the rule, where it is mapped and why, and for Sigma the 12-platform
+- **Detail:** the rule, where it is mapped and why, and for Sigma the 15-platform
   conversion, each with an `Open` button that jumps to the technique on that
   platform.
 - Mine rules have Add / Edit / Duplicate / Delete. The exported HTML has the

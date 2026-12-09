@@ -2804,3 +2804,153 @@ html[data-rule-view] .meter-curated { background: var(--rule-color); }
 .pill-environment { color: #bfdbfe; background: rgba(96, 165, 250, 0.10); border-color: rgba(96, 165, 250, 0.45); }
 
 .status-environment { color: #93c5fd; }
+
+/* ---------- Docs tab ---------- */
+html.view-docs .drawer-button { display: none; }
+.docs-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--sidebar-w, calc(300 * var(--u))) minmax(0, 1fr);
+}
+.docs-side {
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-3);
+}
+.docs-side-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-l);
+  font-weight: 600;
+  color: var(--text);
+  padding: 0 var(--sp-2) var(--sp-3);
+}
+.docs-search { margin-bottom: var(--sp-3); }
+.docs-search input { padding-left: var(--sp-3); }
+.docs-toc, .docs-toc-sub { list-style: none; margin: 0; padding: 0; }
+.docs-toc-item { margin-bottom: 2px; }
+.docs-toc-sub { margin: 2px 0 var(--sp-2) var(--sp-3); border-left: 1px solid var(--border); }
+.docs-toc a {
+  display: block;
+  padding: calc(5 * var(--u)) var(--sp-2);
+  border-radius: var(--radius-s);
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: var(--fs-m);
+  line-height: 1.35;
+}
+.docs-toc a.docs-toc-sublink { font-size: var(--fs-s); color: var(--muted); padding-left: var(--sp-3); border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+.docs-toc a:hover { background: var(--hover); color: var(--text); }
+.docs-toc a.is-current { background: var(--selected); color: var(--accent-text); }
+.docs-toc a.docs-toc-sublink.is-current { background: transparent; color: var(--accent-text); box-shadow: inset 2px 0 0 var(--accent); }
+.docs-toc a:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; }
+.docs-scroll { overflow-y: auto; min-height: 0; outline: none; scroll-behavior: auto; }
+.docs-body {
+  max-width: calc(920 * var(--u));
+  margin: 0 auto;
+  padding: var(--sp-5) var(--sp-6) calc(120 * var(--u));
+  color: var(--text-2);
+  font-size: var(--fs-m);
+  line-height: 1.65;
+}
+.docs-body section { padding-bottom: var(--sp-6); margin-bottom: var(--sp-6); border-bottom: 1px solid var(--border); }
+.docs-body section:last-of-type { border-bottom: 0; }
+.docs-body h2 {
+  font-family: var(--font-display);
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 var(--sp-3);
+  letter-spacing: -0.01em;
+}
+.docs-body h3 { font-size: var(--fs-l); color: var(--text); margin: var(--sp-5) 0 var(--sp-2); font-weight: 600; }
+.docs-body h4 { font-size: var(--fs-m); color: var(--text); margin: var(--sp-4) 0 var(--sp-1); }
+.docs-body p, .docs-body ul, .docs-body ol { margin: 0 0 var(--sp-3); }
+.docs-body li { margin-bottom: var(--sp-1); }
+.docs-body b, .docs-body strong { color: var(--text); font-weight: 600; }
+.docs-body a { color: var(--accent-text); }
+.docs-body code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  background: var(--well);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: 0 4px;
+  color: var(--text);
+}
+.docs-body pre {
+  font-family: var(--font-mono);
+  font-size: var(--fs-s);
+  background: var(--well);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--sp-3);
+  overflow-x: auto;
+  white-space: pre;
+  color: var(--text);
+}
+.docs-body pre code { background: none; border: 0; padding: 0; }
+.docs-body kbd {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--raised);
+  color: var(--text);
+}
+.docs-body .doc-lead { font-size: var(--fs-l); color: var(--text-2); }
+.docs-body .doc-note {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.docs-body .doc-warn { border-left-color: var(--amber); background: var(--amber-soft); }
+.docs-body .doc-pill {
+  display: inline-block;
+  font-size: var(--fs-xs);
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  line-height: 1.6;
+  vertical-align: 1px;
+}
+.docs-body .doc-verified { color: var(--green); }
+.docs-body .doc-docs { color: var(--amber); }
+.docs-body .doc-env { color: var(--accent-text); }
+.docs-body table { width: 100%; border-collapse: collapse; margin: 0 0 var(--sp-4); font-size: var(--fs-s); }
+.docs-body th, .docs-body td { text-align: left; vertical-align: top; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); }
+.docs-body th { color: var(--text); background: var(--raised); font-weight: 600; }
+.docs-body figure { margin: var(--sp-4) 0 var(--sp-5); }
+.docs-body figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-l);
+  cursor: zoom-in;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+.docs-body figure img:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.docs-body figcaption { font-size: var(--fs-s); color: var(--muted); margin-top: var(--sp-2); }
+.docs-empty { color: var(--muted); text-align: center; padding: var(--sp-6) 0; }
+.docs-zoom {
+  max-width: 96vw;
+  max-height: 96vh;
+  padding: var(--sp-3);
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  color: var(--text-2);
+  cursor: zoom-out;
+}
+.docs-zoom::backdrop { background: rgba(3, 6, 14, 0.82); }
+.docs-zoom img { display: block; max-width: calc(96vw - 2 * var(--sp-3)); max-height: calc(96vh - 90px); border-radius: var(--radius); }
+.docs-zoom-cap { margin: var(--sp-2) 0 0; font-size: var(--fs-s); }
+.docs-zoom-hint { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); color: var(--faint); }
+.stack .docs-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.stack .docs-side { max-height: 32vh; border-right: 0; border-bottom: 1px solid var(--border); }
+.narrow .docs-body { padding-left: var(--sp-4); padding-right: var(--sp-4); }

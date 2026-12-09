@@ -2661,7 +2661,7 @@
   function modalOpen() {
     return !!((els.editor && els.editor.open) || (els.yaraEditor && els.yaraEditor.open) ||
       (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open) ||
-      (els.siemWin && els.siemWin.open));
+      (els.siemWin && els.siemWin.open) || (els.docsZoom && els.docsZoom.open));
   }
 
   function modalHead(idText, technique, titleText, onClose) {
@@ -5539,14 +5539,22 @@
   }
 
   function setView(view) {
-    view = view === "rules" ? "rules" : "techniques";
+    view = view === "rules" || view === "docs" ? view : "techniques";
     var was = state.view;
     state.view = view;
     var rules = view === "rules";
+    var isDocs = view === "docs";
     document.documentElement.classList.toggle("view-rules", rules);
-    els.layout.hidden = rules;
+    document.documentElement.classList.toggle("view-docs", isDocs);
+    els.layout.hidden = view !== "techniques";
     els.rulesView.hidden = !rules;
-    [els.viewTechniques, els.viewRules].forEach(function (b) {
+    els.docsView.hidden = !isDocs;
+    if (isDocs) {
+      if (state.drawerOpen) setDrawer(false);
+      buildDocsView();
+      if (was !== view) docs.scroll.focus({ preventScroll: true });
+    }
+    viewTabs().forEach(function (b) {
       var on = b.dataset.view === view;
       b.setAttribute("aria-selected", on ? "true" : "false");
       b.tabIndex = on ? 0 : -1;
@@ -5566,6 +5574,8 @@
     }
     if (was !== view && rules) rv.dom.scroll.focus({ preventScroll: true });
   }
+
+  function viewTabs() { return [els.viewTechniques, els.viewRules, els.viewDocs]; }
 
   function setRulesFiltersQuiet(open) {
     rv.filtersOpen = open;
@@ -7671,6 +7681,166 @@
     }, function (e) { if (sw) { siemBusy(false); siemError(String(e)); } });
   }
 
+  /* ---------- Docs tab ---------- */
+  // Built once from <template id="docs-source"> (docs.html, its screenshots inlined by the exporter): a table of
+  // contents from the sections' h2/h3, a search box that narrows sections to those mentioning every word, and a
+  // click-to-zoom view for screenshots.
+  var docs = { built: false };
+
+  function buildDocsView() {
+    if (docs.built) return;
+    docs.built = true;
+    var root = els.docsView;
+    var src = document.getElementById("docs-source");
+    var side = el("nav", "docs-side");
+    side.setAttribute("aria-label", "Documentation contents");
+    var search = el("div", "search docs-search");
+    var input = el("input");
+    input.type = "search";
+    input.id = "docs-search";
+    input.placeholder = "Search the docs";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("aria-label", "Search the documentation");
+    search.appendChild(input);
+    var toc = el("ol", "docs-toc");
+    side.appendChild(el("div", "docs-side-title", "Documentation"));
+    side.appendChild(search);
+    side.appendChild(toc);
+    var scroll = el("div", "docs-scroll");
+    scroll.tabIndex = -1;
+    var article = el("article", "docs-body");
+    if (src && src.content) article.appendChild(src.content.cloneNode(true));
+    var empty = el("p", "docs-empty", "No section mentions that. Try fewer or shorter words.");
+    empty.hidden = true;
+    article.appendChild(empty);
+    scroll.appendChild(article);
+    root.appendChild(side);
+    root.appendChild(scroll);
+    docs.input = input;
+    docs.scroll = scroll;
+    docs.sections = Array.prototype.slice.call(article.querySelectorAll("section[id]"));
+    docs.links = [];
+    docs.empty = empty;
+
+    docs.sections.forEach(function (sec) {
+      var h2 = sec.querySelector("h2");
+      if (!h2) return;
+      sec.dataset.text = sec.textContent.toLowerCase();
+      var li = el("li", "docs-toc-item");
+      var a = docsLink(sec.id, h2.textContent, "docs-toc-link");
+      li.appendChild(a);
+      var subs = sec.querySelectorAll("h3[id]");
+      if (subs.length) {
+        var ol = el("ol", "docs-toc-sub");
+        Array.prototype.forEach.call(subs, function (h3) {
+          var sli = el("li");
+          sli.appendChild(docsLink(h3.id, h3.textContent, "docs-toc-sublink"));
+          ol.appendChild(sli);
+        });
+        li.appendChild(ol);
+      }
+      li.dataset.section = sec.id;
+      toc.appendChild(li);
+    });
+
+    // In-page links (TOC and cross references) scroll the docs pane; they never change the page's address.
+    root.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[href^='#']");
+      if (a && root.contains(a)) {
+        e.preventDefault();
+        docsGo(a.getAttribute("href").slice(1));
+        return;
+      }
+      var img = e.target.closest && e.target.closest(".docs-body img");
+      if (img) docsZoom(img);
+    });
+    input.addEventListener("input", function () { docsFilter(input.value); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && input.value) { e.preventDefault(); e.stopPropagation(); input.value = ""; docsFilter(""); }
+    });
+    scroll.addEventListener("scroll", docsSpy, { passive: true });
+    Array.prototype.forEach.call(article.querySelectorAll("img"), function (img) {
+      img.loading = "lazy";
+      img.tabIndex = 0;
+      img.setAttribute("role", "button");
+      img.title = "Click to enlarge";
+      img.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); docsZoom(img); }
+      });
+    });
+    els.docsZoom.addEventListener("click", function () { els.docsZoom.close(); });
+    docsSpy();
+  }
+
+  function docsLink(id, text, cls) {
+    var a = el("a", cls, text);
+    a.href = "#" + id;
+    a.dataset.target = id;
+    docs.links.push(a);
+    return a;
+  }
+
+  function docsGo(id) {
+    var target = document.getElementById(id);
+    if (!target || !els.docsView.contains(target)) return;
+    var sec = target.closest("section");
+    if (sec && sec.hidden) { docs.input.value = ""; docsFilter(""); }
+    docs.scroll.scrollTop += target.getBoundingClientRect().top - docs.scroll.getBoundingClientRect().top - 8;
+    docsMark(sec ? sec.id : id, id);
+  }
+
+  function docsFilter(q) {
+    var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = 0;
+    docs.sections.forEach(function (sec) {
+      var hit = words.every(function (w) { return sec.dataset.text.indexOf(w) !== -1; });
+      sec.hidden = !hit;
+      if (hit) shown++;
+      var li = els.docsView.querySelector(".docs-toc-item[data-section='" + sec.id + "']");
+      if (li) li.hidden = !hit;
+    });
+    docs.empty.hidden = shown > 0;
+    docs.scroll.scrollTop = 0;
+    docsSpy();
+  }
+
+  function docsSpy() {
+    var top = docs.scroll.getBoundingClientRect().top + 24;
+    var cur = null, sub = null;
+    docs.sections.forEach(function (sec) {
+      if (sec.hidden) return;
+      if (!cur || sec.getBoundingClientRect().top <= top) cur = sec;
+    });
+    if (cur) {
+      Array.prototype.forEach.call(cur.querySelectorAll("h3[id]"), function (h) {
+        if (h.getBoundingClientRect().top <= top) sub = h;
+      });
+    }
+    docsMark(cur && cur.id, sub && sub.id);
+  }
+
+  function docsMark(secId, subId) {
+    docs.links.forEach(function (a) {
+      var on = a.dataset.target === secId || a.dataset.target === subId;
+      a.classList.toggle("is-current", on);
+      if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    });
+  }
+
+  function docsZoom(img) {
+    var d = els.docsZoom;
+    d.textContent = "";
+    var big = el("img");
+    big.src = img.src;
+    big.alt = img.alt;
+    d.appendChild(big);
+    var cap = img.closest("figure") && img.closest("figure").querySelector("figcaption");
+    if (cap) d.appendChild(el("p", "docs-zoom-cap", cap.textContent));
+    d.appendChild(el("p", "docs-zoom-hint", "Click anywhere or press Esc to close"));
+    d.showModal();
+  }
+
   /* ---------- Settings (gear) menu ---------- */
 
   function renderSettingsMenu(view) {
@@ -8047,13 +8217,16 @@
     els.rulesView = document.getElementById("rules-view");
     els.viewTechniques = document.getElementById("view-techniques");
     els.viewRules = document.getElementById("view-rules");
+    els.viewDocs = document.getElementById("view-docs");
+    els.docsView = document.getElementById("docs-view");
+    els.docsZoom = document.getElementById("docs-zoom");
     els.content.tabIndex = -1;
-    [els.viewTechniques, els.viewRules].forEach(function (b) {
+    viewTabs().forEach(function (b, i, tabs) {
       b.addEventListener("click", function () { setView(b.dataset.view); });
       b.addEventListener("keydown", function (e) {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
         e.preventDefault();
-        var other = b === els.viewTechniques ? els.viewRules : els.viewTechniques;
+        var other = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
         setView(other.dataset.view);
         other.focus();
       });
@@ -8179,12 +8352,12 @@
     document.addEventListener("keydown", function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (!els.platformMenu.hidden || (els.about && els.about.open) || modalOpen() || state.popover) return;
-      // g t / g r: switch view (a two-key sequence, like a list app's go-to keys).
+      // g t / g r / g d: switch view (a two-key sequence, like a list app's go-to keys).
       if (!isTyping(e.target) && !e.shiftKey) {
-        if (state.gAt && Date.now() - state.gAt < 1200 && (e.key === "t" || e.key === "r")) {
+        if (state.gAt && Date.now() - state.gAt < 1200 && (e.key === "t" || e.key === "r" || e.key === "d")) {
           e.preventDefault();
           state.gAt = 0;
-          setView(e.key === "r" ? "rules" : "techniques");
+          setView(e.key === "r" ? "rules" : e.key === "d" ? "docs" : "techniques");
           if (state.view === "techniques") {
             (drawerMode() ? els.content : els.techniques.querySelector(".technique.is-selected") || els.search).focus({ preventScroll: true });
           }
@@ -8194,6 +8367,10 @@
         if (e.key === "g") return;
       }
       if (state.view === "rules") { rulesKey(e); return; }
+      if (state.view === "docs") {
+        if (e.key === "/" && !isTyping(e.target)) { e.preventDefault(); docs.input.focus(); docs.input.select(); }
+        return;
+      }
       if (e.key === "Escape" && state.drawerOpen && !e.defaultPrevented) {
         e.preventDefault();
         setDrawer(false, els.drawerButton);
