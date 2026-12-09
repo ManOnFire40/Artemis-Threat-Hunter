@@ -8460,6 +8460,266 @@
     onPayload: function () { if (cv.built && cv.mode === "detail" && cv.current) renderCampDetail(); }
   };
 
+  /* ---------- ATT&CK coverage heatmap ---------- */
+
+  var covv = { built: false, mode: "matrix", subs: false };
+
+  function covTactics() {
+    var seen = {};
+    techniques().forEach(function (t) { (t.tactics || []).forEach(function (n) { if (n) seen[n] = 1; }); });
+    var order = TACTIC_ORDER.filter(function (n) { return seen[n]; });
+    Object.keys(seen).sort().forEach(function (n) { if (order.indexOf(n) === -1) order.push(n); });
+    return order;
+  }
+
+  // Per technique on one platform: own query count, and (for a parent) its sub-techniques with queries.
+  function covModel(vid) {
+    var all = techniques();
+    var byParent = {};
+    all.forEach(function (t) {
+      if (t.is_subtechnique && t.parent_id) (byParent[t.parent_id] = byParent[t.parent_id] || []).push(t);
+    });
+    var cells = all.filter(function (t) { return !t.is_subtechnique || !findTechnique(t.parent_id); }).map(function (t) {
+      var own = coverageTotal(coverageOf(vid, t.id));
+      var subs = byParent[t.id] || [];
+      var subHit = subs.filter(function (s) { return coverageTotal(coverageOf(vid, s.id)) > 0; }).length;
+      var subQ = subs.reduce(function (n, s) { return n + coverageTotal(coverageOf(vid, s.id)); }, 0);
+      return { t: t, own: own, subs: subs, subHit: subHit, total: own + subQ, covered: own > 0 || subHit > 0 };
+    });
+    return cells;
+  }
+
+  function covLevel(n) { return n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4; }
+
+  function covStats(vid) {
+    // Counts every technique and sub-technique of the catalog (what "N of M techniques" means elsewhere).
+    var all = techniques();
+    var hit = all.filter(function (t) { return coverageTotal(coverageOf(vid, t.id)) > 0; }).length;
+    var perTactic = {};
+    all.forEach(function (t) {
+      var ok = coverageTotal(coverageOf(vid, t.id)) > 0;
+      (t.tactics || []).forEach(function (n) {
+        var p = perTactic[n] = perTactic[n] || { hit: 0, total: 0 };
+        p.total++;
+        if (ok) p.hit++;
+      });
+    });
+    return { hit: hit, total: all.length, perTactic: perTactic };
+  }
+
+  function buildCoverageView() {
+    var parts = toolLayout(els.coverageView, { title: "ATT&CK coverage",
+      sub: "Which techniques you can hunt on each platform. Connected SIEM environments count only what your SIEM collects." });
+    covv.side = parts.side;
+    covv.body = parts.body;
+    covv.built = true;
+    var seg = el("div", "camp-seg cov-mode");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", "Coverage view");
+    [["matrix", "Matrix"], ["compare", "Compare platforms"]].forEach(function (m) {
+      var b = el("button", "camp-seg-item", m[1]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.dataset.mode = m[0];
+      b.addEventListener("click", function () { covv.mode = m[0]; renderCoverage(); });
+      seg.appendChild(b);
+    });
+    covv.seg = seg;
+    parts.side.appendChild(seg);
+    var subs = el("label", "cov-check");
+    var cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = covv.subs;
+    cb.addEventListener("change", function () { covv.subs = cb.checked; renderCoverage(); });
+    subs.appendChild(cb);
+    subs.appendChild(document.createTextNode(" Show sub-techniques in the matrix"));
+    parts.side.appendChild(subs);
+    covv.summary = el("div", "cov-summary");
+    parts.side.appendChild(covv.summary);
+    var legend = el("div", "cov-legend");
+    legend.appendChild(el("span", "tool-note", "Queries per technique:"));
+    [["0", 0], ["1", 1], ["2-3", 2], ["4-6", 3], ["7+", 4]].forEach(function (l) {
+      var k = el("span", "cov-key");
+      k.appendChild(el("span", "cov-swatch cov-l" + l[1]));
+      k.appendChild(document.createTextNode(l[0]));
+      legend.appendChild(k);
+    });
+    parts.side.appendChild(legend);
+    var nav = button("", "download", "ATT&CK Navigator layer", function () {
+      var v = currentVersion();
+      if (!v) return;
+      saveHuntSheet("artemis-coverage-" + v.id + ".json", navigatorLayer(v));
+    });
+    nav.title = "Download this platform's coverage as a layer for the MITRE ATT&CK Navigator";
+    parts.side.appendChild(nav);
+    renderCoverage();
+  }
+
+  function navigatorLayer(v) {
+    var tech = [];
+    techniques().forEach(function (t) {
+      var c = coverageOf(v.id, t.id);
+      var n = coverageTotal(c);
+      if (!n) return;
+      tech.push({ techniqueID: t.id, score: n, enabled: true,
+                  comment: [c.curated ? c.curated + " curated" : "", c.mine ? c.mine + " yours" : "", c.auto ? c.auto + " from Sigma" : ""]
+                    .filter(Boolean).join(", ") });
+    });
+    return JSON.stringify({
+      name: "Artemis coverage: " + v.label, domain: "enterprise-attack",
+      versions: { layer: "4.5", navigator: "5.1.0" },
+      description: "Techniques Artemis Threat Hunter has hunting queries for on " + v.label + " (score = number of queries).",
+      techniques: tech,
+      gradient: { colors: ["#dbeafe", "#1d4ed8"], minValue: 0, maxValue: 8 },
+      hideDisabled: false, showTacticRowBackground: true, tacticRowBackground: "#0f1729"
+    }, null, 2) + "\n";
+  }
+
+  function renderCoverage() {
+    if (!covv.built) return;
+    Array.prototype.forEach.call(covv.seg.children, function (b) {
+      b.setAttribute("aria-checked", b.dataset.mode === covv.mode ? "true" : "false");
+    });
+    var v = currentVersion();
+    var sum = covv.summary;
+    sum.textContent = "";
+    if (v) {
+      var st = covStats(v.id);
+      var big = el("p", "cov-big");
+      big.appendChild(el("span", "cov-big-num", Math.round(100 * st.hit / Math.max(st.total, 1)) + " %"));
+      big.appendChild(el("span", "tool-note", st.hit + " of " + st.total + " techniques have a query on " + v.label));
+      sum.appendChild(big);
+      var tl = el("ul", "cov-tactics");
+      covTactics().forEach(function (n) {
+        var p = st.perTactic[n] || { hit: 0, total: 0 };
+        var li = el("li");
+        li.appendChild(el("span", "cov-tactic-name", n));
+        var bar = el("span", "cov-tactic-bar");
+        var fill = el("span", "cov-tactic-fill");
+        fill.style.width = (100 * p.hit / Math.max(p.total, 1)) + "%";
+        bar.appendChild(fill);
+        li.appendChild(bar);
+        li.appendChild(el("span", "cov-tactic-num", p.hit + "/" + p.total));
+        tl.appendChild(li);
+      });
+      sum.appendChild(tl);
+    }
+    var body = covv.body;
+    body.textContent = "";
+    if (!techniques().length) { body.appendChild(stateBox("No techniques loaded", "")); return; }
+    if (covv.mode === "compare") renderCoverageCompare(body);
+    else renderCoverageMatrix(body, v);
+  }
+
+  function renderCoverageMatrix(body, v) {
+    if (!v) return;
+    var head = el("div", "cards-head");
+    var h = el("h2", "section-title");
+    h.appendChild(document.createTextNode("ATT&CK matrix for "));
+    h.appendChild(el("span", "section-target", v.label));
+    head.appendChild(h);
+    head.appendChild(el("span", "cards-sub", "Click a technique to open its queries"));
+    body.appendChild(head);
+    var cells = covModel(v.id);
+    var grid = el("div", "cov-matrix");
+    covTactics().forEach(function (tactic) {
+      var col = el("section", "cov-col");
+      var inTactic = cells.filter(function (c) { return (c.t.tactics || []).indexOf(tactic) !== -1; });
+      var hit = inTactic.filter(function (c) { return c.covered; }).length;
+      var ch = el("header", "cov-col-head");
+      ch.appendChild(el("span", "cov-col-name", tactic));
+      ch.appendChild(el("span", "cov-col-num", hit + "/" + inTactic.length));
+      col.appendChild(ch);
+      inTactic.sort(function (a, b) { return b.total - a.total || (a.t.name < b.t.name ? -1 : 1); }).forEach(function (c) {
+        col.appendChild(covCell(c.t, c.total, c.subs.length ? c.subHit + "/" + c.subs.length + " sub" : ""));
+        if (covv.subs) {
+          c.subs.forEach(function (s) {
+            var n = coverageTotal(coverageOf(v.id, s.id));
+            var sc = covCell(s, n, "");
+            sc.classList.add("is-sub");
+            col.appendChild(sc);
+          });
+        }
+      });
+      grid.appendChild(col);
+    });
+    body.appendChild(grid);
+  }
+
+  function covCell(t, n, extra) {
+    var b = el("button", "cov-cell cov-l" + covLevel(n));
+    b.type = "button";
+    b.appendChild(el("span", "cov-cell-id", t.id));
+    b.appendChild(el("span", "cov-cell-name", t.name));
+    var meta = n ? plural(n, "query", "queries") : "no query";
+    b.appendChild(el("span", "cov-cell-meta", meta + (extra ? " · " + extra : "")));
+    b.title = t.id + " " + t.name + ": " + meta;
+    b.addEventListener("click", function () { setView("techniques"); selectTechnique(t.id, true); });
+    return b;
+  }
+
+  function renderCoverageCompare(body) {
+    var head = el("div", "cards-head");
+    head.appendChild(el("h2", "section-title", "Coverage by platform and tactic"));
+    head.appendChild(el("span", "cards-sub", "Share of techniques with at least one query; click a row to switch platform"));
+    body.appendChild(head);
+    var tactics = covTactics();
+    var table = el("table", "cov-table");
+    var thead = el("thead");
+    var tr = el("tr");
+    tr.appendChild(el("th", null, "Platform"));
+    tr.appendChild(el("th", "cov-num", "All"));
+    tactics.forEach(function (n) { var th = el("th", "cov-num", n); th.title = n; tr.appendChild(th); });
+    thead.appendChild(tr);
+    table.appendChild(thead);
+    var tb = el("tbody");
+    groupedVersions().forEach(function (g) {
+      if (!g.items.length) return;
+      var gr = el("tr", "cov-group");
+      var gh = el("th", null, groupInfo(g.id).label);
+      gh.colSpan = tactics.length + 2;
+      gr.appendChild(gh);
+      tb.appendChild(gr);
+      g.items.forEach(function (v) {
+        var row = el("tr", "cov-row" + (v.id === state.versionId ? " is-current" : ""));
+        var name = el("th", "cov-platform");
+        var link = el("button", "cov-platform-btn", v.label);
+        link.type = "button";
+        link.addEventListener("click", function () { chooseVersion(v.id); covv.mode = "matrix"; renderCoverage(); });
+        name.appendChild(link);
+        if (v.status === "environment") name.appendChild(el("span", "cov-env", "your SIEM"));
+        row.appendChild(name);
+        var st = v.supported ? covStats(v.id) : null;
+        row.appendChild(covPct(st ? st.hit : 0, st ? st.total : 0, true));
+        tactics.forEach(function (n) {
+          var p = st && st.perTactic[n] || { hit: 0, total: 0 };
+          row.appendChild(covPct(p.hit, p.total, false));
+        });
+        tb.appendChild(row);
+      });
+    });
+    table.appendChild(tb);
+    var wrap = el("div", "cov-table-wrap");
+    wrap.appendChild(table);
+    body.appendChild(wrap);
+  }
+
+  function covPct(hit, total, strong) {
+    var pct = total ? Math.round(100 * hit / total) : 0;
+    var td = el("td", "cov-num cov-p" + (pct === 0 ? 0 : pct < 15 ? 1 : pct < 35 ? 2 : pct < 60 ? 3 : 4) + (strong ? " is-strong" : ""),
+      total ? pct + "%" : "–");
+    td.title = hit + " of " + total + " techniques";
+    return td;
+  }
+
+  EXTRA_VIEWS.coverage = {
+    key: "m",
+    main: function () { return els.coverageView; },
+    show: function () { if (!covv.built) buildCoverageView(); else renderCoverage(); },
+    onVersion: renderCoverage,
+    onPayload: renderCoverage
+  };
+
   function buildDocsView() {
     if (docs.built) return;
     docs.built = true;
@@ -9006,6 +9266,7 @@
     els.docsView = document.getElementById("docs-view");
     els.iocsView = document.getElementById("iocs-view");
     els.campaignsView = document.getElementById("campaigns-view");
+    els.coverageView = document.getElementById("coverage-view");
     els.docsZoom = document.getElementById("docs-zoom");
     els.content.tabIndex = -1;
     viewTabs().forEach(function (b, i, tabs) {

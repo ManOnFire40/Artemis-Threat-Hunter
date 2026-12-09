@@ -28,6 +28,8 @@
               aria-controls="techniques-view" title="Techniques (g t)">Techniques</button>
       <button id="view-rules" class="view-tab" type="button" role="tab" data-view="rules" aria-selected="false"
               aria-controls="rules-view" tabindex="-1" title="All YARA and Sigma rules (g r)">Rules</button>
+      <button id="view-coverage" class="view-tab" type="button" role="tab" data-view="coverage" aria-selected="false"
+              aria-controls="coverage-view" tabindex="-1" title="ATT&amp;CK coverage heatmap per platform (g m)">Coverage</button>
       <button id="view-campaigns" class="view-tab" type="button" role="tab" data-view="campaigns" aria-selected="false"
               aria-controls="campaigns-view" tabindex="-1" title="Hunt campaigns: packs of techniques with run tracking (g c)">Campaigns</button>
       <button id="view-iocs" class="view-tab" type="button" role="tab" data-view="iocs" aria-selected="false"
@@ -79,6 +81,7 @@
   </section>
 </main>
 <main class="rules-layout" id="rules-view" aria-label="Rules library" hidden></main>
+<main class="tool-layout" id="coverage-view" aria-label="ATT&amp;CK coverage" hidden></main>
 <main class="tool-layout" id="campaigns-view" aria-label="Hunt campaigns" hidden></main>
 <main class="tool-layout" id="iocs-view" aria-label="IOC hunt" hidden></main>
 <main class="docs-layout" id="docs-view" aria-label="Documentation" hidden></main>

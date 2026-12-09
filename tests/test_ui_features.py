@@ -82,3 +82,26 @@ def test_campaign_create_track_and_copy(tmp_path):
         saved = list((data / "my-campaigns").glob("cmp_*.json"))
         assert len(saved) == 1 and '"status": "findings"' in saved[0].read_text(encoding="utf-8")
         assert not errors
+
+
+def test_coverage_matrix_compare_and_navigator_layer(tmp_path):
+    out = tmp_path / "layer.json"
+    with open_app(sync_api, tmp_path, dialog=lambda kind, name="": str(out)) as (pg, api, data, errors):
+        pg.click("#view-coverage")
+        pg.locator("#coverage-view .cov-cell").first.wait_for()
+        assert "techniques have a query on KATA 7.1" in pg.locator("#coverage-view .cov-summary").inner_text()
+        assert pg.locator("#coverage-view .cov-col").count() >= 10
+        pg.get_by_role("radio", name="Compare platforms").click()
+        assert pg.locator("#coverage-view .cov-row").count() == 17
+        pg.locator("#coverage-view .cov-platform-btn", has_text="Microsoft Sentinel (KQL)").click()
+        pg.wait_for_function("document.querySelector('#platform-name').textContent.includes('Sentinel')")
+        assert pg.locator("#coverage-view .cov-matrix").count() == 1
+        pg.get_by_role("button", name="ATT&CK Navigator layer").click()
+        pg.wait_for_function("document.querySelector('#toast') && !document.querySelector('#toast').hidden")
+        import json
+        layer = json.loads(out.read_text(encoding="utf-8"))
+        assert layer["domain"] == "enterprise-attack" and layer["techniques"]
+        assert "Sentinel" in layer["name"]
+        pg.locator("#coverage-view .cov-cell").first.click()
+        assert pg.locator("#techniques-view").is_visible()
+        assert not errors
