@@ -986,7 +986,11 @@ class Api:
                         else:
                             recorded.pop(key, None)
                 if remove_deleted:
+                    shared = sigma_sync.keys_in_other_repos(data, src["id"])
                     for x in d["removed"]:
+                        if x["key"] in shared:
+                            result.setdefault("kept", []).append(x["key"])  # another repository still has it
+                            continue
                         if delete_sigma(my, self._sync_rule_id(src, x["key"])):
                             result["removed"] += 1
             sigma_sync.save_state(data, src, recorded)

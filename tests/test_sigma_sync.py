@@ -166,3 +166,22 @@ def test_local_folder_source(api, tmp_path):
     (repo / "rules" / "a.yml").write_text(rule(A, "A"), encoding="utf-8")
     res = api.sync_check({"url": str(repo), "kind": "folder", "subdir": "rules"})
     assert res["source"]["kind"] == "folder" and res["total"] == 1
+
+
+def test_rule_shared_by_two_repos_is_kept_while_one_still_has_it(api, tmp_path):
+    one = {"url": "https://github.com/acme/rules", "subdir": "rules/windows"}
+    two = {"url": "https://github.com/fork/rules", "subdir": "rules/windows"}
+    api._archive["zip"] = make_zip({"rules/windows/a.yml": rule(A, "Rule A")})
+    api.sync_check(one)
+    api.sync_apply("repo_acme_rules")
+    api.sync_check(two)
+    api.sync_apply("repo_fork_rules")
+    # The first repository drops A; the fork still ships it, so it stays installed.
+    api._archive["zip"] = make_zip({"rules/windows/b.yml": rule(B, "Rule B")})
+    api.sync_check(one)
+    out = api.sync_apply("repo_acme_rules", True)
+    assert out["removed"] == 0 and out["kept"] == [A] and "error" not in api.get_sigma(A)
+    # Once the fork drops it too, removing it deletes it.
+    api.sync_check(two)
+    out = api.sync_apply("repo_fork_rules", True)
+    assert out["removed"] == 1 and "error" in api.get_sigma(A)

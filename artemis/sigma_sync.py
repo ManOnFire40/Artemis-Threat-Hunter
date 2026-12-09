@@ -306,6 +306,19 @@ def list_sources(base: Path | None) -> list[dict]:
     return out
 
 
+def keys_in_other_repos(base: Path, sid: str) -> set[str]:
+    """Sigma ids that another synced repository also installed. Sigma ids are global, so two repositories (a
+    fork, a copy) can ship the same rule; it is stored once, and removing it from one source must not delete it
+    while another still has it."""
+    out = set()
+    d = sync_dir(base)
+    if d.is_dir():
+        for p in d.glob("repo_*.json"):
+            if p.stem != sid:
+                out.update(k for k in (load_state(base, p.stem).get("rules") or {}) if not k.startswith("path:"))
+    return out
+
+
 def sigmahq_bundle_path(base: Path | None) -> Path | None:
     if base is None:
         return None

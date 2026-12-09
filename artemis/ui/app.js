@@ -9457,6 +9457,7 @@
       if (out.payload) setPayload(out.payload);
       var msg = "Installed " + plural(out.installed || 0, "rule");
       if (out.removed) msg += ", removed " + out.removed;
+      if (out.kept && out.kept.length) msg += ", kept " + out.kept.length + " still in another repository";
       if (out.skipped && out.skipped.length) msg += "; " + out.skipped.length + " not installed (e.g. " + out.skipped[0][1] + ")";
       showToast(msg, !!(out.skipped && out.skipped.length && !out.installed));
       syn.res = null;
