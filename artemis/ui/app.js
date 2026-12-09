@@ -26,7 +26,9 @@
     upload: "M8 12.5V3.5m0 0L4.8 6.7M8 3.5l3.2 3.2M3 13.5h10",
     file: "M4 1.8h5l3 3v9.4H4zM9 1.8v3h3",
     filter: "M2.5 3.5h11l-4.3 5.1v4.1l-2.4 1.3V8.6z",
-    scan: "M2 5V3.5A1.5 1.5 0 0 1 3.5 2H5M11 2h1.5A1.5 1.5 0 0 1 14 3.5V5M14 11v1.5a1.5 1.5 0 0 1-1.5 1.5H11M5 14H3.5A1.5 1.5 0 0 1 2 12.5V11M4.5 8h7"
+    scan: "M2 5V3.5A1.5 1.5 0 0 1 3.5 2H5M11 2h1.5A1.5 1.5 0 0 1 14 3.5V5M14 11v1.5a1.5 1.5 0 0 1-1.5 1.5H11M5 14H3.5A1.5 1.5 0 0 1 2 12.5V11M4.5 8h7",
+    play: "M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z",
+    send: "M2.5 8h7m-7 0L2 3.2a.5.5 0 0 1 .7-.5l10.8 4.9a.5.5 0 0 1 0 .9L2.7 13.3a.5.5 0 0 1-.7-.5z"
   };
 
   var TACTIC_ORDER = ["Reconnaissance", "Resource Development", "Initial Access", "Execution", "Persistence",
@@ -1401,7 +1403,7 @@
     return cur;
   }
 
-  function renderCard(card, version, caveats) {
+  function renderCard(card, version, caveats, technique) {
     var node = el("article", "card" + (card.query ? "" : " is-unavailable"));
     var isMine = card.source === "mine";
     var fromSigma = isMine && card.mode === "sigma";
@@ -1428,6 +1430,7 @@
       });
       copy.setAttribute("aria-label", "Copy query: " + card.title);
       bar.appendChild(copy);
+      liveButtons(bar, card, version, technique);
       wrap.appendChild(bar);
       var pre = el("pre", "query");
       pre.tabIndex = 0;
@@ -1680,7 +1683,7 @@
       if (cards.length) {
         host.appendChild(el("h2", "section-title", "Detections that can't run here"));
         var listEl = el("div", "cards");
-        cards.forEach(function (c) { listEl.appendChild(renderCard(c, version, version.caveats || [])); });
+        cards.forEach(function (c) { listEl.appendChild(renderCard(c, version, version.caveats || [], technique)); });
         host.appendChild(listEl);
       }
       host.appendChild(yaraSection(technique));
@@ -1712,7 +1715,7 @@
       var rb = (b.c.query ? 0 : 3) + (rank[b.c.source] === undefined ? 1 : rank[b.c.source]);
       return ra - rb || a.i - b.i;
     });
-    ordered.forEach(function (o) { listNode.appendChild(renderCard(o.c, version, version.caveats || [])); });
+    ordered.forEach(function (o) { listNode.appendChild(renderCard(o.c, version, version.caveats || [], technique)); });
     host.appendChild(listNode);
     host.appendChild(yaraSection(technique));
     host.appendChild(sigmaSection(technique));
@@ -2673,7 +2676,8 @@
   function modalOpen() {
     return !!((els.editor && els.editor.open) || (els.yaraEditor && els.yaraEditor.open) ||
       (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open) ||
-      (els.siemWin && els.siemWin.open) || (els.docsZoom && els.docsZoom.open));
+      (els.siemWin && els.siemWin.open) || (els.docsZoom && els.docsZoom.open) ||
+      (els.syncWin && els.syncWin.open) || (els.liveWin && els.liveWin.open));
   }
 
   function modalHead(idText, technique, titleText, onClose) {
@@ -8279,7 +8283,7 @@
         cardsHost.textContent = "";
         var ok = cards.filter(function (x) { return !!x.query; });
         if (!ok.length) { cardsHost.appendChild(el("p", "tool-note", "No query for " + t.id + " on " + (v ? v.label : "this platform") + ".")); return; }
-        ok.forEach(function (x) { cardsHost.appendChild(renderCard(x, v, (v && v.caveats) || [])); });
+        ok.forEach(function (x) { cardsHost.appendChild(renderCard(x, v, (v && v.caveats) || [], findTechnique(t.id) || t)); });
       }, function () { cardsHost.appendChild(el("p", "tool-note is-warning", "Couldn't load the queries.")); });
     }
     row.addEventListener("toggle", function () {
@@ -8720,6 +8724,507 @@
     onPayload: renderCoverage
   };
 
+  /* ---------- Run hunts and export them (live connections; Copy always stays) ---------- */
+
+  var live = { info: null, loading: null, forms: {} };   // forms: the non-secret connection fields per platform
+  var lw = null;   // the open Run / Export window
+
+  function liveInfo(refresh) {
+    if (!hasApi("live_info")) return Promise.resolve(null);
+    if (live.info && !refresh) return Promise.resolve(live.info);
+    if (live.loading && !refresh) return live.loading;
+    live.loading = Promise.resolve(state.api.live_info()).then(function (res) {
+      live.loading = null;
+      if (res && !res.error) live.info = res;
+      return live.info;
+    }, function () { live.loading = null; return null; });
+    return live.loading;
+  }
+
+  function livePlatform(id) {
+    return ((live.info && live.info.platforms) || []).filter(function (p) { return p.id === id; })[0] || { id: id, label: id };
+  }
+
+  function liveButtons(bar, card, version, technique) {
+    if (!hasApi("live_run") || !version || !card.query) return;
+    var host = el("span", "live-actions");
+    bar.appendChild(host);
+    liveInfo().then(function (info) {
+      var t = info && info.targets && info.targets[version.id];
+      if (!t) return;
+      var tech = card.source === "ioc" ? null : technique || null;
+      if (t.run) {
+        var run = button("button-ghost run-button", "play", "Run", function () {
+          openLive({ mode: "run", card: card, version: version, technique: tech, platform: t.run, returnFocus: run });
+        });
+        run.title = "Run this query on your " + livePlatform(t.run).label + " and see the hits here";
+        run.setAttribute("aria-label", "Run query: " + card.title);
+        host.appendChild(run);
+      }
+      if (t["export"]) {
+        var exp = button("button-ghost export-button", "send", "Export…", function () {
+          openLive({ mode: "export", card: card, version: version, technique: tech, platform: t["export"], returnFocus: exp });
+        });
+        exp.title = t["export"] === "qradar" ? "Save this AQL as a QRadar search (guided steps)"
+          : "Create a saved search, alert or detection rule in " + livePlatform(t["export"]).label + " (you confirm first)";
+        exp.setAttribute("aria-label", "Export query: " + card.title);
+        host.appendChild(exp);
+      }
+    });
+  }
+
+  function openLive(opts) {
+    if (!hasApi("live_run")) return;
+    closePopover(false);
+    lw = { mode: opts.mode || "connections", card: opts.card || null, version: opts.version || null,
+           technique: opts.technique || null, platform: opts.platform || null, token: "", window: "24h", limit: 100,
+           result: null, error: null, busy: false, plan: null, created: null, pick: opts.platform || "splunk",
+           returnFocus: opts.returnFocus || document.activeElement,
+           exp: { name: opts.card ? ((opts.technique && opts.technique.id ? opts.technique.id + " " : "") + opts.card.title).slice(0, 100) : "",
+                  description: opts.card ? (opts.card.description || "") : "", kind: "search", schedule: "1h",
+                  severity: "medium", enabled: false } };
+    if (!els.liveWin._wired) {
+      els.liveWin._wired = true;
+      els.liveWin.addEventListener("cancel", function (e) { e.preventDefault(); if (lw && !lw.busy) closeLive(); });
+    }
+    showDialog(els.liveWin);
+    liveInfo(true).then(function () { if (lw) renderLive(); });
+    renderLive();
+  }
+
+  function closeLive() {
+    if (!lw) return;
+    var ret = lw.returnFocus;
+    lw = null;
+    hideDialog(els.liveWin);
+    els.liveWin.textContent = "";
+    if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
+  }
+
+  function liveBusy(on) {
+    lw.busy = on;
+    els.liveWin.classList.toggle("is-busy", on);
+  }
+
+  function liveConn(p) { return live.info && live.info.connections ? live.info.connections[p] : null; }
+
+  function renderLive() {
+    var d = els.liveWin;
+    var keep = d.querySelector(".live-table-wrap");
+    var scroll = keep ? keep.scrollTop : 0;
+    d.textContent = "";
+    d.classList.toggle("is-busy", lw.busy);
+    var p = livePlatform(lw.platform || lw.pick);
+    var title = lw.mode === "run" ? "Run on " + p.label : lw.mode === "export" ? "Export to " + p.label : "Live connections";
+    d.appendChild(modalHead("live-title", lw.technique || (lw.mode === "connections" ? "Run and export" : "IOC hunt"),
+      title, function () { if (!lw.busy) closeLive(); }));
+    var body = el("div", "modal-body live-body");
+    if (lw.card) body.appendChild(liveQueryBox());
+    if (lw.mode === "connections") body.appendChild(liveConnections());
+    else if (!(lw.mode === "export" && lw.platform === "qradar")) body.appendChild(liveConnectionBox(lw.platform));
+    if (lw.mode === "run") body.appendChild(liveRunBox());
+    if (lw.mode === "export") body.appendChild(liveExportBox());
+    if (lw.error) {
+      var err = el("p", "form-error live-error", lw.error);
+      err.setAttribute("role", "alert");
+      body.appendChild(err);
+    }
+    if (lw.mode === "run" && lw.result) body.appendChild(liveResult(lw.result));
+    d.appendChild(body);
+    var foot = el("footer", "modal-foot");
+    var acts = el("div", "modal-actions");
+    acts.appendChild(button("", "close", "Close", function () { if (!lw.busy) closeLive(); }));
+    foot.appendChild(acts);
+    d.appendChild(foot);
+    var wrap = d.querySelector(".live-table-wrap");
+    if (wrap && scroll) wrap.scrollTop = scroll;
+  }
+
+  function liveQueryBox() {
+    var box = el("details", "live-query");
+    var sum = el("summary", null);
+    sum.appendChild(el("span", "live-query-title", lw.card.title));
+    sum.appendChild(el("span", "lang-badge", langOf(lw.version)));
+    box.appendChild(sum);
+    var pre = el("pre", "query live-query-text");
+    var code = el("code");
+    code.appendChild(highlightQuery(lw.card.query, langOf(lw.version)));
+    pre.appendChild(code);
+    box.appendChild(pre);
+    var copy = button("button-ghost copy-button", "copy", "Copy query", function () {
+      copyWithFeedback(copy, lw.card.query, "copy", "Copy query");
+    });
+    box.appendChild(copy);
+    return box;
+  }
+
+  function liveConnections() {
+    var box = el("section", "live-section");
+    box.appendChild(el("p", "field-hint", "Connect to run hunts from their cards and to export them. A connection " +
+      "lasts until you disconnect or close Artemis; the token is kept in memory only and never saved."));
+    var list = el("div", "live-conn-list");
+    ((live.info && live.info.platforms) || []).forEach(function (p) {
+      var c = liveConn(p.id);
+      var row = el("div", "live-conn-row" + (c ? " is-on" : ""));
+      var txt = el("span", "live-conn-text");
+      txt.appendChild(el("span", "live-conn-name", p.label));
+      txt.appendChild(el("span", "live-conn-meta", c ? "Connected to " + c.url + " since " + c.since : "Not connected"));
+      row.appendChild(txt);
+      if (c) row.appendChild(button("button-ghost", "close", "Disconnect", function () { liveDisconnect(p.id); }));
+      else row.appendChild(button("button-ghost", "plus", "Connect…", function () { lw.pick = p.id; lw.error = null; renderLive(); }));
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+    if (!liveConn(lw.pick)) box.appendChild(liveConnectionBox(lw.pick));
+    return box;
+  }
+
+  function liveConnectionBox(pid) {
+    var p = livePlatform(pid);
+    var c = liveConn(pid);
+    var box = el("section", "live-section live-conn");
+    if (c) {
+      var line = el("div", "live-connected");
+      line.appendChild(icon("check"));
+      line.appendChild(el("span", null, "Connected to " + c.url + (c.pattern ? " · " + c.pattern : "") +
+        (c.workspace ? " · workspace " + c.workspace : "") + " since " + c.since + (c.verify ? "" : " · certificate not checked")));
+      line.appendChild(button("button-ghost", "close", "Disconnect", function () { liveDisconnect(pid); }));
+      box.appendChild(line);
+      if (lw.mode === "export" && pid === "elastic" && !c.kibana_url) {
+        box.appendChild(el("p", "tool-note is-warning", "Detection rules are created in Kibana: disconnect and connect " +
+          "again with the Kibana address to export."));
+      }
+      return box;
+    }
+    var f = live.forms[pid] || (live.forms[pid] = { url: p.default_url || "", verify: true, pattern: "", kibana_url: "", workspace: "" });
+    box.appendChild(el("h3", "live-h", "Connect to " + p.label));
+    var grid = el("div", "live-form");
+    function input(label, key, ph, hint, type) {
+      var i = el("input", "input");
+      i.type = type || "text";
+      i.placeholder = ph || "";
+      i.spellcheck = false;
+      i.autocomplete = "off";
+      i.value = key === "token" ? lw.token : (f[key] || "");
+      i.addEventListener("input", function () { if (key === "token") lw.token = i.value; else f[key] = i.value; });
+      i.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); liveConnect(pid); } });
+      var w = field(label, i, hint);
+      w.dataset.key = key;
+      grid.appendChild(w);
+      return i;
+    }
+    input("Address", "url", p.url_hint, null);
+    input(p.token || "Token", "token", "", "Needs " + (p.permission || "read access") + ". Kept in memory until you " +
+      "disconnect or close Artemis; never saved, sent only to this address over https.", "password");
+    if (pid === "elastic") {
+      input("Index pattern", "pattern", "logs-*,winlogbeat-*", "Where EQL hunts search (ES|QL hunts name their own indexes).");
+      input("Kibana address", "kibana_url", "https://kibana.example.com:5601", "Optional: needed only to export detection rules.");
+    }
+    if (pid === "sentinel") input("Workspace ID", "workspace", "00000000-0000-0000-0000-000000000000", "On the Log Analytics workspace Overview page.");
+    box.appendChild(grid);
+    var row = el("div", "tool-actions");
+    var lab = el("label", "live-check");
+    var cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = f.verify !== false;
+    cb.addEventListener("change", function () { f.verify = cb.checked; });
+    lab.appendChild(cb);
+    lab.appendChild(el("span", null, "Check the server certificate"));
+    row.appendChild(lab);
+    var go = button("button-primary", "target", lw.busy ? "Connecting…" : "Connect", function () { liveConnect(pid); });
+    go.disabled = lw.busy;
+    row.appendChild(go);
+    box.appendChild(row);
+    return box;
+  }
+
+  function liveConnect(pid) {
+    var f = live.forms[pid] || {};
+    if (!String(lw.token || "").trim()) { lw.error = "Enter the token"; renderLive(); return; }
+    lw.error = null;
+    liveBusy(true);
+    renderLive();
+    var opts = { url: f.url, token: lw.token, verify: f.verify !== false, pattern: f.pattern, kibana_url: f.kibana_url, workspace: f.workspace };
+    Promise.resolve(state.api.live_connect(pid, opts)).then(function (res) {
+      if (!lw) return;
+      lw.token = "";
+      opts.token = "";
+      liveBusy(false);
+      if (!res || res.error) { lw.error = (res && res.error) || "No answer"; renderLive(); return; }
+      liveInfo(true).then(function () {
+        if (!lw) return;
+        showToast("Connected to " + livePlatform(pid).label);
+        renderLive();
+        if (lw.mode === "run" && !lw.result) liveRun();
+      });
+    }, function (e) { if (lw) { lw.token = ""; liveBusy(false); lw.error = String(e); renderLive(); } });
+  }
+
+  function liveDisconnect(pid) {
+    Promise.resolve(state.api.live_disconnect(pid)).then(function () {
+      return liveInfo(true);
+    }).then(function () {
+      if (!lw) return;
+      lw.plan = null;
+      showToast("Disconnected from " + livePlatform(pid).label);
+      renderLive();
+    });
+  }
+
+  function liveRunBox() {
+    var box = el("section", "live-section live-run");
+    var row = el("div", "live-run-row");
+    var sel = el("select", "input select");
+    ((live.info && live.info.windows) || [{ id: "24h", label: "Last 24 hours" }]).forEach(function (w) {
+      var o = el("option", null, w.label);
+      o.value = w.id;
+      sel.appendChild(o);
+    });
+    sel.value = lw.window;
+    sel.addEventListener("change", function () { lw.window = sel.value; });
+    row.appendChild(field("Time range", sel));
+    var lim = el("input", "input");
+    lim.type = "number";
+    lim.min = "1";
+    lim.max = String((live.info && live.info.limit_max) || 1000);
+    lim.value = String(lw.limit);
+    lim.addEventListener("input", function () { lw.limit = parseInt(lim.value, 10) || 100; });
+    row.appendChild(field("Max rows", lim));
+    var go = button("button-primary", "play", lw.busy ? "Running…" : lw.result ? "Run again" : "Run", liveRun);
+    go.disabled = lw.busy || !liveConn(lw.platform);
+    row.appendChild(go);
+    box.appendChild(row);
+    return box;
+  }
+
+  function liveRun() {
+    if (!lw || lw.busy) return;
+    lw.error = null;
+    liveBusy(true);
+    renderLive();
+    Promise.resolve(state.api.live_run(lw.version.id, lw.card.query, lw.window, lw.limit)).then(function (res) {
+      if (!lw) return;
+      liveBusy(false);
+      if (!res || res.error) {
+        lw.error = (res && res.error) || "No answer";
+        if (res && res.need) liveInfo(true).then(function () { if (lw) renderLive(); });
+      } else lw.result = res;
+      renderLive();
+    }, function (e) { if (lw) { liveBusy(false); lw.error = String(e); renderLive(); } });
+  }
+
+  function liveResult(res) {
+    var box = el("section", "live-result");
+    var head = el("div", "live-result-head");
+    var n = res.count;
+    var summary = el("p", "live-count" + (n ? " has-hits" : ""), n ? plural(n, "hit") + (res.truncated ? " (row limit reached)" : "")
+      : "No hits");
+    head.appendChild(summary);
+    head.appendChild(el("span", "live-meta", res.window_label + " · " + (res.elapsed_ms / 1000).toFixed(1) + " s"));
+    if (n) {
+      var tsv = button("button-ghost copy-button", "copy", "Copy rows", function () {
+        var lines = [res.columns.join("\t")].concat(res.rows.map(function (r) {
+          return r.map(function (v) { return String(v).replace(/[\t\r\n]+/g, " "); }).join("\t");
+        }));
+        copyWithFeedback(tsv, lines.join("\n"), "copy", "Copy rows");
+      });
+      tsv.title = "Copy the rows as tab-separated text (pastes into a spreadsheet)";
+      head.appendChild(tsv);
+    }
+    var sent = button("button-ghost copy-button", "copy", "Copy sent query", function () {
+      copyWithFeedback(sent, res.query, "copy", "Copy sent query");
+    });
+    sent.title = "The query exactly as Artemis sent it, with the row limit and time range added";
+    head.appendChild(sent);
+    box.appendChild(head);
+    if (!n) {
+      box.appendChild(el("p", "tool-note", "Nothing matched in " + res.window_label.toLowerCase() +
+        ". Try a longer time range, or check that the data is collected (Coverage tab)."));
+      return box;
+    }
+    if (res.hidden_columns) box.appendChild(el("p", "tool-note", plural(res.hidden_columns, "more column") + " not shown."));
+    var wrap = el("div", "live-table-wrap");
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-label", "Hits");
+    var table = el("table", "live-table");
+    var thead = el("thead");
+    var tr = el("tr");
+    res.columns.forEach(function (c) { tr.appendChild(el("th", null, c)); });
+    thead.appendChild(tr);
+    table.appendChild(thead);
+    var tbody = el("tbody");
+    res.rows.forEach(function (r) {
+      var row = el("tr");
+      r.forEach(function (v) {
+        var td = el("td", null, v);
+        if (v.length > 80) td.title = v;
+        row.appendChild(td);
+      });
+      tbody.appendChild(row);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    box.appendChild(wrap);
+    return box;
+  }
+
+  function liveExportBox() {
+    var box = el("section", "live-section live-export");
+    var e = lw.exp;
+    if (lw.created) {
+      var ok = el("div", "live-created");
+      ok.setAttribute("role", "status");
+      ok.appendChild(icon("check"));
+      var t = el("div", null);
+      t.appendChild(el("strong", null, "Created " + (lw.created.created === "rule" ? "detection rule" :
+        lw.created.created === "alert" ? "alert" : "saved search") + " “" + lw.created.name + "”."));
+      t.appendChild(el("p", "field-hint", "Find it in " + lw.created.where + "." + (e.enabled ? "" : " It was created disabled: review and enable it there.")));
+      ok.appendChild(t);
+      box.appendChild(ok);
+      return box;
+    }
+    if (lw.plan) return liveExportPlan(lw.plan);
+    var grid = el("div", "live-form");
+    var name = el("input", "input");
+    name.type = "text";
+    name.maxLength = 100;
+    name.value = e.name;
+    name.addEventListener("input", function () { e.name = name.value; });
+    var nw = field("Name", name);
+    nw.classList.add("is-wide");
+    grid.appendChild(nw);
+    var desc = el("textarea", "input live-desc");
+    desc.rows = 2;
+    desc.value = e.description;
+    desc.addEventListener("input", function () { e.description = desc.value; });
+    var dw = field("Description", desc);
+    dw.classList.add("is-wide");
+    grid.appendChild(dw);
+    if (lw.platform !== "qradar") {
+      if (lw.platform === "splunk") {
+        var kindWrap = el("div", "field");
+        kindWrap.appendChild(el("span", "field-label", "Create"));
+        segmented(kindWrap, "Create", [["search", "Saved search"], ["alert", "Alert"]], function () { return e.kind; },
+          function (k) { e.kind = k; renderLive(); });
+        grid.appendChild(kindWrap);
+      }
+      if (lw.platform !== "splunk" || e.kind === "alert") {
+        grid.appendChild(liveSelect("Runs", (live.info && live.info.schedules) || [], e.schedule, function (v) { e.schedule = v; }));
+        grid.appendChild(liveSelect("Severity", ((live.info && live.info.severities) || ["low", "medium", "high", "critical"]).map(function (s) {
+          return { id: s, label: s.charAt(0).toUpperCase() + s.slice(1) };
+        }), e.severity, function (v) { e.severity = v; }));
+      }
+    }
+    box.appendChild(grid);
+    if (lw.platform !== "qradar") {
+      var lab = el("label", "live-check");
+      var cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = e.enabled;
+      cb.addEventListener("change", function () { e.enabled = cb.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(el("span", null, "Enable it right away (otherwise it is created disabled, for you to review)"));
+      box.appendChild(lab);
+    }
+    var row = el("div", "tool-actions");
+    var review = button("button-primary", "zoom", lw.busy ? "Preparing…" : lw.platform === "qradar" ? "Show the steps" : "Review what will be created", liveExportReview);
+    review.disabled = lw.busy;
+    row.appendChild(review);
+    box.appendChild(row);
+    return box;
+  }
+
+  function liveSelect(label, options, value, onChange) {
+    var sel = el("select", "input select");
+    options.forEach(function (o) {
+      var opt = el("option", null, o.label);
+      opt.value = o.id;
+      sel.appendChild(opt);
+    });
+    sel.value = value;
+    sel.addEventListener("change", function () { onChange(sel.value); });
+    return field(label, sel);
+  }
+
+  function liveExportReview() {
+    var e = lw.exp;
+    if (!String(e.name || "").trim()) { lw.error = "Give it a name"; renderLive(); return; }
+    lw.error = null;
+    liveBusy(true);
+    renderLive();
+    var t = lw.technique;
+    var opts = { name: e.name, description: e.description, kind: e.kind, schedule: e.schedule, severity: e.severity,
+                 enabled: e.enabled, technique: t && t.id ? { id: t.id, name: t.name, tactics: t.tactics || [],
+                 parent_name: t.parent_id ? ((findTechnique(t.parent_id) || {}).name || "") : "" } : null };
+    Promise.resolve(state.api.live_export_plan(lw.version.id, lw.card.query, opts)).then(function (res) {
+      if (!lw) return;
+      liveBusy(false);
+      if (!res || res.error) lw.error = (res && res.error) || "No answer";
+      else lw.plan = res;
+      renderLive();
+    }, function (err) { if (lw) { liveBusy(false); lw.error = String(err); renderLive(); } });
+  }
+
+  function liveExportPlan(plan) {
+    var box = el("section", "live-plan");
+    var p = livePlatform(plan.platform);
+    if (plan.manual) {
+      box.appendChild(el("p", "field-hint", p.label + "'s API cannot create a saved search from AQL, so this one is a few clicks:"));
+      var ol = el("ol", "live-steps");
+      plan.steps.forEach(function (s) { ol.appendChild(el("li", null, s)); });
+      box.appendChild(ol);
+      var copy = button("button-primary copy-button", "copy", "Copy the AQL", function () { copyWithFeedback(copy, plan.query, "copy", "Copy the AQL"); });
+      var row = el("div", "tool-actions");
+      row.appendChild(button("live-back", "chevron", "Back", function () { lw.plan = null; renderLive(); }));
+      row.appendChild(copy);
+      box.appendChild(row);
+      return box;
+    }
+    var warn = el("div", "live-confirm");
+    warn.setAttribute("role", "note");
+    warn.appendChild(icon("alert"));
+    warn.appendChild(el("p", null, "This will create the following in your " + p.label + ". Nothing has been written yet."));
+    box.appendChild(warn);
+    var dl = el("dl", "live-summary");
+    plan.summary.forEach(function (kv) {
+      dl.appendChild(el("dt", null, kv[0]));
+      dl.appendChild(el("dd", null, kv[1]));
+    });
+    box.appendChild(dl);
+    var det = el("details", "live-preview");
+    det.appendChild(el("summary", null, "Exactly what will be sent"));
+    det.appendChild(el("pre", "query", JSON.stringify(plan.preview, null, 2)));
+    box.appendChild(det);
+    if (!liveConn(plan.platform)) box.appendChild(el("p", "tool-note is-warning", "Connect above to create it."));
+    var row2 = el("div", "tool-actions");
+    row2.appendChild(button("live-back", "chevron", "Back", function () { lw.plan = null; renderLive(); }));
+    var create = button("button-primary live-create", "send", lw.busy ? "Creating…" : "Create in " + p.label, liveExportConfirm);
+    create.disabled = lw.busy || !liveConn(plan.platform) || !!plan.needs_kibana && !(liveConn("elastic") || {}).kibana_url;
+    row2.appendChild(create);
+    box.appendChild(row2);
+    return box;
+  }
+
+  function liveExportConfirm() {
+    if (!lw || !lw.plan || lw.busy) return;
+    lw.error = null;
+    liveBusy(true);
+    renderLive();
+    Promise.resolve(state.api.live_export_confirm(lw.plan.plan_id)).then(function (res) {
+      if (!lw) return;
+      liveBusy(false);
+      if (!res || res.error) {
+        lw.error = (res && res.error) || "No answer";
+        lw.plan = null;   // a plan is confirmed once: review it again
+      } else {
+        lw.created = res;
+        showToast("Created in " + livePlatform(lw.platform).label);
+      }
+      renderLive();
+    }, function (e) { if (lw) { liveBusy(false); lw.error = String(e); lw.plan = null; renderLive(); } });
+  }
+
   /* ---------- Sigma repository sync (Settings > Sync Sigma rules) ---------- */
 
   var syn = null;
@@ -9156,6 +9661,11 @@
         var siemItem = menuItem("target", "Connect SIEM…", function () { closePopover(false); openSiem(els.settingsButton); });
         siemItem.appendChild(el("span", "popover-sub", "Map your Splunk, QRadar or Elastic indexes, log sources and fields"));
         menu.appendChild(siemItem);
+        if (hasApi("live_info")) {
+          var liveItem = menuItem("play", "Live connections\u2026", function () { closePopover(false); openLive({ mode: "connections", returnFocus: els.settingsButton }); });
+          liveItem.appendChild(el("span", "popover-sub", "Connect Splunk, QRadar, Elastic, Defender XDR or Sentinel to run and export hunts"));
+          menu.appendChild(liveItem);
+        }
         menu.appendChild(el("div", "popover-sep"));
       }
       if (hasApi("sigma_lint")) {
@@ -9418,6 +9928,7 @@
 
   function setPayload(payload) {
     state.payload = payload;
+    live.info = null;   // targets may have changed (a new Connect SIEM environment): re-read on the next card
     state.cache = {};
     state.yaraCache = {};
     state.sigmaCache = {};
@@ -9498,6 +10009,7 @@
     els.importWin = document.getElementById("import-window");
     els.siemWin = document.getElementById("siem-window");
     els.syncWin = document.getElementById("sync-window");
+    els.liveWin = document.getElementById("live-window");
     els.settings = document.getElementById("settings");
     els.settingsButton = document.getElementById("settings-button");
     els.settingsMenu = document.getElementById("settings-menu");

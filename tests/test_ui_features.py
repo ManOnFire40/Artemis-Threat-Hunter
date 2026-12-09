@@ -128,3 +128,50 @@ def test_sigma_sync_from_a_local_folder(tmp_path):
         pg.locator("#toast", has_text="Installed 1 rule").wait_for()
         assert "error" not in api.get_sigma("44444444-4444-4444-8444-444444444444")
         assert not errors
+
+
+def _pick(pg, platform_label, tid):
+    pg.click("#platform-button")
+    pg.get_by_role("option", name=platform_label).first.click()
+    pg.fill("#search", tid)
+    pg.locator("#techniques .technique[data-id='%s']:visible" % tid).first.click()
+    pg.locator("#detail .card .run-button, #detail .card .export-button").first.wait_for()
+
+
+def test_run_hunt_on_splunk_keeps_copy_and_never_shows_token(tmp_path):
+    import json as _json
+    from tests.test_siem_live import Fake
+    lines = _json.dumps({"preview": False, "result": {"_time": "2026-12-09", "host": "WS-17", "Image": "powershell.exe"}})
+    fake = Fake({("GET", "/services/server/info"): {}, ("POST", "/services/search/jobs/export"): lines,
+                 ("POST", "/services/saved/searches"): {"entry": [{"name": "x"}]}})
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        api._live_opener = fake
+        _pick(pg, "Splunk", "T1047")
+        card = pg.locator("#detail .card").filter(has=pg.locator(".run-button")).first
+        assert card.locator(".copy-button").count() == 1          # Copy stays next to Run and Export
+        card.locator(".run-button").click()
+        pg.wait_for_selector("#live-window[open]")
+        pg.fill("#live-window input[type=password]", "SECRET-TOKEN-123")
+        pg.fill("#live-window .field[data-key=url] input", "https://splunk.example:8089")
+        pg.locator("#live-window .button-primary", has_text="Connect").click()
+        pg.wait_for_selector("#live-window .live-table td")
+        text = pg.locator("#live-window").inner_text()
+        assert "1 hit" in text and "WS-17" in text and "Connected to https://splunk.example:8089" in text
+        assert pg.locator("#live-window input[type=password]").count() == 0
+        assert "SECRET-TOKEN-123" not in pg.content()
+        pg.screenshot(path=str(tmp_path / "run.png"))
+        pg.locator("#live-window .modal-foot .button", has_text="Close").click()
+
+        card.locator(".export-button").click()
+        pg.wait_for_selector("#live-window[open]")
+        pg.locator("#live-window .rf-seg-item", has_text="Alert").click()
+        pg.locator("#live-window .button-primary", has_text="Review what will be created").click()
+        pg.wait_for_selector("#live-window .live-confirm")
+        assert "Nothing has been written yet" in pg.locator("#live-window .live-confirm").inner_text()
+        assert "Disabled" in pg.locator("#live-window .live-summary").inner_text()
+        assert not [c for c in fake.calls if "saved/searches" in c.full_url]   # nothing created before confirming
+        pg.screenshot(path=str(tmp_path / "export.png"))
+        pg.locator("#live-window .live-create").click()
+        pg.wait_for_selector("#live-window .live-created")
+        assert len([c for c in fake.calls if "saved/searches" in c.full_url]) == 1
+        assert not errors

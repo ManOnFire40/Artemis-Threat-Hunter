@@ -136,5 +136,5 @@ def test_docs_tab(page):
     assert pg.locator("#docs-view").is_visible()
     pg.focus("#view-docs")
     pg.keyboard.press("ArrowLeft")
-    assert pg.locator("#rules-view").is_visible()
+    assert pg.locator("#iocs-view").is_visible()   # the tab left of Docs
     assert errors == []

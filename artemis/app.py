@@ -6,6 +6,7 @@ import json
 import math
 import os
 import re
+import secrets
 import sys
 import tempfile
 import threading
@@ -30,6 +31,7 @@ from artemis.mysigma import DuplicateError, _atomic_write_bytes, _file_stem as _
 from artemis import siem
 from artemis.siem import elastic as siem_elastic
 from artemis.siem import inventory as siem_inventory
+from artemis.siem import live as siem_live
 from artemis.siem import profile as siem_profile
 from artemis.siem import qradar as siem_qradar
 from artemis.siem import splunk as siem_splunk
@@ -81,6 +83,9 @@ class Api:
             _settle_heap()
         self._bulk_state = None  # the current/last bulk import: see bulk_apply / bulk_progress
         self._bulk_lock = threading.Lock()
+        self._live = {}  # platform -> siem_live.Connection: in memory for this session only, tokens included
+        self._export_plans = {}  # plan id -> the export shown to the analyst, created only on confirmation
+        self._live_opener = None  # tests: a fake urlopen for the live connections
 
     def _bind(self, window):
         self._window = window
@@ -1035,6 +1040,97 @@ class Api:
             return {"error": str(exc)}
 
     # ------------------------------------------------------------ IOC hunting
+
+    # ------------------------------------------------------------ Run and export hunts (live connections)
+
+    def _target(self, target_id: str):
+        for v in self._versions():
+            if v.id == target_id:
+                return v
+        raise ValueError("unknown platform")
+
+    def live_info(self) -> dict:
+        """Which targets can run / export, the connection forms, and the open connections (no secrets)."""
+        try:
+            targets = {}
+            for v in self._versions():
+                run = siem_live.run_platform(v.id, v.dialect)
+                exp = siem_live.export_platform(v.id, v.dialect)
+                targets[v.id] = {"run": run, "export": exp,
+                                 "reason": None if run else siem_live.not_runnable_reason(v.dialect)}
+            return {"platforms": [{"id": k, **info} for k, info in siem_live.PLATFORMS.items()],
+                    "windows": [{"id": k, "label": w[0]} for k, w in siem_live.WINDOWS.items()],
+                    "schedules": [{"id": k, "label": s[0]} for k, s in siem_live.SCHEDULES.items()],
+                    "severities": list(siem_live.SEVERITIES), "limit": siem_live.LIMIT_DEFAULT,
+                    "limit_max": siem_live.LIMIT_MAX, "targets": targets,
+                    "connections": {p: c.describe() for p, c in self._live.items()}}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def live_connect(self, platform: str, options: dict) -> dict:
+        """Open a connection for this session: checked with one read-only call, kept in memory only. The token is
+        never saved or returned."""
+        try:
+            conn = siem_live.Connection(platform, options or {}, opener=self._live_opener)
+            conn.check()
+            self._live[platform] = conn
+            return {"connection": conn.describe()}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def live_disconnect(self, platform: str) -> dict:
+        self._live.pop(platform, None)
+        self._export_plans = {k: v for k, v in self._export_plans.items() if v["platform"] != platform}
+        return {"ok": True}
+
+    def live_run(self, target_id: str, query: str, window: str = "24h", limit: int = 100) -> dict:
+        """Run one hunt query on the connected platform (read-only) and return the rows."""
+        try:
+            v = self._target(target_id)
+            platform = siem_live.run_platform(v.id, v.dialect)
+            if platform is None:
+                raise ValueError(siem_live.not_runnable_reason(v.dialect))
+            conn = self._live.get(platform)
+            if conn is None:
+                return {"error": f"connect to {siem_live.PLATFORMS[platform]['label']} first", "need": platform}
+            return conn.run(query, v.dialect, window, limit)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def live_export_plan(self, target_id: str, query: str, options: dict) -> dict:
+        """Everything that would be created, for the analyst to confirm. Nothing is written here."""
+        try:
+            v = self._target(target_id)
+            platform = siem_live.export_platform(v.id, v.dialect)
+            conn = self._live.get(platform) if platform else None
+            pattern = conn.pattern if conn is not None and platform == "elastic" else siem_live.DEFAULT_PATTERN
+            plan = siem_live.export_plan(v.id, v.dialect, query, options or {}, pattern)
+            plan["connected"] = conn is not None
+            if platform == "elastic" and conn is not None and conn.kibana is None:
+                plan["needs_kibana"] = True
+            out = {k: val for k, val in plan.items() if k != "spec"}
+            if not plan["manual"]:
+                pid = secrets.token_hex(8)
+                self._export_plans = {pid: plan}  # only the latest plan shown can be confirmed
+                out["plan_id"] = pid
+                out["preview"] = siem_live.payload(plan["spec"])
+            return out
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def live_export_confirm(self, plan_id: str) -> dict:
+        """Create exactly the plan the analyst confirmed, on the connected platform."""
+        try:
+            plan = self._export_plans.pop(plan_id or "", None)
+            if plan is None:
+                raise ValueError("this export is no longer pending: review it again")
+            conn = self._live.get(plan["platform"])
+            if conn is None:
+                return {"error": f"connect to {siem_live.PLATFORMS[plan['platform']]['label']} first",
+                        "need": plan["platform"]}
+            return conn.export(plan["spec"])
+        except Exception as exc:
+            return {"error": str(exc)}
 
     def _versions(self):
         """Every target the UI shows: bundled, overrides and the saved Connect SIEM environments."""
