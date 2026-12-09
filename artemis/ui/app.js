@@ -8720,6 +8720,245 @@
     onPayload: renderCoverage
   };
 
+  /* ---------- Sigma repository sync (Settings > Sync Sigma rules) ---------- */
+
+  var syn = null;
+
+  function openSync(returnFocus) {
+    if (!hasApi("sync_sources")) return;
+    closePopover(false);
+    syn = { sel: "sigmahq", sources: [], form: { url: "", branch: "main", subdir: "", label: "" }, token: "",
+            res: null, busy: false, removeDeleted: false, returnFocus: returnFocus || document.activeElement };
+    if (!els.syncWin._wired) {
+      els.syncWin._wired = true;
+      els.syncWin.addEventListener("cancel", function (e) { e.preventDefault(); if (syn && !syn.busy) closeSync(); });
+    }
+    showDialog(els.syncWin);
+    renderSync();
+    syncLoadSources();
+  }
+
+  function syncLoadSources() {
+    Promise.resolve(state.api.sync_sources()).then(function (res) {
+      if (!syn) return;
+      syn.sources = (res && res.sources) || [];
+      renderSync();
+    });
+  }
+
+  function closeSync() {
+    if (!syn) return;
+    var ret = syn.returnFocus;
+    syn = null;
+    hideDialog(els.syncWin);
+    els.syncWin.textContent = "";
+    if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
+  }
+
+  function syncSource() {
+    if (syn.sel === "new") return { url: syn.form.url, branch: syn.form.branch, subdir: syn.form.subdir, label: syn.form.label,
+                                     kind: /^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(syn.form.url) ? "folder" : undefined };
+    return syn.sources.filter(function (s) { return s.id === syn.sel; })[0] || { id: "sigmahq" };
+  }
+
+  function renderSync() {
+    var d = els.syncWin;
+    d.textContent = "";
+    d.classList.toggle("is-busy", syn.busy);
+    d.appendChild(modalHead("sync-title", "Sigma", "Sync Sigma rules", function () { if (!syn.busy) closeSync(); }));
+    var body = el("div", "modal-body sync-body");
+    body.appendChild(el("p", "field-hint", "Pull the latest rules from SigmaHQ or your own Git repository. Artemis " +
+      "shows what is new, changed or removed before anything is installed."));
+    var list = el("div", "sync-sources");
+    list.setAttribute("role", "radiogroup");
+    list.setAttribute("aria-label", "Source");
+    var rows = syn.sources.length ? syn.sources : [{ id: "sigmahq", label: "SigmaHQ", url: "https://github.com/SigmaHQ/sigma" }];
+    rows.concat([{ id: "new", label: "Add a repository…" }]).forEach(function (s) {
+      var lab = el("label", "sync-source" + (syn.sel === s.id ? " is-selected" : ""));
+      var r = el("input");
+      r.type = "radio";
+      r.name = "sync-source";
+      r.checked = syn.sel === s.id;
+      r.addEventListener("change", function () { syn.sel = s.id; syn.res = null; renderSync(); });
+      lab.appendChild(r);
+      var txt = el("span", "sync-source-text");
+      txt.appendChild(el("span", "sync-source-name", s.id === "sigmahq" ? "SigmaHQ (Windows rules)" : s.label));
+      if (s.id !== "new") {
+        txt.appendChild(el("span", "sync-source-meta", (s.url || "") + (s.subdir ? " · " + s.subdir + "/" : "") +
+          " · " + (s.synced ? "synced " + String(s.synced).slice(0, 10) + ", " + plural(s.rule_count || 0, "rule") :
+          s.id === "sigmahq" ? "using the rules built into Artemis" : "not synced yet")));
+      } else txt.appendChild(el("span", "sync-source-meta", "github.com or gitlab.com, an https .zip link, or a local folder"));
+      lab.appendChild(txt);
+      if (s.id !== "new" && s.synced) {
+        var forget = button("button-ghost", "close", s.id === "sigmahq" ? "Use built-in" : "Forget", function (e) {
+          e.preventDefault();
+          syncBusy(true);
+          Promise.resolve(state.api.sync_forget(s.id)).then(function (res) {
+            syncBusy(false);
+            if (res && res.payload) setPayload(res.payload);
+            if (res && res.error) showToast(res.error, true);
+            syn.sel = "sigmahq";
+            syncLoadSources();
+          });
+        });
+        forget.title = s.id === "sigmahq" ? "Go back to the SigmaHQ rules built into Artemis" :
+          "Forget this repository (your rules already installed from it stay)";
+        lab.appendChild(forget);
+      }
+      list.appendChild(lab);
+    });
+    body.appendChild(list);
+
+    if (syn.sel === "new") {
+      var form = el("div", "sync-form");
+      function input(label, key, ph, hint) {
+        var i = el("input", "input");
+        i.type = "text";
+        i.placeholder = ph;
+        i.value = syn.form[key] || "";
+        i.spellcheck = false;
+        i.addEventListener("input", function () { syn.form[key] = i.value; syn.res = null; });
+        form.appendChild(field(label, i, hint));
+        return i;
+      }
+      var addr = input("Address", "url", "https://github.com/your-org/sigma-rules", "A github.com or gitlab.com repository, an https link to a .zip, or a local folder.");
+      if (hasApi("sync_choose_folder")) {
+        var pick = button("button-ghost", "folder", "Choose a local folder…", function () {
+          Promise.resolve(state.api.sync_choose_folder()).then(function (res) {
+            if (res && res.path) { syn.form.url = res.path; addr.value = res.path; }
+          });
+        });
+        form.appendChild(pick);
+      }
+      input("Branch", "branch", "main");
+      input("Folder in the repository", "subdir", "rules", "Optional: only rules under this folder.");
+      input("Name", "label", "Our detection rules", "Optional: how the source is listed.");
+      body.appendChild(form);
+    }
+    var src = syncSource();
+    if (syn.sel !== "sigmahq" && src.kind !== "folder") {
+      var tok = el("input", "input");
+      tok.type = "password";
+      tok.autocomplete = "off";
+      tok.value = syn.token;
+      tok.placeholder = "Only for a private repository";
+      tok.addEventListener("input", function () { syn.token = tok.value; });
+      body.appendChild(field("Access token", tok, "Read-only is enough. Sent in a header for this download only, over https; never saved."));
+    }
+    var actions = el("div", "tool-actions");
+    var check = button("button-primary", "retry", syn.busy ? "Checking…" : "Check for updates", syncCheck);
+    check.disabled = syn.busy;
+    actions.appendChild(check);
+    body.appendChild(actions);
+    if (syn.error) body.appendChild(el("p", "form-error", syn.error));
+    if (syn.res) body.appendChild(syncResult(syn.res));
+    d.appendChild(body);
+    var foot = el("footer", "modal-foot");
+    var acts = el("div", "modal-actions");
+    acts.appendChild(button("", "close", "Close", function () { if (!syn.busy) closeSync(); }));
+    if (syn.res) {
+      var dd = syn.res.diff;
+      var isHQ = syn.res.source.id === "sigmahq";
+      var n = dd["new"].length + dd.changed.length;
+      var apply = button("button-primary", "download", isHQ ? "Install " + plural(syn.res.total, "rule") :
+        n ? "Install " + plural(n, "new or changed rule", "new or changed rules") : "Save sync", syncApply);
+      apply.disabled = syn.busy || (isHQ ? false : !n && !(syn.removeDeleted && dd.removed.length) && !syn.res.first);
+      acts.appendChild(apply);
+    }
+    foot.appendChild(acts);
+    d.appendChild(foot);
+  }
+
+  function syncBusy(on) {
+    syn.busy = on;
+    els.syncWin.classList.toggle("is-busy", on);
+  }
+
+  function syncCheck() {
+    var src = syncSource();
+    if (syn.sel === "new" && !String(src.url || "").trim()) { syn.error = "Enter the repository address"; renderSync(); return; }
+    syn.error = null;
+    syn.res = null;
+    syncBusy(true);
+    renderSync();
+    Promise.resolve(state.api.sync_check(src, syn.token || null)).then(function (res) {
+      if (!syn) return;
+      syncBusy(false);
+      if (!res || res.error) syn.error = (res && res.error) || "No answer";
+      else {
+        syn.res = res;
+        if (syn.sel === "new") syn.sel = res.source.id;
+        if (!syn.sources.some(function (s) { return s.id === res.source.id; })) syn.sources.push(res.source);
+      }
+      renderSync();
+    }, function (e) { if (syn) { syncBusy(false); syn.error = String(e); renderSync(); } });
+  }
+
+  function syncResult(res) {
+    var box = el("section", "sync-result");
+    var dd = res.diff;
+    var head = el("div", "sync-counts");
+    [["new", "New", dd["new"].length], ["changed", "Changed", dd.changed.length],
+     ["removed", "Removed upstream", dd.removed.length], ["same", "Unchanged", dd.unchanged]].forEach(function (c) {
+      var s = el("div", "camp-stat sync-count is-" + c[0]);
+      s.appendChild(el("span", "camp-stat-num", String(c[2])));
+      s.appendChild(el("span", "camp-stat-label", c[1]));
+      head.appendChild(s);
+    });
+    box.appendChild(head);
+    var isHQ = res.source.id === "sigmahq";
+    box.appendChild(el("p", "tool-note", plural(res.total, "rule") + " in " + (res.source.label || res.source.url) +
+      (res.first ? (isHQ ? ", compared with the SigmaHQ rules built into Artemis" : ", first sync") : ", compared with the sync of " + String(res.synced || "").slice(0, 10)) + ". " +
+      (isHQ ? "Installing replaces the built-in SigmaHQ rules with these (Settings keeps a way back)."
+            : "Installing stores new and changed rules as your own Sigma rules (My Sigma); a rule you edited there is replaced by the upstream version.")));
+    [["new", "New rules"], ["changed", "Changed rules"], ["removed", "Removed upstream"]].forEach(function (k) {
+      var items = dd[k[0]];
+      if (!items.length) return;
+      var det = el("details", "sync-list is-" + k[0]);
+      det.open = k[0] === "changed" && items.length <= 30;
+      det.appendChild(el("summary", null, k[1] + " (" + items.length + ")"));
+      var ul = el("ul");
+      items.slice(0, 500).forEach(function (it) {
+        var li = el("li");
+        li.appendChild(el("span", "sync-item-title", it.title));
+        li.appendChild(el("span", "sync-item-path mono", it.path + (it.old_path ? " (was " + it.old_path + ")" : "")));
+        ul.appendChild(li);
+      });
+      if (items.length > 500) ul.appendChild(el("li", "tool-note", "and " + (items.length - 500) + " more"));
+      det.appendChild(ul);
+      box.appendChild(det);
+    });
+    if (!isHQ && dd.removed.length) {
+      var lab = el("label", "cov-check");
+      var cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = syn.removeDeleted;
+      cb.addEventListener("change", function () { syn.removeDeleted = cb.checked; renderSync(); });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(" Also remove the " + plural(dd.removed.length, "rule") + " deleted upstream from My Sigma"));
+      box.appendChild(lab);
+    }
+    return box;
+  }
+
+  function syncApply() {
+    var res = syn.res;
+    syncBusy(true);
+    renderSync();
+    Promise.resolve(state.api.sync_apply(res.source.id, !!syn.removeDeleted)).then(function (out) {
+      if (!syn) return;
+      syncBusy(false);
+      if (!out || out.error) { syn.error = (out && out.error) || "No answer"; renderSync(); return; }
+      if (out.payload) setPayload(out.payload);
+      var msg = "Installed " + plural(out.installed || 0, "rule");
+      if (out.removed) msg += ", removed " + out.removed;
+      if (out.skipped && out.skipped.length) msg += "; " + out.skipped.length + " not installed (e.g. " + out.skipped[0][1] + ")";
+      showToast(msg, !!(out.skipped && out.skipped.length && !out.installed));
+      syn.res = null;
+      syncLoadSources();
+    }, function (e) { if (syn) { syncBusy(false); syn.error = String(e); renderSync(); } });
+  }
+
   function buildDocsView() {
     if (docs.built) return;
     docs.built = true;
@@ -8927,6 +9166,11 @@
         });
         checkItem.appendChild(el("span", "popover-sub", "Lint a rule and test it on sample logs (EVTX, XML, JSON) before you deploy it"));
         menu.appendChild(checkItem);
+        if (hasApi("sync_sources")) {
+          var syncItem = menuItem("retry", "Sync Sigma rules\u2026", function () { closePopover(false); openSync(els.settingsButton); });
+          syncItem.appendChild(el("span", "popover-sub", "Pull new and changed rules from SigmaHQ or your own Git repository"));
+          menu.appendChild(syncItem);
+        }
         menu.appendChild(el("div", "popover-sep"));
       }
       menu.appendChild(menuItem("folder", "Open data folder", function () { closePopover(true); runOpenFolder(); }));
@@ -9253,6 +9497,7 @@
     els.sigmaEditor = document.getElementById("sigma-editor");
     els.importWin = document.getElementById("import-window");
     els.siemWin = document.getElementById("siem-window");
+    els.syncWin = document.getElementById("sync-window");
     els.settings = document.getElementById("settings");
     els.settingsButton = document.getElementById("settings-button");
     els.settingsMenu = document.getElementById("settings-menu");

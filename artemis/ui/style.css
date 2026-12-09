@@ -3168,3 +3168,26 @@ html.view-iocs .drawer-button, html.view-campaigns .drawer-button, html.view-cov
 .cov-p2 { background: #1a4a8f; }
 .cov-p3 { background: #2563c4; color: #fff !important; }
 .cov-p4 { background: #3b82f6; color: #fff !important; }
+
+/* ---------- Sigma sync window ---------- */
+.sync-window { width: min(92vw, var(--modal-max)); }
+.sync-window.is-busy .modal-body { opacity: 0.7; }
+.sync-body { display: flex; flex-direction: column; gap: var(--sp-3); }
+.sync-sources { display: flex; flex-direction: column; gap: var(--sp-1); }
+.sync-source { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.sync-source.is-selected { border-color: rgba(59, 130, 246, 0.6); background: var(--accent-soft); }
+.sync-source-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.sync-source-name { color: var(--text); font-weight: 600; }
+.sync-source-meta { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.sync-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: end; }
+.sync-form .field:first-child { grid-column: 1 / -1; }
+.sync-result { display: flex; flex-direction: column; gap: var(--sp-2); }
+.sync-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+.sync-count.is-new .camp-stat-num { color: var(--green); }
+.sync-count.is-changed .camp-stat-num { color: var(--amber); }
+.sync-count.is-removed .camp-stat-num { color: var(--red); }
+.sync-list summary { cursor: pointer; color: var(--text-2); font-weight: 600; font-size: var(--fs-s); }
+.sync-list ul { margin: var(--sp-1) 0 0; padding: 0; list-style: none; max-height: calc(220 * var(--u)); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.sync-list li { display: flex; flex-direction: column; padding: calc(5 * var(--u)) var(--sp-3); border-bottom: 1px solid #141d33; }
+.sync-item-title { color: var(--text); font-size: var(--fs-s); }
+.sync-item-path { color: var(--faint); font-size: var(--fs-xs); overflow-wrap: anywhere; }

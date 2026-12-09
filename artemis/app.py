@@ -21,6 +21,7 @@ from artemis.exporter import render_html
 from artemis import ioc as iocmod
 from artemis import sigma_check
 from artemis import campaigns as campmod
+from artemis import sigma_sync
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -898,6 +899,138 @@ class Api:
             cards = {t["id"]: store.get_cards(target_id, t["id"]) for t in camp["techniques"]}
             text = campmod.report(camp, store.names, cards, label)
             return self.save_text(re.sub(r"[^A-Za-z0-9_.-]+", "_", camp["name"]).strip("_") + ".md", text)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Sigma repository sync
+
+    def sync_sources(self) -> dict:
+        """SigmaHQ and the repositories synced before, with their last sync time and rule count."""
+        try:
+            return {"sources": sigma_sync.list_sources(self._data_dir)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def sync_choose_folder(self) -> dict:
+        try:
+            path = self._ask("folder")
+            return {"cancelled": True} if path is None else {"path": str(path)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def sync_check(self, source: dict, token: str | None = None) -> dict:
+        """Download (or read) the source and compare it with the last sync. Nothing is installed yet. The token,
+        for a private repository, is used for this download only: it is not stored or returned."""
+        try:
+            data = self._need_data()
+            if isinstance(source, dict) and source.get("id") == "sigmahq":
+                src = dict(sigma_sync.SIGMAHQ)
+            else:
+                src = sigma_sync.normalize_source(source)
+            if src["kind"] == "folder":
+                files = sigma_sync.rules_from_folder(src["url"], src["subdir"])
+            else:
+                url, headers = sigma_sync.archive_request(src, token)
+                files = sigma_sync.rules_from_zip(sigma_sync.download(url, headers), src["subdir"])
+            current = sigma_sync.index_rules(files)
+            if not current:
+                raise sigma_sync.SyncError("no Sigma rule found" + (f" under {src['subdir']}/" if src["subdir"] else ""))
+            state = sigma_sync.load_state(data, src["id"])
+            previous = state.get("rules")
+            first = previous is None
+            if first and src["id"] == "sigmahq":
+                previous = sigma_sync.bundled_sigmahq_state(resource_path("content") / "sigma_bundle.json")
+            d = sigma_sync.diff(previous or {}, current)
+            self._sync_pending = {"source": src, "rules": current}
+            return {"source": src, "diff": d, "total": len(current), "first": first,
+                    "synced": state.get("synced")}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def sync_apply(self, source_id: str, remove_deleted: bool = False) -> dict:
+        """Install the rules of the last check of `source_id` (see sigma_sync's module doc)."""
+        try:
+            if busy := self._import_busy():
+                return busy
+            data = self._need_data()
+            pending = getattr(self, "_sync_pending", None)
+            if not pending or pending["source"]["id"] != source_id:
+                raise ValueError("check the source for updates first")
+            src, rules = pending["source"], pending["rules"]
+            previous = sigma_sync.load_state(data, src["id"]).get("rules") or {}
+            result = {"installed": 0, "skipped": [], "removed": 0}
+            if src["id"] == "sigmahq":
+                result.update(self._install_sigmahq(data, rules))
+            else:
+                d = sigma_sync.diff(previous, rules)
+                todo = {x["key"] for x in d["new"] + d["changed"]}
+                my = data / "my-sigma"
+                for key, r in rules.items():
+                    if key not in todo:
+                        continue
+                    try:
+                        save_sigma(my, r["text"], None, rule_id=self._sync_rule_id(src, key),
+                                   on_duplicate="replace")
+                        result["installed"] += 1
+                    except Exception as e:
+                        result["skipped"].append([r["path"], str(e)])
+                if remove_deleted:
+                    for x in d["removed"]:
+                        if delete_sigma(my, self._sync_rule_id(src, x["key"])):
+                            result["removed"] += 1
+            sigma_sync.save_state(data, src, rules)
+            self._sync_pending = None
+            result["payload"] = self._rebuild()[0]
+            return result
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    @staticmethod
+    def _sync_rule_id(src: dict, key: str) -> str:
+        return f"{src['id']}:{key[5:]}" if key.startswith("path:") else key
+
+    def _install_sigmahq(self, data: Path, rules: dict) -> dict:
+        """Write the SigmaHQ rules to <data>/sigma-sync/sigmahq/ and convert them into a bundle that replaces the
+        built-in one (the same converter the build uses)."""
+        import shutil
+        from artemis.catalog import load_catalog
+        from artemis.sigma_bundle import build_bundle
+        folder = sigma_sync.sync_dir(data) / "sigmahq"
+        tmp = sigma_sync.sync_dir(data) / "sigmahq.new"
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        for r in rules.values():
+            dest = (tmp / r["path"]).resolve()
+            if tmp.resolve() not in dest.parents:
+                continue  # never write outside the folder
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(r["text"], encoding="utf-8", newline="")
+        content = resource_path("content")
+        techniques, source = load_catalog(content, [], [])
+        catalog_ids = {t["id"] for t in techniques} if source != "fallback" else None
+        bundle = build_bundle([tmp], content / "sigma_taxonomy.yaml", load_vocabulary(content)[0], catalog_ids)
+        _atomic_write(sigma_sync.sync_dir(data) / "sigmahq_bundle.json", json.dumps(bundle, ensure_ascii=False))
+        if folder.exists():
+            shutil.rmtree(folder)
+        tmp.rename(folder)
+        return {"installed": bundle["rule_count"], "skipped": bundle["skipped"][:200]}
+
+    def sync_forget(self, source_id: str) -> dict:
+        """Forget a source. For SigmaHQ this goes back to the rules built into Artemis; rules already stored as
+        your own from a repository are kept."""
+        try:
+            import shutil
+            data = self._need_data()
+            p = sigma_sync._state_path(data, source_id)
+            if p.is_file():
+                p.unlink()
+            if source_id == "sigmahq":
+                for q in (sigma_sync.sync_dir(data) / "sigmahq_bundle.json",):
+                    if q.is_file():
+                        q.unlink()
+                if (sigma_sync.sync_dir(data) / "sigmahq").is_dir():
+                    shutil.rmtree(sigma_sync.sync_dir(data) / "sigmahq")
+            return {"payload": self._rebuild()[0]}
         except Exception as exc:
             return {"error": str(exc)}
 

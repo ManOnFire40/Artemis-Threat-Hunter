@@ -203,6 +203,9 @@ def build_payload(content_dir: Path, override: Path | None = None, sigma: Import
     if override is not None and (Path(override) / "techniques").is_dir():
         dirs.append(Path(override) / "techniques")
     curated, errors = load_techniques(dirs, fields, event_kinds)
+    if bundle_path is None and my_dir is not None:  # SigmaHQ synced into the data folder wins over the built-in one
+        from artemis.sigma_sync import sigmahq_bundle_path
+        bundle_path = sigmahq_bundle_path(Path(my_dir))
     bundle_path = Path(bundle_path) if bundle_path is not None else content_dir / "sigma_bundle.json"
     auto = load_bundle(bundle_path)
     if sigma is not None:

@@ -105,3 +105,26 @@ def test_coverage_matrix_compare_and_navigator_layer(tmp_path):
         pg.locator("#coverage-view .cov-cell").first.click()
         assert pg.locator("#techniques-view").is_visible()
         assert not errors
+
+
+def test_sigma_sync_from_a_local_folder(tmp_path):
+    repo = tmp_path / "repo" / "rules"
+    repo.mkdir(parents=True)
+    (repo / "a.yml").write_text(
+        "title: Synced rule\nid: 44444444-4444-4444-8444-444444444444\nlogsource:\n  category: process_creation\n"
+        "  product: windows\ndetection:\n  sel:\n    Image|endswith: '\\\\evil.exe'\n  condition: sel\n"
+        "tags:\n  - attack.t1059.001\n", encoding="utf-8")
+    with open_app(sync_api, tmp_path, dialog=lambda kind, name="": str(tmp_path / "repo")) as (pg, api, data, errors):
+        pg.click("#settings-button")
+        pg.get_by_role("menuitem", name="Sync Sigma rules…").click()
+        win = pg.locator("#sync-window")
+        win.get_by_text("Add a repository…").click()
+        win.get_by_role("button", name="Choose a local folder…").click()
+        win.get_by_role("textbox", name="Folder in the repository").fill("rules")
+        win.get_by_role("button", name="Check for updates").click()
+        win.locator(".sync-count.is-new .camp-stat-num", has_text="1").wait_for()
+        assert win.locator("input[type=password]").count() == 0       # no token box for a local folder
+        win.get_by_role("button", name="Install 1 new or changed rule").click()
+        pg.locator("#toast", has_text="Installed 1 rule").wait_for()
+        assert "error" not in api.get_sigma("44444444-4444-4444-8444-444444444444")
+        assert not errors
