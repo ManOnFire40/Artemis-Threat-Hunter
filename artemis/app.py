@@ -971,12 +971,22 @@ class Api:
                 d = sigma_sync.diff(previous, rules)
                 todo = {x["key"] for x in d["new"] + d["changed"]}
                 my = data / "my-sigma"
+                # What sync itself installed, by hash: a stored rule that matches none of these is the analyst's.
+                installed_by_sync = {**sigma_sync.synced_hashes(data, src["id"]),
+                                     **{k: (v or {}).get("hash") for k, v in previous.items()}}
                 for key, r in rules.items():
                     if key not in todo:
                         continue
                     try:
-                        save_sigma(my, r["text"], None, rule_id=self._sync_rule_id(src, key),
-                                   on_duplicate="replace")
+                        rid = self._sync_rule_id(src, key)
+                        have = get_sigma(my, rid)
+                        if have is not None:
+                            if key not in installed_by_sync:
+                                raise ValueError("you already have your own rule with this id; it was not replaced")
+                            if sigma_sync.text_hash(have.get("text") or "") != installed_by_sync[key]:
+                                raise ValueError("you edited this rule in Artemis; it was not replaced (delete "
+                                                 "your copy to take the repository's version)")
+                        save_sigma(my, r["text"], None, rule_id=rid, on_duplicate="replace")
                         result["installed"] += 1
                     except Exception as e:
                         result["skipped"].append([r["path"], str(e)])

@@ -358,7 +358,9 @@
       link to a <code>.zip</code>, or a local folder. For a private repository enter a read-only token: it is sent
       in a header for that download only and never saved.</li>
     <li><b>Check for updates</b> lists new, changed, removed and unchanged rules. Installing adds the new and
-      changed rules as your own Sigma rules; tick the option to also remove rules deleted upstream.</li>
+      changed rules as your own Sigma rules; tick the option to also remove rules deleted upstream. A rule
+      you wrote yourself with the same id, or a synced rule you edited in Artemis, is never replaced: it is listed as
+      not installed.</li>
     <li>The last sync of each source is remembered in the data folder (<code>sigma-sync</code>) so the next check
       shows only what changed.</li>
   </ul>

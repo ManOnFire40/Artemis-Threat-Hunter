@@ -306,17 +306,28 @@ def list_sources(base: Path | None) -> list[dict]:
     return out
 
 
+def synced_hashes(base: Path, exclude: str | None = None) -> dict[str, str]:
+    """{Sigma id: hash of the text installed} for the rules every synced repository (but `exclude`) installed
+    as the analyst's own rules."""
+    out = {}
+    d = sync_dir(base)
+    if d.is_dir():
+        for p in d.glob("repo_*.json"):
+            if p.stem != exclude:
+                for k, r in (load_state(base, p.stem).get("rules") or {}).items():
+                    out.setdefault(k, (r or {}).get("hash"))
+    return out
+
+
 def keys_in_other_repos(base: Path, sid: str) -> set[str]:
     """Sigma ids that another synced repository also installed. Sigma ids are global, so two repositories (a
     fork, a copy) can ship the same rule; it is stored once, and removing it from one source must not delete it
     while another still has it."""
-    out = set()
-    d = sync_dir(base)
-    if d.is_dir():
-        for p in d.glob("repo_*.json"):
-            if p.stem != sid:
-                out.update(k for k in (load_state(base, p.stem).get("rules") or {}) if not k.startswith("path:"))
-    return out
+    return {k for k in synced_hashes(base, sid) if not k.startswith("path:")}
+
+
+def text_hash(text: str) -> str:
+    return _digest(text)
 
 
 def sigmahq_bundle_path(base: Path | None) -> Path | None:

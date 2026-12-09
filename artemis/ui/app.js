@@ -9415,7 +9415,7 @@
     box.appendChild(el("p", "tool-note", plural(res.total, "rule") + " in " + (res.source.label || res.source.url) +
       (res.first ? (isHQ ? ", compared with the SigmaHQ rules built into Artemis" : ", first sync") : ", compared with the sync of " + String(res.synced || "").slice(0, 10)) + ". " +
       (isHQ ? "Installing replaces the built-in SigmaHQ rules with these (Settings keeps a way back)."
-            : "Installing stores new and changed rules as your own Sigma rules (My Sigma); a rule you edited there is replaced by the upstream version.")));
+            : "Installing stores new and changed rules as your own Sigma rules (My Sigma); your own rules and rules you edited there are never replaced.")));
     [["new", "New rules"], ["changed", "Changed rules"], ["removed", "Removed upstream"]].forEach(function (k) {
       var items = dd[k[0]];
       if (!items.length) return;

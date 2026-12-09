@@ -185,3 +185,22 @@ def test_rule_shared_by_two_repos_is_kept_while_one_still_has_it(api, tmp_path):
     api.sync_check(two)
     out = api.sync_apply("repo_fork_rules", True)
     assert out["removed"] == 1 and "error" in api.get_sigma(A)
+
+
+def test_sync_never_replaces_your_own_or_edited_rules(api, tmp_path):
+    from artemis.mysigma import save_sigma
+    my = tmp_path / "my-sigma"
+    save_sigma(my, rule(A, "My own A", image="\\\\mine.exe"), None)          # written by the analyst
+    api._archive["zip"] = make_zip({"rules/windows/a.yml": rule(A, "Rule A"), "rules/windows/b.yml": rule(B, "Rule B")})
+    src = {"url": "https://github.com/acme/rules", "subdir": "rules/windows"}
+    api.sync_check(src)
+    out = api.sync_apply("repo_acme_rules")
+    assert out["installed"] == 1 and "your own rule" in out["skipped"][0][1]
+    assert "mine.exe" in json.dumps(api.get_sigma(A))
+    # The analyst edits the synced B; upstream then changes B: the edit is kept.
+    save_sigma(my, rule(B, "Rule B", image="\\\\edited.exe"), None, rule_id=B, on_duplicate="replace")
+    api._archive["zip"] = make_zip({"rules/windows/b.yml": rule(B, "Rule B", image="\\\\upstream.exe")})
+    api.sync_check(src)
+    out = api.sync_apply("repo_acme_rules")
+    assert out["installed"] == 0 and "edited" in out["skipped"][0][1]
+    assert "edited.exe" in json.dumps(api.get_sigma(B))
