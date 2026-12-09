@@ -18,6 +18,7 @@ from artemis.bundle import (APP_NAME, build_payload, load_taxonomy, override_dir
                             resource_path)
 from artemis.compiler import compile_card
 from artemis.exporter import render_html
+from artemis import ioc as iocmod
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
 from artemis.mysigma import DuplicateError, _atomic_write_bytes, _file_stem as _safe_stem, delete_sigma, export_sigma_entries, get_sigma, \
@@ -777,6 +778,30 @@ class Api:
             current[key] = value
             save_settings(self._data_dir, current)
             return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ IOC hunting
+
+    def _versions(self):
+        """Every target the UI shows: bundled, overrides and the saved Connect SIEM environments."""
+        return load_versions(resource_path("content"), override_dir(), profiles=self._profiles())
+
+    def ioc_hunt(self, text: str, target_id: str) -> dict:
+        """Indicators found in `text` and the hunting queries for them on `target_id`, plus how many of those
+        queries every other target can render (for the platform hints)."""
+        try:
+            if not isinstance(text, str):
+                raise ValueError("paste some indicators first")
+            if len(text) > 2_000_000:
+                raise ValueError("the text is larger than 2 MB: paste fewer indicators")
+            versions = self._versions()
+            by_id = {v.id: v for v in versions}
+            if target_id not in by_id:
+                raise ValueError(f"unknown target {target_id!r}")
+            iocs = iocmod.parse_iocs(text)
+            return {"iocs": iocs.to_dict(), "cards": iocmod.ioc_cards(iocs, by_id[target_id]),
+                    "coverage": iocmod.coverage(iocs, versions)}
         except Exception as exc:
             return {"error": str(exc)}
 

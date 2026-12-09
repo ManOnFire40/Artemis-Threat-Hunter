@@ -45,9 +45,15 @@ fields:
   dns.query: event.dns.request
   pipe.name: namedPipe.name
   script.content: cmdScript.content
+  hash.md5: tgt.file.md5
+  hash.sha1: tgt.file.sha1
+  hash.sha256: tgt.file.sha256
 field_overrides:
   # On a Process Creation event the new process is tgt.process.* and its parent is src.process.*.
   process_start:
+    hash.md5: tgt.process.image.md5
+    hash.sha1: tgt.process.image.sha1
+    hash.sha256: tgt.process.image.sha256
     user.name: tgt.process.user
     process.name: tgt.process.name
     process.image: tgt.process.image.path

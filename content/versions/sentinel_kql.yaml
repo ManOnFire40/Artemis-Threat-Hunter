@@ -34,6 +34,9 @@ fields:
   file.name: TargetFileName
   file.path: TargetFilePath
   file.full_name: TargetFilePath
+  hash.md5: TargetFileMD5
+  hash.sha1: TargetFileSHA1
+  hash.sha256: TargetFileSHA256
   registry.key: RegistryKey
   registry.value_name: RegistryValue
   registry.value: RegistryValueData
@@ -60,6 +63,9 @@ field_overrides:
     process.command_line: TargetProcessCommandLine
     parent.image: ActingProcessName
     parent.command_line: ActingProcessCommandLine
+    hash.md5: TargetProcessMD5
+    hash.sha1: TargetProcessSHA1
+    hash.sha256: TargetProcessSHA256
   network:
     host.name: SrcHostname
     user.name: SrcUsername

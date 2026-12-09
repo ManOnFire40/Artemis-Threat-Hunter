@@ -120,6 +120,7 @@
   };
 
   var els = {};
+  var EXTRA_VIEWS = {};   // id -> extra view (IOCs, Campaigns, Coverage): see extraViewsNotify
   var list = { rows: [], sections: [], byId: {} };
 
   /* ---------- DOM helpers ---------- */
@@ -1379,6 +1380,16 @@
         " · by " + (card.author || "unknown");
       return pill;
     }
+    if (card.source === "ioc") {
+      var iocPill = el("span", "pill pill-ioc", "IOC \u00b7 " + (card.ioc_count || 0));
+      iocPill.title = plural(card.ioc_count || 0, "indicator") + " in this query";
+      return iocPill;
+    }
+    if (card.source === "campaign") {
+      var cp = el("span", "pill pill-mine", card.technique_id || "hunt");
+      cp.title = "From technique " + (card.technique_id || "");
+      return cp;
+    }
     if (card.source === "mine") {
       var mine = el("span", "pill pill-mine", "mine");
       mine.title = card.mode === "raw" ? "Your hunt: a query you pasted"
@@ -1394,7 +1405,7 @@
     var node = el("article", "card" + (card.query ? "" : " is-unavailable"));
     var isMine = card.source === "mine";
     var fromSigma = isMine && card.mode === "sigma";
-    node.dataset.source = card.source === "auto" ? "auto" : isMine ? "mine" : "curated";
+    node.dataset.source = card.source === "auto" ? "auto" : isMine ? "mine" : card.source === "ioc" ? "ioc" : "curated";
     var head = el("header", "card-head");
     head.appendChild(el("h3", "card-title", card.title));
     head.appendChild(sourcePill(card));
@@ -5540,7 +5551,7 @@
   }
 
   function setView(view) {
-    view = view === "rules" || view === "docs" ? view : "techniques";
+    view = view === "rules" || view === "docs" || EXTRA_VIEWS[view] ? view : "techniques";
     var was = state.view;
     state.view = view;
     var rules = view === "rules";
@@ -5550,6 +5561,15 @@
     els.layout.hidden = view !== "techniques";
     els.rulesView.hidden = !rules;
     els.docsView.hidden = !isDocs;
+    Object.keys(EXTRA_VIEWS).forEach(function (id) {
+      var x = EXTRA_VIEWS[id];
+      document.documentElement.classList.toggle("view-" + id, view === id);
+      x.main().hidden = view !== id;
+    });
+    if (EXTRA_VIEWS[view]) {
+      if (state.drawerOpen) setDrawer(false);
+      EXTRA_VIEWS[view].show(was !== view);
+    }
     if (isDocs) {
       if (state.drawerOpen) setDrawer(false);
       buildDocsView();
@@ -5576,7 +5596,7 @@
     if (was !== view && rules) rv.dom.scroll.focus({ preventScroll: true });
   }
 
-  function viewTabs() { return [els.viewTechniques, els.viewRules, els.viewDocs]; }
+  function viewTabs() { return Array.prototype.slice.call(document.querySelectorAll("#view-switch .view-tab")); }
 
   function setRulesFiltersQuiet(open) {
     rv.filtersOpen = open;
@@ -7688,6 +7708,192 @@
   // click-to-zoom view for screenshots.
   var docs = { built: false };
 
+  /* ---------- Extra views: IOCs, Campaigns, Coverage ---------- */
+  // Each extra view is a <main id="<id>-view"> with a header tab data-view="<id>". It registers itself here:
+  // main(), show(fresh), key (the g-shortcut letter), optional onVersion / onPayload / onKey.
+
+  function extraViewsNotify(hook) {
+    Object.keys(EXTRA_VIEWS).forEach(function (id) {
+      var x = EXTRA_VIEWS[id];
+      if (x[hook] && state.view === id) x[hook]();
+      else if (x[hook]) x.stale = true;
+    });
+  }
+
+  function toolLayout(main, opts) {
+    main.textContent = "";
+    var side = el("aside", "tool-side");
+    var head = el("div", "tool-side-head");
+    head.appendChild(el("h2", "tool-title", opts.title));
+    if (opts.sub) head.appendChild(el("p", "tool-sub", opts.sub));
+    side.appendChild(head);
+    var body = el("section", "tool-body");
+    body.tabIndex = -1;
+    body.setAttribute("aria-live", "polite");
+    main.appendChild(side);
+    main.appendChild(body);
+    return { side: side, body: body };
+  }
+
+  function desktopOnly(host, what) {
+    host.appendChild(stateBox(what + " runs in the Artemis desktop app",
+      "This exported page has no backend. Open Artemis on Windows to use it."));
+  }
+
+  function copyAllButton(getText, label) {
+    var b = button("button-ghost", "copy", label || "Copy all", function () {
+      var t = getText();
+      if (t) copyWithFeedback(b, t, "copy", label || "Copy all");
+    });
+    return b;
+  }
+
+  function platformHints(host, cov, onPick) {
+    // Other targets and how many of these queries each one renders; click one to switch the platform.
+    var wrap = el("div", "platform-hints");
+    wrap.appendChild(el("span", "platform-hints-label", "Other platforms:"));
+    versions().forEach(function (v) {
+      var c = cov && cov[v.id];
+      if (!c || v.id === state.versionId || !v.supported) return;
+      var chip = el("button", "hint-chip" + (c.ok ? "" : " is-none"), v.label + " " + c.ok + "/" + c.total);
+      chip.type = "button";
+      chip.title = c.ok ? "Show the " + plural(c.ok, "query", "queries") + " for " + v.label : "Nothing renders on " + v.label;
+      chip.addEventListener("click", function () { onPick(v.id); });
+      wrap.appendChild(chip);
+    });
+    host.appendChild(wrap);
+  }
+
+  /* ---------- IOC hunting ---------- */
+
+  var iocv = { built: false, text: "", res: null, timer: 0, seq: 0 };
+  var IOC_KIND_LABELS = { sha256: "SHA256", sha1: "SHA1", md5: "MD5", ip: "IP", domain: "Domain", url: "URL" };
+  var IOC_EXAMPLE = "# Paste indicators from a report, a CSV column or a defanged list\n" +
+    "44d88612fea8a8f36de82e1278abb02f\n185.220.101[.]4\nhxxps://update-check[.]example[.]com/agent.exe";
+
+  function buildIocView() {
+    var main = els.iocsView;
+    var parts = toolLayout(main, { title: "IOC hunt",
+      sub: "Paste hashes, IP addresses, domains or URLs. Artemis writes the hunting queries for the platform you pick." });
+    iocv.body = parts.body;
+    iocv.built = true;
+    if (!hasApi("ioc_hunt")) { desktopOnly(parts.body, "IOC hunting"); return; }
+    var ta = el("textarea", "input ioc-input");
+    ta.id = "ioc-input";
+    ta.spellcheck = false;
+    ta.placeholder = IOC_EXAMPLE;
+    ta.setAttribute("aria-label", "Indicators to hunt");
+    ta.value = iocv.text;
+    ta.addEventListener("input", function () {
+      iocv.text = ta.value;
+      clearTimeout(iocv.timer);
+      iocv.timer = setTimeout(runIocHunt, 350);
+    });
+    parts.side.appendChild(ta);
+    var row = el("div", "tool-actions");
+    row.appendChild(button("button-primary", "scan", "Build queries", runIocHunt));
+    row.appendChild(button("", "close", "Clear", function () {
+      ta.value = ""; iocv.text = ""; iocv.res = null; renderIocResults(); ta.focus();
+    }));
+    parts.side.appendChild(row);
+    iocv.summary = el("div", "ioc-summary");
+    parts.side.appendChild(iocv.summary);
+    iocv.input = ta;
+    renderIocResults();
+  }
+
+  function runIocHunt() {
+    clearTimeout(iocv.timer);
+    if (!iocv.text.trim()) { iocv.res = null; renderIocResults(); return; }
+    var seq = ++iocv.seq;
+    var vid = state.versionId;
+    Promise.resolve().then(function () { return state.api.ioc_hunt(iocv.text, vid); }).then(function (res) {
+      if (seq !== iocv.seq) return;
+      if (!res || res.error) { showToast("Couldn't build IOC queries: " + ((res && res.error) || "no answer"), true); return; }
+      res.versionId = vid;
+      iocv.res = res;
+      renderIocResults();
+    }, function (err) { showToast("Couldn't build IOC queries: " + (err && err.message ? err.message : err), true); });
+  }
+
+  function renderIocSummary() {
+    var host = iocv.summary;
+    if (!host) return;
+    host.textContent = "";
+    var res = iocv.res;
+    if (!res) return;
+    var vals = res.iocs.values;
+    var chips = el("div", "ioc-kinds");
+    Object.keys(IOC_KIND_LABELS).forEach(function (k) {
+      if (!vals[k] || !vals[k].length) return;
+      var d = el("details", "ioc-kind");
+      var s = el("summary");
+      s.appendChild(el("span", "ioc-kind-name", IOC_KIND_LABELS[k]));
+      s.appendChild(el("span", "ioc-kind-count", String(vals[k].length)));
+      d.appendChild(s);
+      var ul = el("ul", "ioc-values");
+      vals[k].slice(0, 300).forEach(function (v) { ul.appendChild(el("li", "mono", v)); });
+      if (vals[k].length > 300) ul.appendChild(el("li", null, "and " + (vals[k].length - 300) + " more"));
+      d.appendChild(ul);
+      chips.appendChild(d);
+    });
+    host.appendChild(el("p", "tool-note", res.iocs.count ? plural(res.iocs.count, "indicator") + " found"
+      : "No indicator found yet: paste MD5, SHA1 or SHA256 hashes, IP addresses, domains or URLs."));
+    host.appendChild(chips);
+    if (res.iocs.truncated) host.appendChild(el("p", "tool-note is-warning", "Only the first 5,000 indicators are used."));
+    if (res.iocs.ignored_count) {
+      var ig = el("details", "ioc-ignored");
+      ig.appendChild(el("summary", null, plural(res.iocs.ignored_count, "word") + " ignored (not an indicator)"));
+      ig.appendChild(el("p", "mono", res.iocs.ignored.join("  ")));
+      host.appendChild(ig);
+    }
+  }
+
+  function renderIocResults() {
+    renderIocSummary();
+    var body = iocv.body;
+    if (!body) return;
+    body.textContent = "";
+    var v = currentVersion();
+    var res = iocv.res;
+    if (!res) {
+      body.appendChild(stateBox("Paste indicators to start",
+        "Artemis finds the hashes, IP addresses, domains and URLs in what you paste (defanged forms such as " +
+        "hxxp and [.] are understood) and builds queries for " + (v ? v.label : "the selected platform") + "."));
+      return;
+    }
+    if (res.versionId !== state.versionId) { runIocHunt(); return; }
+    var cards = res.cards || [];
+    var ok = cards.filter(function (c) { return !!c.query; });
+    var head = el("div", "cards-head");
+    var h = el("h2", "section-title");
+    h.appendChild(document.createTextNode(plural(ok.length, "query", "queries") + " for "));
+    h.appendChild(el("span", "section-target", v ? v.label : ""));
+    head.appendChild(h);
+    if (ok.length) head.appendChild(copyAllButton(function () { return ok.map(function (c) { return c.query; }).join("\n\n"); }));
+    body.appendChild(head);
+    platformHints(body, res.coverage, function (id) { chooseVersion(id); });
+    if (!cards.length) { body.appendChild(stateBox("No indicator to hunt", "Nothing in the text is a hash, IP address, domain or URL.")); return; }
+    var cav = v && caveatBox(v);
+    if (cav) body.appendChild(cav);
+    var listNode = el("div", "cards");
+    cards.slice().sort(function (a, b) { return (a.query ? 0 : 1) - (b.query ? 0 : 1); })
+      .forEach(function (c) { listNode.appendChild(renderCard(c, v, (v && v.caveats) || [])); });
+    body.appendChild(listNode);
+  }
+
+  EXTRA_VIEWS.iocs = {
+    key: "i",
+    main: function () { return els.iocsView; },
+    show: function (fresh) {
+      if (!iocv.built) buildIocView();
+      else if (iocv.res && iocv.res.versionId !== state.versionId) runIocHunt();
+      if (fresh && iocv.input) iocv.input.focus({ preventScroll: true });
+    },
+    onVersion: function () { if (iocv.res) runIocHunt(); else renderIocResults(); },
+    onPayload: function () { if (iocv.built && !hasApi("ioc_hunt") !== !iocv.input) { iocv.built = false; buildIocView(); } }
+  };
+
   function buildDocsView() {
     if (docs.built) return;
     docs.built = true;
@@ -8121,6 +8327,7 @@
     syncSelection(false);
     renderDetail();
     rulesOnVersion();
+    extraViewsNotify("onVersion");
   }
 
   function initialTechnique() {
@@ -8149,6 +8356,7 @@
     syncSelection(true);
     renderDetail();
     rulesOnPayload();
+    extraViewsNotify("onPayload");
   }
 
   /* ---------- Wiring ---------- */
@@ -8220,6 +8428,7 @@
     els.viewRules = document.getElementById("view-rules");
     els.viewDocs = document.getElementById("view-docs");
     els.docsView = document.getElementById("docs-view");
+    els.iocsView = document.getElementById("iocs-view");
     els.docsZoom = document.getElementById("docs-zoom");
     els.content.tabIndex = -1;
     viewTabs().forEach(function (b, i, tabs) {
@@ -8355,10 +8564,12 @@
       if (!els.platformMenu.hidden || (els.about && els.about.open) || modalOpen() || state.popover) return;
       // g t / g r / g d: switch view (a two-key sequence, like a list app's go-to keys).
       if (!isTyping(e.target) && !e.shiftKey) {
-        if (state.gAt && Date.now() - state.gAt < 1200 && (e.key === "t" || e.key === "r" || e.key === "d")) {
+        var gView = { t: "techniques", r: "rules", d: "docs" };
+        Object.keys(EXTRA_VIEWS).forEach(function (id) { gView[EXTRA_VIEWS[id].key] = id; });
+        if (state.gAt && Date.now() - state.gAt < 1200 && gView[e.key]) {
           e.preventDefault();
           state.gAt = 0;
-          setView(e.key === "r" ? "rules" : e.key === "d" ? "docs" : "techniques");
+          setView(gView[e.key]);
           if (state.view === "techniques") {
             (drawerMode() ? els.content : els.techniques.querySelector(".technique.is-selected") || els.search).focus({ preventScroll: true });
           }
@@ -8368,6 +8579,7 @@
         if (e.key === "g") return;
       }
       if (state.view === "rules") { rulesKey(e); return; }
+      if (EXTRA_VIEWS[state.view]) { if (EXTRA_VIEWS[state.view].onKey) EXTRA_VIEWS[state.view].onKey(e); return; }
       if (state.view === "docs") {
         if (e.key === "/" && !isTyping(e.target)) { e.preventDefault(); docs.input.focus(); docs.input.select(); }
         return;

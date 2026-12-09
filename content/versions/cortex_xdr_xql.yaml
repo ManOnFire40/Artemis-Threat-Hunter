@@ -44,7 +44,12 @@ fields:
   dns.query: dns_query_name
   winlog.event_id: action_evtlog_event_id
 field_overrides:
+  file_change:
+    hash.md5: action_file_md5
+    hash.sha256: action_file_sha256
   process_start:
+    hash.md5: action_process_image_md5
+    hash.sha256: action_process_image_sha256
     user.name: action_process_username
     process.name: action_process_image_name
     process.image: action_process_image_path

@@ -43,6 +43,9 @@ fields:
   net.remote_host: RemoteUrl
   net.url: RemoteUrl
   pipe.name: tostring(AdditionalFields.PipeName)
+  hash.md5: MD5
+  hash.sha1: SHA1
+  hash.sha256: SHA256
 field_overrides:
   # On DeviceProcessEvents the new process is FileName / FolderPath / ProcessCommandLine and its parent is
   # InitiatingProcess*.

@@ -40,6 +40,9 @@ field_overrides:
   # reference their process by ContextProcessId (network/DNS also by ContextBaseFileName, a base name only),
   # so process.image is unmapped on file/registry: an endswith '\x.exe' on a base name would never match.
   process_start:
+    hash.md5: MD5HashData
+    hash.sha1: SHA1HashData
+    hash.sha256: SHA256HashData
     user.name: UserName
     process.name: FileName
     process.image: ImageFileName

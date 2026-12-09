@@ -29,7 +29,14 @@ fields:
   winlog.status: winlog.event_data.Status
   winlog.sub_status: winlog.event_data.SubStatus
   winlog.channel: winlog.channel
+  hash.md5: file.hash.md5
+  hash.sha1: file.hash.sha1
+  hash.sha256: file.hash.sha256
 field_overrides:
+  process_start:
+    hash.md5: process.hash.md5
+    hash.sha1: process.hash.sha1
+    hash.sha256: process.hash.sha256
   process_access:
     access.target_command_line: winlog.event_data.TargetImage
     access.rights: winlog.event_data.GrantedAccess
