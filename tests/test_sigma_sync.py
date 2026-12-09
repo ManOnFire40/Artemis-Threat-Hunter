@@ -130,11 +130,14 @@ def test_repo_sync_installs_my_sigma_and_flags_changes(api, tmp_path):
     assert out["installed"] == 2 and out["skipped"][0][0] == "rules/windows/untagged.yml"
     assert "error" not in api.get_sigma(A) and "error" not in api.get_sigma(B)
     assert "tok" not in (tmp_path / "sigma-sync" / "repo_acme.json").read_text(encoding="utf-8")
+    # A rule that could not be installed is not recorded as synced: the next check offers it again.
+    res = api.sync_check(src)
+    assert [x["key"] for x in res["diff"]["new"]] == [C] and res["diff"]["unchanged"] == 2
     # Upstream changes B, deletes A: the check flags both; apply replaces B and removes A when asked.
     api._archive["zip"] = make_zip({"rules/windows/b.yml": rule(B, "Rule B", image="\\\\y.exe")})
     res = api.sync_check(src)
     assert [x["key"] for x in res["diff"]["changed"]] == [B]
-    assert {x["key"] for x in res["diff"]["removed"]} == {A, C}
+    assert {x["key"] for x in res["diff"]["removed"]} == {A}
     out = api.sync_apply("repo_acme", True)
     assert out["installed"] == 1 and out["removed"] == 1
     assert "y.exe" in json.dumps(api.get_sigma(B)) and "error" in api.get_sigma(A)

@@ -964,6 +964,7 @@ class Api:
             src, rules = pending["source"], pending["rules"]
             previous = sigma_sync.load_state(data, src["id"]).get("rules") or {}
             result = {"installed": 0, "skipped": [], "removed": 0}
+            recorded = dict(rules)  # what the next check compares against
             if src["id"] == "sigmahq":
                 result.update(self._install_sigmahq(data, rules))
             else:
@@ -979,11 +980,16 @@ class Api:
                         result["installed"] += 1
                     except Exception as e:
                         result["skipped"].append([r["path"], str(e)])
+                        # Not installed: keep its previous state (or none), so the next check offers it again.
+                        if key in previous:
+                            recorded[key] = previous[key]
+                        else:
+                            recorded.pop(key, None)
                 if remove_deleted:
                     for x in d["removed"]:
                         if delete_sigma(my, self._sync_rule_id(src, x["key"])):
                             result["removed"] += 1
-            sigma_sync.save_state(data, src, rules)
+            sigma_sync.save_state(data, src, recorded)
             self._sync_pending = None
             result["payload"] = self._rebuild()[0]
             return result
