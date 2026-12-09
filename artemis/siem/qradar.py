@@ -136,7 +136,9 @@ def discover(url: str, token: str, verify: bool = True, ca_file: str | None = No
             raise ConnectError("the AQL search did not finish in time; try a shorter window or use the offline import")
         sleep(2)
         waited += 2
-    rows = client.get_json(f"/api/ariel/searches/{search_id}/results").get("events") or []
+    data = client.get_json(f"/api/ariel/searches/{search_id}/results")
+    # Ariel answers {"events": [...]} for the events database; accept a bare row list too.
+    rows = data if isinstance(data, list) else (data.get("events") or []) if isinstance(data, dict) else []
     counts = parse_counts(rows) if rows else Inventory("qradar", [], [], warnings=[
         "the AQL search returned no Windows events: widen the time window or the filter"])
     inv = inv.merge(counts)

@@ -269,9 +269,11 @@ def test_live_errors_are_readable():
         splunk.discover("https://s:8089", " ")
 
 
-def test_qradar_live_flow():
+@pytest.mark.parametrize("wrap", [True, False])
+def test_qradar_live_flow(wrap):
     calls = []
-    rows = {"events": [{"Log Source Type": "Microsoft Windows Security Event Log", "Event Code": "1", "Events": 5}]}
+    rows = [{"Log Source Type": "Microsoft Windows Security Event Log", "Event Code": "1", "Events": 5}]
+    rows = {"events": rows} if wrap else rows  # {"events": [...]}, or a bare list of rows
 
     def opener(req):
         calls.append((req.get_method(), req.full_url, req.get_header("Sec")))
