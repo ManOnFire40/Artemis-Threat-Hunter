@@ -2677,7 +2677,7 @@
     return !!((els.editor && els.editor.open) || (els.yaraEditor && els.yaraEditor.open) ||
       (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open) ||
       (els.siemWin && els.siemWin.open) || (els.docsZoom && els.docsZoom.open) ||
-      (els.syncWin && els.syncWin.open) || (els.liveWin && els.liveWin.open));
+      (els.syncWin && els.syncWin.open) || (els.liveWin && els.liveWin.open) || (els.packWin && els.packWin.open));
   }
 
   function modalHead(idText, technique, titleText, onClose) {
@@ -9677,6 +9677,319 @@
     }, function (e) { if (lw) { liveBusy(false); lw.error = String(e); lw.plan = null; renderLive(); } });
   }
 
+  /* ---------- Team sharing: hunt packs (Settings > Share hunt pack) ---------- */
+
+  var PACK_SECTIONS = ["hunts", "yara", "sigma", "siem_environments", "campaigns"];
+  var PACK_LABELS = { hunts: "Hunts", yara: "YARA rules", sigma: "Sigma rules", siem_environments: "SIEM environments",
+                      campaigns: "Campaigns" };
+  var pk = null;
+
+  function openPack(tab, returnFocus) {
+    if (!hasApi("pack_contents")) return;
+    closePopover(false);
+    pk = { tab: tab || "export", contents: null, sel: {}, meta: { name: "", author: "", description: "" },
+           opts: { keep_addresses: false, keep_progress: false }, preview: null, isel: {}, dup: "skip",
+           busy: false, result: null, error: null, returnFocus: returnFocus || document.activeElement };
+    if (!els.packWin._wired) {
+      els.packWin._wired = true;
+      els.packWin.addEventListener("cancel", function (e) { e.preventDefault(); if (pk && !pk.busy) closePack(); });
+    }
+    showDialog(els.packWin);
+    renderPack();
+    packLoadContents();
+  }
+
+  function packLoadContents() {
+    Promise.resolve(state.api.pack_contents()).then(function (res) {
+      if (!pk) return;
+      if (!res || res.error) { pk.error = "Couldn't read your data folder: " + ((res && res.error) || "no answer"); renderPack(); return; }
+      pk.contents = res.sections;
+      PACK_SECTIONS.forEach(function (s) {
+        pk.sel[s] = {};
+        (pk.contents[s] || []).forEach(function (it) { pk.sel[s][it.key] = s !== "siem_environments"; });
+      });
+      renderPack();
+    });
+  }
+
+  function closePack() {
+    if (!pk) return;
+    var ret = pk.returnFocus;
+    pk = null;
+    hideDialog(els.packWin);
+    els.packWin.textContent = "";
+    if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
+  }
+
+  function packBusy(on) {
+    pk.busy = on;
+    els.packWin.classList.toggle("is-busy", on);
+  }
+
+  function packChosen(sel) {
+    var out = {}, n = 0;
+    PACK_SECTIONS.forEach(function (s) {
+      out[s] = Object.keys(sel[s] || {}).filter(function (k) { return sel[s][k]; });
+      n += out[s].length;
+    });
+    return { selection: out, count: n };
+  }
+
+  function renderPack() {
+    var d = els.packWin;
+    d.textContent = "";
+    d.classList.toggle("is-busy", pk.busy);
+    d.appendChild(modalHead("pack-title", "Team sharing", "Share hunt pack", function () { if (!pk.busy) closePack(); }));
+    var body = el("div", "modal-body pack-body");
+    var seg = el("div", "camp-seg pack-tabs");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", "Share or receive");
+    [["export", "Export a pack"], ["import", "Import a pack"]].forEach(function (t) {
+      var b = el("button", "camp-seg-item", t[1]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", pk.tab === t[0] ? "true" : "false");
+      b.addEventListener("click", function () { if (pk.busy) return; pk.tab = t[0]; pk.error = null; renderPack(); });
+      seg.appendChild(b);
+    });
+    body.appendChild(seg);
+    if (pk.tab === "export") renderPackExport(body); else renderPackImport(body);
+    if (pk.error) {
+      var err = el("p", "form-error", pk.error);
+      err.setAttribute("role", "alert");
+      body.appendChild(err);
+    }
+    d.appendChild(body);
+    var foot = el("footer", "modal-foot");
+    var acts = el("div", "modal-actions");
+    acts.appendChild(button("", "close", "Close", function () { if (!pk.busy) closePack(); }));
+    if (pk.tab === "export") {
+      var n = packChosen(pk.sel).count;
+      var save = button("button-primary", "download", n ? "Save pack (" + plural(n, "item") + ")…" : "Save pack…", packExport);
+      save.disabled = !n || pk.busy;
+      acts.appendChild(save);
+    } else if (pk.preview && !pk.result) {
+      var m = packChosen(pk.isel).count;
+      var inst = button("button-primary", "upload", "Install " + plural(m, "item"), packInstall);
+      inst.disabled = !m || pk.busy;
+      acts.appendChild(inst);
+    }
+    foot.appendChild(acts);
+    d.appendChild(foot);
+  }
+
+  function packPicker(host, sections, sel, showDup) {
+    var any = false;
+    PACK_SECTIONS.forEach(function (s) {
+      var items = sections[s] || [];
+      if (!items.length) return;
+      any = true;
+      var grp = el("fieldset", "pack-group");
+      var leg = el("legend", "pack-legend");
+      var all = el("input");
+      all.type = "checkbox";
+      var on = items.filter(function (it) { return sel[s][it.key]; }).length;
+      all.checked = on === items.length;
+      all.indeterminate = on > 0 && on < items.length;
+      all.setAttribute("aria-label", "All " + PACK_LABELS[s].toLowerCase());
+      all.addEventListener("change", function () {
+        items.forEach(function (it) { sel[s][it.key] = all.checked; });
+        renderPack();
+      });
+      var ll = el("label", "pack-all");
+      ll.appendChild(all);
+      ll.appendChild(el("span", null, PACK_LABELS[s] + " (" + on + " of " + items.length + ")"));
+      leg.appendChild(ll);
+      grp.appendChild(leg);
+      var list = el("div", "pack-items");
+      items.forEach(function (it) {
+        var lab = el("label", "pack-item");
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = !!sel[s][it.key];
+        cb.dataset.section = s;
+        cb.dataset.key = it.key;
+        cb.addEventListener("change", function () { sel[s][it.key] = cb.checked; renderPack(); });
+        lab.appendChild(cb);
+        var txt = el("span", "pack-item-text");
+        txt.appendChild(el("span", "pack-item-name", it.label));
+        if (it.detail) txt.appendChild(el("span", "pack-item-meta", it.detail));
+        lab.appendChild(txt);
+        if (showDup && it.duplicate) lab.appendChild(el("span", "pack-dup", "already here"));
+        list.appendChild(lab);
+      });
+      grp.appendChild(list);
+      host.appendChild(grp);
+    });
+    return any;
+  }
+
+  function renderPackExport(body) {
+    body.appendChild(el("p", "field-hint", "Bundle your hunts, rules, SIEM environments and campaigns into one file " +
+      "for your team. They import it here, in Settings > Share hunt pack."));
+    var meta = el("div", "pack-meta");
+    [["name", "Pack name", "Ransomware precursors, Q1"], ["author", "Author", "Your name or team"]].forEach(function (f) {
+      var inp = el("input", "input");
+      inp.type = "text";
+      inp.maxLength = 120;
+      inp.placeholder = f[2];
+      inp.value = pk.meta[f[0]];
+      inp.addEventListener("input", function () { pk.meta[f[0]] = inp.value; });
+      meta.appendChild(field(f[1], inp));
+    });
+    var desc = el("textarea", "input");
+    desc.rows = 2;
+    desc.maxLength = 4000;
+    desc.value = pk.meta.description;
+    desc.addEventListener("input", function () { pk.meta.description = desc.value; });
+    var df = field("Description", desc, "What the pack is for and how to use it.");
+    df.classList.add("pack-desc");
+    meta.appendChild(df);
+    body.appendChild(meta);
+    if (!pk.contents) { body.appendChild(el("p", "tool-note", "Reading your data folder…")); return; }
+    if (!packPicker(body, pk.contents, pk.sel, false)) {
+      body.appendChild(stateBox("Nothing to share yet", "Write a hunt, save a YARA or Sigma rule, connect a SIEM or start a campaign first."));
+      return;
+    }
+    var opts = el("div", "pack-opts");
+    [["keep_addresses", "Include server addresses and discovery details of SIEM environments"],
+     ["keep_progress", "Include campaign progress and notes"]].forEach(function (o) {
+      var lab = el("label", "pack-opt");
+      var cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = pk.opts[o[0]];
+      cb.addEventListener("change", function () { pk.opts[o[0]] = cb.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(el("span", null, o[1]));
+      opts.appendChild(lab);
+    });
+    body.appendChild(opts);
+    body.appendChild(el("p", "tool-note pack-safe", "A pack never holds a token or password: Artemis keeps them in memory only. " +
+      "Server addresses and campaign notes stay out unless you tick the boxes above."));
+  }
+
+  function packExport() {
+    var c = packChosen(pk.sel);
+    if (!c.count) return;
+    packBusy(true);
+    pk.error = null;
+    Promise.resolve(state.api.pack_export(pk.meta, c.selection, pk.opts)).then(function (res) {
+      if (!pk) return;
+      packBusy(false);
+      if (!res || res.cancelled) { renderPack(); return; }
+      if (res.error) { pk.error = "Couldn't save the pack: " + res.error; renderPack(); return; }
+      showToast("Saved a hunt pack with " + plural(c.count, "item") + (res.path ? " to " + res.path : ""));
+      renderPack();
+    });
+  }
+
+  function renderPackImport(body) {
+    if (pk.result) { renderPackResult(body); return; }
+    var row = el("div", "tool-actions pack-open");
+    row.appendChild(button(pk.preview ? "" : "button-primary", "upload", pk.preview ? "Open another pack…" : "Open pack file…", function () {
+      packBusy(true);
+      pk.error = null;
+      Promise.resolve(state.api.pack_open()).then(function (res) {
+        if (!pk) return;
+        packBusy(false);
+        if (!res || res.cancelled) { renderPack(); return; }
+        if (res.error) { pk.error = "Couldn't open the pack: " + res.error; renderPack(); return; }
+        packPreviewLoaded(res);
+      });
+    }));
+    body.appendChild(row);
+    if (!pk.preview) {
+      body.appendChild(el("p", "field-hint", "Open an .artemis-pack.yaml file a teammate shared, or an .artemis-hunts.yaml " +
+        "file from Export my hunts. You see everything in it, and choose what to install, before anything is written."));
+      return;
+    }
+    var p = pk.preview;
+    var info = el("div", "pack-info");
+    info.appendChild(el("h3", "pack-name", p.pack.name || p.file));
+    var by = [p.pack.author ? "by " + p.pack.author : "", p.pack.created ? String(p.pack.created).slice(0, 10) : "", p.file]
+      .filter(Boolean).join(" · ");
+    info.appendChild(el("p", "pack-by", by));
+    if (p.pack.description) info.appendChild(el("p", "pack-desc-text", p.pack.description));
+    body.appendChild(info);
+    if (!packPicker(body, p.sections, pk.isel, true)) {
+      body.appendChild(stateBox("This pack is empty", "It holds no hunts, rules, environments or campaigns."));
+      return;
+    }
+    if (p.duplicates) {
+      var dup = el("fieldset", "pack-dupmode");
+      dup.appendChild(el("legend", "pack-legend", plural(p.duplicates, "item") + " already here"));
+      [["skip", "Skip them (keep mine)"], ["replace", "Replace mine with the pack's"], ["keep_both", "Keep both"]].forEach(function (o) {
+        var lab = el("label", "pack-opt");
+        var r = el("input");
+        r.type = "radio";
+        r.name = "pack-dup";
+        r.checked = pk.dup === o[0];
+        r.addEventListener("change", function () { pk.dup = o[0]; });
+        lab.appendChild(r);
+        lab.appendChild(el("span", null, o[1]));
+        dup.appendChild(lab);
+      });
+      body.appendChild(dup);
+    }
+  }
+
+  function packPreviewLoaded(res) {
+    pk.preview = res;
+    pk.isel = {};
+    PACK_SECTIONS.forEach(function (s) {
+      pk.isel[s] = {};
+      (res.sections[s] || []).forEach(function (it) { pk.isel[s][it.key] = true; });
+    });
+    renderPack();
+  }
+
+  function packInstall() {
+    var c = packChosen(pk.isel);
+    if (!c.count) return;
+    packBusy(true);
+    pk.error = null;
+    Promise.resolve(state.api.pack_install(c.selection, pk.dup)).then(function (res) {
+      if (!pk) return;
+      packBusy(false);
+      if (!res || res.error) { pk.error = "Couldn't install the pack: " + ((res && res.error) || "no answer"); renderPack(); return; }
+      if (res.payload) setPayload(res.payload);
+      pk.result = res;
+      renderPack();
+    });
+  }
+
+  function renderPackResult(body) {
+    var r = pk.result;
+    var total = 0;
+    var ok = el("div", "live-created pack-done");
+    ok.appendChild(icon("check"));
+    var txt = el("div");
+    var lines = [];
+    PACK_SECTIONS.forEach(function (s) {
+      var n = (r.installed || {})[s] || 0, d = (r.duplicates || {})[s] || 0;
+      total += n;
+      if (n || d) lines.push(PACK_LABELS[s] + ": " + n + " installed" + (d ? ", " + d + " already here" +
+        (pk.dup === "skip" ? " (skipped)" : pk.dup === "replace" ? " (replaced)" : " (kept both)") : ""));
+    });
+    txt.appendChild(el("strong", null, "Installed " + plural(total, "item")));
+    lines.forEach(function (l) { txt.appendChild(el("p", null, l)); });
+    ok.appendChild(txt);
+    body.appendChild(ok);
+    var errs = r.errors || [];
+    if (errs.length) {
+      var box = el("details", "pack-errors");
+      box.appendChild(el("summary", null, plural(errs.length, "entry", "entries") + " not installed"));
+      var ul = el("ul");
+      errs.slice(0, 50).forEach(function (e) { ul.appendChild(el("li", null, e)); });
+      box.appendChild(ul);
+      box.open = true;
+      body.appendChild(box);
+    }
+    var row = el("div", "tool-actions");
+    row.appendChild(button("", "upload", "Import another pack", function () { pk.result = null; pk.preview = null; renderPack(); }));
+    body.appendChild(row);
+  }
+
   /* ---------- Sigma repository sync (Settings > Sync Sigma rules) ---------- */
 
   var syn = null;
@@ -10109,6 +10422,11 @@
         bulkItem.appendChild(el("span", "popover-sub", "Many hunts and rules from a spreadsheet, folder, pasted text or Artemis files"));
         menu.appendChild(bulkItem);
       }
+      if (hasApi("pack_contents")) {
+        var packItem = menuItem("send", "Share hunt pack\u2026", function () { closePopover(false); openPack("export", els.settingsButton); });
+        packItem.appendChild(el("span", "popover-sub", "Export or import hunts, rules, SIEM environments and campaigns for your team"));
+        menu.appendChild(packItem);
+      }
       menu.appendChild(el("div", "popover-sep"));
       if (hasApi("siem_info")) {
         var siemItem = menuItem("target", "Connect SIEM…", function () { closePopover(false); openSiem(els.settingsButton); });
@@ -10463,6 +10781,7 @@
     els.siemWin = document.getElementById("siem-window");
     els.syncWin = document.getElementById("sync-window");
     els.liveWin = document.getElementById("live-window");
+    els.packWin = document.getElementById("pack-window");
     els.settings = document.getElementById("settings");
     els.settingsButton = document.getElementById("settings-button");
     els.settingsMenu = document.getElementById("settings-menu");

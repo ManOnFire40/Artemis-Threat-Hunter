@@ -205,3 +205,29 @@ def test_hunt_plan_builds_hypothesis_and_ordered_queries(tmp_path):
         assert pg.locator("#plans-view .hyp-step .card .copy-button").count() >= 1
         assert pg.locator("#plans-view .hyp-step-num").first.inner_text() == "1"
         assert not errors
+
+
+def test_share_hunt_pack_export_then_import(tmp_path):
+    from artemis import campaigns as campmod
+    out = tmp_path / "team.artemis-pack.yaml"
+    with open_app(sync_api, tmp_path, dialog=lambda kind, name="": str(out)) as (pg, api, data, errors):
+        campmod.save(data, {"name": "APT pack test", "techniques": ["T1047"]})
+        pg.click("#settings-button")
+        pg.get_by_role("menuitem", name="Share hunt pack").click()
+        win = pg.locator("#pack-window")
+        win.locator(".pack-item").first.wait_for()
+        assert win.locator(".pack-item", has_text="APT pack test").count() == 1
+        win.get_by_label("Pack name").fill("Team pack")
+        win.get_by_role("button", name="Save pack").click()
+        pg.wait_for_function("document.getElementById('toast') && /Saved a hunt pack/.test(document.getElementById('toast').textContent)")
+        assert "Team pack" in out.read_text(encoding="utf-8")
+        win.get_by_role("radio", name="Import a pack").click()
+        win.get_by_role("button", name="Open pack file").click()
+        win.locator(".pack-dup").first.wait_for()
+        assert win.locator(".pack-name").inner_text() == "Team pack"
+        win.get_by_label("Keep both").check()
+        win.get_by_role("button", name="Install 1 item").click()
+        win.locator(".pack-done").wait_for()
+        assert "Installed 1 item" in win.locator(".pack-done").inner_text()
+        assert len(campmod.list_all(data)[0]) == 2
+        assert not errors

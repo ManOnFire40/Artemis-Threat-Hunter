@@ -25,6 +25,7 @@ from artemis import campaigns as campmod
 from artemis import sigma_sync
 from artemis import gaps as gapsmod
 from artemis import hypothesis as hypmod
+from artemis import packs as packmod
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -88,6 +89,7 @@ class Api:
         self._live = {}  # platform -> siem_live.Connection: in memory for this session only, tokens included
         self._export_plans = {}  # plan id -> the export shown to the analyst, created only on confirmation
         self._live_opener = None  # tests: a fake urlopen for the live connections
+        self._pack = None  # the hunt pack opened for import (its document), until installed or replaced
 
     def _bind(self, window):
         self._window = window
@@ -839,6 +841,68 @@ class Api:
             self._store = build_payload(resource_path("content"), override_dir(), sigma=self._sigma,
                                         my_dir=self._data_dir)[1]
         return self._store
+
+    # ------------------------------------------------------------ Team sharing (hunt packs)
+
+    def pack_contents(self) -> dict:
+        """What the data folder can share, per section, for the export picker."""
+        try:
+            return {"sections": packmod.contents(self._need_data()), "labels": packmod.SECTION_LABELS}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def pack_export(self, meta: dict | None, selection: dict | None, options: dict | None = None) -> dict:
+        try:
+            opts = options if isinstance(options, dict) else {}
+            if selection is not None and not isinstance(selection, dict):
+                raise ValueError("selection must be a mapping of section to keys")
+            doc, counts = packmod.build(self._need_data(), meta if isinstance(meta, dict) else {}, selection,
+                                        keep_addresses=bool(opts.get("keep_addresses")),
+                                        keep_progress=bool(opts.get("keep_progress")))
+            slug = re.sub(r"[^a-z0-9]+", "-", doc["pack"]["name"].lower()).strip("-")[:60] or "hunt-pack"
+            path = self._ask("save", f"{slug}.artemis-pack.yaml")
+            if path is None:
+                return {"cancelled": True}
+            _atomic_write(Path(path), packmod.dump(doc))
+            return {"path": str(path), "counts": counts}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def pack_open(self, text: str | None = None) -> dict:
+        """Read a pack (from the file dialog, or text) and preview it; pack_install installs from it."""
+        try:
+            data = self._need_data()
+            if text is None:
+                path = self._ask("open")
+                if path is None:
+                    return {"cancelled": True}
+                p = Path(path)
+                if p.stat().st_size > packmod.MAX_BYTES:
+                    raise ValueError("the file is larger than 50 MB")
+                text, name = p.read_text(encoding="utf-8"), p.name
+            else:
+                if not isinstance(text, str):
+                    raise ValueError("expected the pack's text")
+                name = "pasted pack"
+            doc = packmod.parse(text)
+            self._pack = doc
+            return {"file": name, **packmod.preview(data, doc)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def pack_install(self, selection: dict | None, on_duplicate: str) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            if self._pack is None:
+                raise ValueError("open a hunt pack first")
+            if selection is not None and not isinstance(selection, dict):
+                raise ValueError("selection must be a mapping of section to keys")
+            res = packmod.install(self._need_data(), self._pack, selection, on_duplicate)
+            self._pack = None
+            return {"payload": self._rebuild()[0], **res}
+        except Exception as exc:
+            return {"error": str(exc)}
 
     def campaign_list(self) -> dict:
         try:
