@@ -636,9 +636,23 @@
       (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), cases (<code>my-cases</code>), threat actors pulled from Group-IB (<code>threat-actors</code>), Sigma
       sync state (<code>sigma-sync</code>, <code>yara-sync</code>) and window settings. Tokens are never stored there. The folder is
       <code>%LOCALAPPDATA%\ArtemisThreatHunter</code>; set <code>ARTEMIS_DATA_DIR</code> to use another one.</li>
+    <li><b>Appearance</b>: the colour theme, remembered for next time (in <code>settings.json</code>; the exported
+      HTML page remembers it per browser). See <a href="#doc-themes">Themes</a>.</li>
     <li><b>Zoom</b> 80–150 %, also with <kbd>Ctrl</kbd> <kbd>+</kbd>, <kbd>Ctrl</kbd> <kbd>-</kbd>,
       <kbd>Ctrl</kbd> <kbd>0</kbd> and <kbd>Ctrl</kbd> + mouse wheel. The window remembers its size and place.</li>
   </ul>
+  <h3 id="doc-themes">Themes</h3>
+  <figure><img src="docs/themes.jpg" alt="The Threat actors tab in the five themes, and the Appearance menu">
+    <figcaption>The five themes, and <b>Settings › Appearance</b>.</figcaption></figure>
+  <ul>
+    <li><b>Artemis dark</b>: the default deep blue console.</li>
+    <li><b>Light</b>: white panels and dark text, for bright rooms, screen sharing and printing screenshots.</li>
+    <li><b>Terminal green</b>: black and green with monospace headings.</li>
+    <li><b>SOC navy</b>: navy and cyan, calm on a large wall display.</li>
+    <li><b>High contrast</b>: pure black, white text, yellow highlights and a strong focus outline.</li>
+  </ul>
+  <p>Every tab, card, code block, badge and window follows the theme. The PDF hunt report keeps its own dark
+    design whatever the theme.</p>
   <h3 id="doc-export-html">Share Artemis as one HTML file</h3>
   <p>Run <code>py -m artemis --export-html artemis.html</code> to write a standalone page that opens in any
     browser, with the Rules tab, Sigma section and this documentation. Add <code>--with-sigma</code> for the

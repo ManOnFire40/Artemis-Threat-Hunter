@@ -77,6 +77,10 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
   uses the app's dark colours: a cover with the analyst's name, verdict tiles
   and a breakdown bar, finding cards, query blocks, an evidence table and a
   timeline.
+- **Themes.** Settings > Appearance switches between Artemis dark, Light,
+  Terminal green, SOC navy and High contrast; the choice is remembered.
+- **Small windows.** When the header does not fit on one line the tabs move to
+  their own row, so nothing is cut off.
 - **Organized Settings menu.** The gear menu groups features under three
   headings (Import, export and share hunts; SIEM and EDR connections; Sigma and
   YARA rules), each option named for what it does.

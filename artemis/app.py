@@ -783,7 +783,8 @@ class Api:
 
     def save_setting(self, key: str, value) -> dict:
         """Remember one UI setting in settings.json in the data dir. Only known keys with valid
-        values are stored (zoom: a number from 0.8 to 1.5; view: "platform", "sigma" or "yara"); other keys in the file are kept."""
+        values are stored (zoom: a number from 0.8 to 1.5; view: "platform", "sigma" or "yara"; theme: one of
+        THEMES); other keys in the file are kept."""
         try:
             if self._data_dir is None:
                 raise ValueError("settings storage is not available")
@@ -1900,10 +1901,12 @@ def _num(v) -> bool:
 
 
 VIEWS = ("platform", "sigma", "yara")   # the platform menu's queries view or one of its Rules views
+THEMES = ("dark", "light", "terminal", "navy", "contrast")   # colour themes (style.css html[data-theme])
 
 SETTING_RULES = {
     "zoom": lambda v: _num(v) and ZOOM_RANGE[0] - 1e-9 <= v <= ZOOM_RANGE[1] + 1e-9,
     "view": lambda v: isinstance(v, str) and v in VIEWS,
+    "theme": lambda v: isinstance(v, str) and v in THEMES,
 }
 
 

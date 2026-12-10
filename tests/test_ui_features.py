@@ -279,7 +279,7 @@ def test_settings_menu_groups_related_features(tmp_path):
         groups = pg.locator("#settings-menu .popover-item.has-sub")
         assert groups.all_inner_texts()[0].startswith("Import, export and share hunts")
         assert [t.split("\n")[0] for t in groups.all_inner_texts()] == [
-            "Import, export and share hunts", "SIEM and EDR connections", "Sigma and YARA rules"]
+            "Import, export and share hunts", "SIEM and EDR connections", "Sigma and YARA rules", "Appearance"]
         pg.keyboard.press("ArrowDown")  # focus moves within the menu; ArrowRight opens a group, ArrowLeft goes back
         pg.get_by_role("menuitem", name="SIEM and EDR connections").focus()
         pg.keyboard.press("ArrowRight")
@@ -391,3 +391,26 @@ def test_header_stays_on_one_row_when_it_fits(tmp_path):
         pg.wait_for_function("document.documentElement.classList.contains('tabs-row')")
         pg.set_viewport_size({"width": 1600, "height": 900})
         pg.wait_for_function("!document.documentElement.classList.contains('tabs-row')")
+
+
+def test_theme_picker_applies_and_remembers_the_theme(tmp_path):
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        assert pg.evaluate("document.documentElement.getAttribute('data-theme')") is None
+        bg_dark = pg.evaluate("getComputedStyle(document.body).backgroundColor")
+        pg.click("#settings-button")
+        pg.get_by_role("menuitem", name="Appearance").click()
+        options = pg.locator("#settings-menu [role=menuitemradio]")
+        assert options.count() == 5
+        assert pg.locator("#settings-menu [role=menuitemradio][aria-checked=true]").inner_text().startswith("Artemis dark")
+        pg.locator("#settings-menu [data-theme=light]").click()
+        assert pg.evaluate("document.documentElement.getAttribute('data-theme')") == "light"
+        assert pg.evaluate("getComputedStyle(document.body).backgroundColor") != bg_dark
+        assert pg.locator("#settings-menu [role=menuitemradio][aria-checked=true]").inner_text().startswith("Light")
+        import json as _json
+        pg.wait_for_timeout(200)
+        assert _json.loads((data / "settings.json").read_text())["theme"] == "light"
+        pg.locator("#settings-menu [data-theme=terminal]").click()
+        assert pg.evaluate("document.documentElement.getAttribute('data-theme')") == "terminal"
+        pg.locator("#settings-menu [data-theme=dark]").click()
+        assert pg.evaluate("document.documentElement.getAttribute('data-theme')") is None
+        assert not errors

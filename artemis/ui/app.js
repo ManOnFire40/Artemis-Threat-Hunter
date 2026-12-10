@@ -8,6 +8,8 @@
   var ICONS = {
     copy: "M5 5V3.5A1.5 1.5 0 0 1 6.5 2h6A1.5 1.5 0 0 1 14 3.5v6a1.5 1.5 0 0 1-1.5 1.5H11M3.5 5h6A1.5 1.5 0 0 1 11 6.5v6A1.5 1.5 0 0 1 9.5 14h-6A1.5 1.5 0 0 1 2 12.5v-6A1.5 1.5 0 0 1 3.5 5z",
     check: "M3 8.5l3.2 3L13 4.5",
+    blank: "",
+    palette: "M8 2a6 6 0 1 0 0 12c.9 0 1.3-.6 1.1-1.3-.3-.8.2-1.7 1.1-1.7H12a2 2 0 0 0 2-2A6 6 0 0 0 8 2zM5 7.2h.01M6.8 4.8h.01M9.6 4.8h.01M11.2 7.2h.01",
     download: "M8 2.5v8m0 0L4.8 7.3M8 10.5l3.2-3.2M3 13.5h10",
     folder: "M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.5 1.5h4.7A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z",
     close: "M4 4l8 8M12 4l-8 8",
@@ -91,6 +93,15 @@
   // Zoom multiplies the CSS scale unit (--zoom in style.css): 80-150 % in 10 % steps.
   var ZOOM_MIN = 0.8, ZOOM_MAX = 1.5, ZOOM_STEP = 0.1;
   var ZOOM_STORAGE_KEY = "artemis.zoom";   // exported page: remembered per browser
+  var THEME_STORAGE_KEY = "artemis.theme";
+  // Colour themes (style.css: html[data-theme]). Swatches: background, panel, accent, text.
+  var THEMES = [
+    { id: "dark", label: "Artemis dark", sub: "Deep blue console, the default", sw: ["#0a0f1c", "#131d33", "#3b82f6", "#e5e9f0"] },
+    { id: "light", label: "Light", sub: "White panels for bright rooms and screen sharing", sw: ["#f4f6fb", "#ffffff", "#2563eb", "#0f172a"] },
+    { id: "terminal", label: "Terminal green", sub: "Black and green, monospace headings", sw: ["#030604", "#0b1a0f", "#22c55e", "#d5ffe0"] },
+    { id: "navy", label: "SOC navy", sub: "Navy and cyan, easy on a wall display", sw: ["#061326", "#0f2443", "#06b6d4", "#e6f1ff"] },
+    { id: "contrast", label: "High contrast", sub: "Pure black, white text and yellow highlights", sw: ["#000000", "#141414", "#ffd400", "#ffffff"] }
+  ];
   // Layout breakpoints in zoom-adjusted CSS px (window width / zoom): html.narrow and html.stack.
   var NARROW_BELOW = 1100, STACK_BELOW = 900;
 
@@ -11530,6 +11541,27 @@
       menuBack(function () { renderSettingsMenu("share"); focusMenuItem(1); });
       return;
     }
+    if (view === "theme") {
+      menu.appendChild(el("p", "popover-label popover-group-title", "Appearance"));
+      THEMES.forEach(function (t) {
+        var b = menuItem(t.id === state.theme ? "check" : "blank", t.label, function () {
+          setTheme(t.id);
+          renderSettingsMenu("theme");
+          focusMenuItem(THEMES.indexOf(t));
+        }, "theme-option");
+        b.setAttribute("role", "menuitemradio");
+        b.setAttribute("aria-checked", t.id === state.theme ? "true" : "false");
+        b.dataset.theme = t.id;
+        var sw = el("span", "theme-swatch");
+        sw.setAttribute("aria-hidden", "true");
+        t.sw.forEach(function (c) { var dot = el("span", "theme-swatch-dot"); dot.style.background = c; sw.appendChild(dot); });
+        b.appendChild(sw);
+        b.appendChild(el("span", "popover-sub", t.sub));
+        menu.appendChild(b);
+      });
+      menuBack(function () { renderSettingsMenu(); focusMenuItem(groups.length); });
+      return;
+    }
     var open = groups.filter(function (g) { return g.key === view; })[0];
     if (open) {
       menu.appendChild(el("p", "popover-label popover-group-title", open.title));
@@ -11550,6 +11582,13 @@
       b.appendChild(el("span", "popover-sub", g.sub));
       menu.appendChild(b);
     });
+    var cur = themeById(state.theme);
+    var look = menuItem("palette", "Appearance", function () { renderSettingsMenu("theme"); focusMenuItem(THEMES.indexOf(cur)); }, "has-sub");
+    look.setAttribute("aria-haspopup", "menu");
+    look.dataset.group = "theme";
+    look.appendChild(icon("chevron"));
+    look.appendChild(el("span", "popover-sub", "Colour theme: " + cur.label));
+    menu.appendChild(look);
     if (groups.length) menu.appendChild(el("div", "popover-sep"));
     if (hasApi("export_hunts")) {
       var folder = menuItem("folder", "Open data folder", function () { closePopover(true); runOpenFolder(); });
@@ -11653,6 +11692,35 @@
     if (state.drawerOpen && !drawerMode() && els.drawerButton) setDrawer(false);
     rulesOnResize();
     if (imp && imp.dom && imp.dom.canvas && els.importWin && els.importWin.open) renderImportRows();
+  }
+
+  function themeById(id) { return THEMES.filter(function (t) { return t.id === id; })[0] || THEMES[0]; }
+
+  function storedTheme(payload) {
+    if (payload && payload.settings && typeof payload.settings === "object") {
+      return themeById(payload.settings.theme).id;
+    }
+    try { return themeById(window.localStorage ? window.localStorage.getItem(THEME_STORAGE_KEY) : null).id; }
+    catch (e) { return THEMES[0].id; }
+  }
+
+  function applyTheme(id) {
+    state.theme = themeById(id).id;
+    if (state.theme === "dark") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", state.theme);
+    if (els.viewIntro) updateLayoutClasses();   // a theme can change font widths in the header
+  }
+
+  function setTheme(id) {
+    applyTheme(id);
+    showToast("Theme: " + themeById(id).label);
+    if (hasApi("save_setting")) {
+      Promise.resolve().then(function () { return state.api.save_setting("theme", state.theme); }).then(function (res) {
+        if (res && res.error) showToast("Couldn't remember the theme: " + res.error, true);
+      }, function () { showToast("Couldn't remember the theme", true); });
+      return;
+    }
+    try { if (window.localStorage) window.localStorage.setItem(THEME_STORAGE_KEY, state.theme); } catch (e) { /* private mode */ }
   }
 
   function storedZoom(payload) {
@@ -12097,6 +12165,7 @@
     state.api = api || null;
     if (!state.zoomReady) {
       state.zoomReady = true;
+      applyTheme(storedTheme(payload));
       applyZoom(storedZoom(payload));
     }
     if (!state.ruleViewReady) {

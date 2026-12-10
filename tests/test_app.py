@@ -960,11 +960,18 @@ def test_settings_round_trip(tmp_path):
 def test_save_setting_rejects_bad_input(tmp_path):
     api = Api(dialog=lambda k, n: None, data_dir=tmp_path)
     for key, value in (("zoom", 2.0), ("zoom", 0.5), ("zoom", "1.2"), ("zoom", True), ("zoom", float("nan")),
-                       ("theme", "light"), (None, 1)):
+                       ("theme", "pink"), ("theme", 1), ("colour", "light"), (None, 1)):
         res = api.save_setting(key, value)
         assert "error" in res, (key, value)
     assert load_settings(tmp_path) == {}
     assert "error" in Api(dialog=lambda k, n: None).save_setting("zoom", 1.0)   # no data dir
+
+
+def test_theme_setting_round_trip(tmp_path):
+    api = Api(dialog=lambda k, n: None, data_dir=tmp_path)
+    for theme in ("light", "terminal", "navy", "contrast", "dark"):
+        assert api.save_setting("theme", theme) == {"ok": True}
+        assert load_settings(tmp_path)["theme"] == theme
 
 
 def test_view_setting_round_trip_and_rejects_bad_values(tmp_path):
