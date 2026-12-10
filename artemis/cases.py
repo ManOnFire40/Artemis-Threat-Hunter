@@ -396,24 +396,7 @@ def markdown(case: dict, include_false_positives: bool = True) -> str:
 
 
 def pdf(case: dict, include_false_positives: bool = True) -> bytes:
-    from artemis.pdfwriter import PdfDoc
-    doc = PdfDoc(title=f"Hunt report: {case.get('name')}", footer="Artemis hunt report")
-    for b in report_blocks(case, include_false_positives):
-        kind = b[0]
-        if kind == "title":
-            doc.heading(b[1], 1)
-        elif kind == "h2":
-            doc.heading(b[1], 2)
-        elif kind == "h3":
-            doc.heading(b[1], 3)
-        elif kind == "p":
-            doc.paragraph(b[1])
-        elif kind == "muted":
-            doc.muted(b[1])
-        elif kind == "code":
-            doc.code(b[1])
-        elif kind == "bullets":
-            doc.bullets(b[1], 9.5)
-        elif kind == "pairs":
-            doc.pairs(b[1])
-    return doc.build()
+    """The designed PDF report (artemis.report_pdf): cover with the verdict at a glance, findings, queries,
+    evidence register and timeline."""
+    from artemis import report_pdf
+    return report_pdf.render(case, include_false_positives)

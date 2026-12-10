@@ -1,5 +1,6 @@
-"""A small PDF writer for text reports: Helvetica and Courier (the standard 14 fonts, nothing embedded), A4 pages,
-word wrap, headings, paragraphs, bullets and shaded code blocks, with page numbers. No dependency beyond Python.
+"""A small PDF writer for reports: Helvetica and Courier (the standard 14 fonts, nothing embedded), A4 pages,
+word wrap, headings, paragraphs, bullets and shaded code blocks, with page numbers, plus drawing primitives
+(filled or rounded rectangles, lines, circles) for designed layouts. No dependency beyond Python.
 
 Text is written in WinAnsi (Latin-1): a character outside it prints as "?"."""
 import zlib
@@ -28,7 +29,7 @@ _HELVETICA_BOLD = (
 
 PAGE_W, PAGE_H = 595.28, 841.89  # A4 in points
 MARGIN = 54
-FONTS = {"regular": "F1", "bold": "F2", "mono": "F3"}
+FONTS = {"regular": "F1", "bold": "F2", "mono": "F3", "italic": "F4", "mono-bold": "F5"}
 _INK = "0.11 0.13 0.18"
 _MUTED = "0.42 0.45 0.52"
 _ACCENT = "0.15 0.39 0.92"
@@ -40,10 +41,19 @@ def _code(ch: str) -> int:
 
 
 def _glyph_width(o: int, font: str) -> float:
-    if font == "mono":
+    if font in ("mono", "mono-bold"):
         return 600
     table = _HELVETICA_BOLD if font == "bold" else _HELVETICA
     return table[o - 32] if o <= 126 else table[95 + o - 160]
+
+
+def rgb(color) -> str:
+    """A colour for the content stream: an "r g b" string as is, or (r, g, b) in 0-1, or "#rrggbb"."""
+    if isinstance(color, str):
+        if color.startswith("#") and len(color) == 7:
+            return " ".join(f"{int(color[i:i + 2], 16) / 255:.3f}" for i in (1, 3, 5))
+        return color
+    return " ".join(f"{c:.3f}" for c in color)
 
 
 def text_width(text: str, font: str, size: float) -> float:
@@ -94,9 +104,13 @@ def wrap(text: str, font: str, size: float, width: float) -> list[str]:
 class PdfDoc:
     """Lay text out top to bottom; build() returns the PDF bytes."""
 
-    def __init__(self, title: str = "", footer: str = ""):
+    def __init__(self, title: str = "", footer: str = "", page_top=None, decorate=None):
+        """page_top(n) gives the y where content starts on page n (default PAGE_H - MARGIN); decorate(n, total)
+        returns drawing operators added under each page's content (headers, footers), and replaces the footer."""
         self.title = title
         self.footer = footer
+        self.page_top = page_top
+        self.decorate = decorate
         self.pages: list[list[str]] = []
         self.y = 0.0
         self._new_page()
@@ -107,14 +121,90 @@ class PdfDoc:
 
     def _new_page(self):
         self.pages.append([])
-        self.y = PAGE_H - MARGIN
+        self.y = self.page_top(len(self.pages)) if self.page_top else PAGE_H - MARGIN
 
-    def _need(self, h: float):
+    def _need(self, h: float) -> bool:
         if self.y - h < MARGIN + 18:
             self._new_page()
+            return True
+        return False
+
+    need = _need
+
+    @property
+    def bottom(self) -> float:
+        return MARGIN + 18
 
     def _text(self, x, y, text, font, size, color=_INK):
-        self.pages[-1].append(f"BT {color} rg /{FONTS[font]} {size:g} Tf {x:.2f} {y:.2f} Td ({_escape(text)}) Tj ET")
+        self.pages[-1].append(f"BT {rgb(color)} rg 0 Tc /{FONTS[font]} {size:g} Tf {x:.2f} {y:.2f} Td ({_escape(text)}) Tj ET")
+
+    # ------------------------------------------------------------ drawing primitives (PDF coordinates, y up)
+
+    def text(self, x, y, text, font="regular", size=10, color=_INK, align="left", spacing=0.0):
+        """One line of text; align "right" or "center" around x. spacing adds character spacing (points)."""
+        w = text_width(text, font, size) + spacing * max(len(text) - 1, 0)
+        if align == "right":
+            x -= w
+        elif align == "center":
+            x -= w / 2
+        tc = f"{spacing:g} Tc "  # character spacing is graphics state: always set it, or it leaks into later text
+        self.pages[-1].append(f"BT {rgb(color)} rg {tc}/{FONTS[font]} {size:g} Tf {x:.2f} {y:.2f} Td ({_escape(text)}) Tj ET")
+        return w
+
+    @staticmethod
+    def _rect_path(x, y, w, h, radius=0.0) -> str:
+        r = max(0.0, min(radius, w / 2, h / 2))
+        if not r:
+            return f"{x:.2f} {y:.2f} {w:.2f} {h:.2f} re"
+        k = r * 0.5523
+        return (f"{x + r:.2f} {y:.2f} m {x + w - r:.2f} {y:.2f} l "
+                f"{x + w - r + k:.2f} {y:.2f} {x + w:.2f} {y + r - k:.2f} {x + w:.2f} {y + r:.2f} c "
+                f"{x + w:.2f} {y + h - r:.2f} l "
+                f"{x + w:.2f} {y + h - r + k:.2f} {x + w - r + k:.2f} {y + h:.2f} {x + w - r:.2f} {y + h:.2f} c "
+                f"{x + r:.2f} {y + h:.2f} l "
+                f"{x + r - k:.2f} {y + h:.2f} {x:.2f} {y + h - r + k:.2f} {x:.2f} {y + h - r:.2f} c "
+                f"{x:.2f} {y + r:.2f} l "
+                f"{x:.2f} {y + r - k:.2f} {x + r - k:.2f} {y:.2f} {x + r:.2f} {y:.2f} c h")
+
+    def rect(self, x, y, w, h, fill=None, stroke=None, radius=0.0, line_width=0.6):
+        """A rectangle with its lower-left corner at (x, y); radius rounds the corners."""
+        if w <= 0 or h <= 0 or not (fill or stroke):
+            return
+        self._paint(self._rect_path(x, y, w, h, radius), fill, stroke, line_width)
+
+    def clip(self, x, y, w, h, radius=0.0):
+        """Clip what follows to a (rounded) rectangle, until unclip()."""
+        self.pages[-1].append("q " + self._rect_path(x, y, w, h, radius) + " W n")
+
+    def unclip(self):
+        self.pages[-1].append("Q")
+
+    def circle(self, cx, cy, r, fill=None, stroke=None, line_width=0.6):
+        k = r * 0.5523
+        path = (f"{cx + r:.2f} {cy:.2f} m "
+                f"{cx + r:.2f} {cy + k:.2f} {cx + k:.2f} {cy + r:.2f} {cx:.2f} {cy + r:.2f} c "
+                f"{cx - k:.2f} {cy + r:.2f} {cx - r:.2f} {cy + k:.2f} {cx - r:.2f} {cy:.2f} c "
+                f"{cx - r:.2f} {cy - k:.2f} {cx - k:.2f} {cy - r:.2f} {cx:.2f} {cy - r:.2f} c "
+                f"{cx + k:.2f} {cy - r:.2f} {cx + r:.2f} {cy - k:.2f} {cx + r:.2f} {cy:.2f} c h")
+        self._paint(path, fill, stroke, line_width)
+
+    def polygon(self, points, fill=None, stroke=None, line_width=0.6):
+        (x0, y0), rest = points[0], points[1:]
+        path = f"{x0:.2f} {y0:.2f} m " + " ".join(f"{x:.2f} {y:.2f} l" for x, y in rest) + " h"
+        self._paint(path, fill, stroke, line_width)
+
+    def line(self, x1, y1, x2, y2, color=_MUTED, line_width=0.6, dash=None):
+        d = f"[{' '.join(f'{v:g}' for v in dash)}] 0 d " if dash else ""
+        self.pages[-1].append(f"q {d}{rgb(color)} RG {line_width:g} w {x1:.2f} {y1:.2f} m {x2:.2f} {y2:.2f} l S Q")
+
+    def _paint(self, path, fill, stroke, line_width):
+        ops = "q "
+        if fill:
+            ops += f"{rgb(fill)} rg "
+        if stroke:
+            ops += f"{rgb(stroke)} RG {line_width:g} w "
+        ops += path + (" B" if fill and stroke else " f" if fill else " S") + " Q"
+        self.pages[-1].append(ops)
 
     def space(self, h: float = 6):
         self.y -= h
@@ -203,18 +293,29 @@ class PdfDoc:
             "F1": add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"),
             "F2": add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"),
             "F3": add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>"),
+            "F4": add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>"),
+            "F5": add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>"),
         }
         pages_id = add(None)  # filled in below
         res = "<< /Font << " + " ".join(f"/{k} {v} 0 R" for k, v in fonts.items()) + " >> >>"
         kids = []
         total = len(self.pages)
-        for n, ops in enumerate(self.pages, 1):
+        body = self.pages
+        for n, ops in enumerate(body, 1):
             foot = []
-            label = f"{self.footer}   " if self.footer else ""
-            ft = f"{label}Page {n} of {total}"
-            foot.append(f"BT {_MUTED} rg /F1 8 Tf {PAGE_W - MARGIN - text_width(ft, 'regular', 8):.2f} {MARGIN - 20:.2f} Td "
-                        f"({_escape(ft)}) Tj ET")
-            stream = zlib.compress(("\n".join(ops + foot)).encode("latin-1"))
+            if self.decorate:  # drawing calls write to pages[-1]: point that at this page's decorations
+                self.pages = [foot]
+                try:
+                    self.decorate(n, total)
+                finally:
+                    self.pages = body
+            else:
+                label = f"{self.footer}   " if self.footer else ""
+                ft = f"{label}Page {n} of {total}"
+                foot.append(f"BT {_MUTED} rg /F1 8 Tf {PAGE_W - MARGIN - text_width(ft, 'regular', 8):.2f} {MARGIN - 20:.2f} Td "
+                            f"({_escape(ft)}) Tj ET")
+            layers = foot + ops if self.decorate else ops + foot  # decorations go under the content
+            stream = zlib.compress("\n".join(layers).encode("latin-1"))
             cid = add(b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(stream) + stream + b"\nendstream")
             kids.append(add((f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {PAGE_W:g} {PAGE_H:g}] "
                              f"/Resources {res} /Contents {cid} 0 R >>").encode("latin-1")))

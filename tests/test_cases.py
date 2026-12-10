@@ -76,7 +76,7 @@ def test_report_markdown_and_pdf(tmp_path):
     data = cases.pdf(c)
     assert data.startswith(b"%PDF-1.4") and data.rstrip().endswith(b"%%EOF")
     text = _pdf_text(data)
-    assert "Hunt report: WMI \\(lateral\\) \\\\ movement" in text and "Caf\\351" in text and "Page 1 of" in text
+    assert "WMI \\(lateral\\) \\\\ movement" in text and "HUNT REPORT" in text and "Caf\\351" in text and "Page 1 of" in text
     # The xref offsets point at the objects.
     xref = int(data.rsplit(b"startxref\n", 1)[1].split(b"\n")[0])
     assert data[xref:xref + 4] == b"xref"
@@ -109,3 +109,27 @@ def test_api_report_and_hits(tmp_path):
     assert "error" in api.case_report(cid, "docx")
     assert api.case_list()["cases"][0]["id"] == cid
     assert api.case_delete(cid) == {"ok": True} and api.case_list()["cases"] == []
+
+
+def test_designed_report_handles_empty_and_large_cases(tmp_path):
+    empty = cases.save(tmp_path, {"name": "Nothing found yet"})
+    text = _pdf_text(cases.pdf(empty))
+    assert "No evidence is marked as a true positive." in text and "END OF REPORT" in text
+    assert "Page 1 of" in text and "Case opened: Nothing found yet" in text
+    big = cases.save(tmp_path, {"name": "A very long case name " * 5, "summary": "word " * 900, "campaign": "Q4 sweep"})
+    rows = [[f"2026-12-10 09:{i % 60:02d}", f"host-{i}", "x" * 300] for i in range(60)]
+    big = cases.add_hits(tmp_path, big["id"], {**RUN, "query": "\n".join(f"| where f{i} == 1" for i in range(150)),
+                                               "rows": rows})
+    for e in big["evidence"][:20]:
+        big = cases.tag(tmp_path, big["id"], e["id"], "true_positive", "confirmed " * 40)
+    for e in big["evidence"][20:30]:
+        big = cases.tag(tmp_path, big["id"], e["id"], "false_positive")
+    data = cases.pdf(big)
+    text = _pdf_text(data)
+    assert data.count(b"/Type /Page ") > 5 and "host-59" in text and "| where f149 == 1" in text
+    pages = [zlib.decompress(m.group(1)).decode("latin-1") for m in re.finditer(rb"stream\n(.*?)\nendstream", data, re.S)]
+    n = len(pages)
+    assert all(f"Page {i} of {n}" in p for i, p in enumerate(pages, 1))  # each footer lands on its own page
+    assert all(p.count("q ") + p.count("q\n") >= p.count(" Q") for p in pages)
+    without = _pdf_text(cases.pdf(big, include_false_positives=False))
+    assert "host-25" not in without and "host-5" in without
