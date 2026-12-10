@@ -1,4 +1,5 @@
 """Build the single-file HTML UI: inline CSS, JS and the JSON payload."""
+import base64
 import json
 import re
 from pathlib import Path
@@ -7,6 +8,27 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 PAYLOAD_MARK = "/*__ARTEMIS_PAYLOAD__*/null"
 STYLE_MARK = "/*__ARTEMIS_STYLE__*/"
 SCRIPT_MARK = "/*__ARTEMIS_SCRIPT__*/"
+DOCS_MARK = "<!--__ARTEMIS_DOCS__-->"
+_DOC_IMG = re.compile(r'src="docs/([A-Za-z0-9_-]+\.(jpg|png))"')
+_MIME = {"jpg": "image/jpeg", "png": "image/png"}
+
+
+def render_docs(ui_dir: Path = UI_DIR) -> str:
+    """docs.html with every docs/<name>.jpg|png inlined as a data URI, so the Docs tab needs no files at run time
+    (the exe and a shared HTML export work offline). A missing image is an error: the docs would show a hole."""
+    path = ui_dir / "docs.html"
+    if not path.is_file():
+        return ""
+    text = path.read_text(encoding="utf-8")
+
+    def inline(m):
+        img = ui_dir / "docs" / m.group(1)
+        if not img.is_file():
+            raise FileNotFoundError(f"docs.html references a missing screenshot: {img}")
+        data = base64.b64encode(img.read_bytes()).decode("ascii")
+        return f'src="data:{_MIME[m.group(2)]};base64,{data}"'
+
+    return _DOC_IMG.sub(inline, text)
 
 
 def _payload_js(payload: dict) -> str:
@@ -22,6 +44,8 @@ def render_html(payload: dict, ui_dir: Path = UI_DIR) -> str:
         SCRIPT_MARK: (ui_dir / "app.js").read_text(encoding="utf-8"),
         PAYLOAD_MARK: _payload_js(payload),
     }
+    if DOCS_MARK in template:
+        parts[DOCS_MARK] = render_docs(ui_dir)
     for mark in parts:
         if template.count(mark) != 1:
             raise ValueError(f"index.html must contain {mark!r} exactly once")

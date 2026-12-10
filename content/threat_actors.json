@@ -1,0 +1,6257 @@
+{
+ "format": "artemis-actors/1",
+ "techniques": {
+  "T1053.005": {
+   "name": "Scheduled Task",
+   "tactics": [
+    "Execution",
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1560.001": {
+   "name": "Archive via Utility",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1021.005": {
+   "name": "VNC",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1047": {
+   "name": "Windows Management Instrumentation",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1113": {
+   "name": "Screen Capture",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1027.011": {
+   "name": "Fileless Storage",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1037": {
+   "name": "Boot or Logon Initialization Scripts",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1557": {
+   "name": "Adversary-in-the-Middle",
+   "tactics": [
+    "Credential Access",
+    "Collection"
+   ]
+  },
+  "T1033": {
+   "name": "System Owner/User Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1583": {
+   "name": "Acquire Infrastructure",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1218.011": {
+   "name": "Rundll32",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1132.001": {
+   "name": "Standard Encoding",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1027.009": {
+   "name": "Embedded Payloads",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1592": {
+   "name": "Gather Victim Host Information",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1056.001": {
+   "name": "Keylogging",
+   "tactics": [
+    "Collection",
+    "Credential Access"
+   ]
+  },
+  "T1564.012": {
+   "name": "File/Path Exclusions",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1222.002": {
+   "name": "Linux and Mac Permissions",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1110.001": {
+   "name": "Password Guessing",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1216.001": {
+   "name": "PubPrn",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1597.002": {
+   "name": "Purchase Technical Data",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1003": {
+   "name": "OS Credential Dumping",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1129": {
+   "name": "Shared Modules",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1561.002": {
+   "name": "Disk Structure Wipe",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1213.002": {
+   "name": "Sharepoint",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1006": {
+   "name": "Direct Volume Access",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1588.007": {
+   "name": "Artificial Intelligence",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1564.008": {
+   "name": "Email Hiding Rules",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1491.002": {
+   "name": "External Defacement",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1027.013": {
+   "name": "Encrypted/Encoded File",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1590.005": {
+   "name": "IP Addresses",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1014": {
+   "name": "Rootkit",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1546.013": {
+   "name": "PowerShell Profile",
+   "tactics": [
+    "Privilege Escalation",
+    "Persistence"
+   ]
+  },
+  "T1059.007": {
+   "name": "JavaScript",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1685.003": {
+   "name": "Modify or Spoof Tool UI",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1133": {
+   "name": "External Remote Services",
+   "tactics": [
+    "Persistence",
+    "Initial Access"
+   ]
+  },
+  "T1539": {
+   "name": "Steal Web Session Cookie",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1568.002": {
+   "name": "Domain Generation Algorithms",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1036.007": {
+   "name": "Double File Extension",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1548.002": {
+   "name": "Bypass User Account Control",
+   "tactics": [
+    "Privilege Escalation"
+   ]
+  },
+  "T1016.001": {
+   "name": "Internet Connection Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1548.003": {
+   "name": "Sudo and Sudo Caching",
+   "tactics": [
+    "Privilege Escalation"
+   ]
+  },
+  "T1685.001": {
+   "name": "Disable or Modify Windows Event Log",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1682": {
+   "name": "Query Public AI Services",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1560.003": {
+   "name": "Archive via Custom Method",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1584.008": {
+   "name": "Network Devices",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1069": {
+   "name": "Permission Groups Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1114": {
+   "name": "Email Collection",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1003.002": {
+   "name": "Security Account Manager",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1594": {
+   "name": "Search Victim-Owned Websites",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1195.001": {
+   "name": "Compromise Software Dependencies and Development Tools",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1588.004": {
+   "name": "Digital Certificates",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1071.004": {
+   "name": "DNS",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1615": {
+   "name": "Group Policy Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1542.003": {
+   "name": "Bootkit",
+   "tactics": [
+    "Stealth",
+    "Persistence"
+   ]
+  },
+  "T1025": {
+   "name": "Data from Removable Media",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1074.001": {
+   "name": "Local Data Staging",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1036.005": {
+   "name": "Match Legitimate Resource Name or Location",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1587.003": {
+   "name": "Digital Certificates",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1565.001": {
+   "name": "Stored Data Manipulation",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1110.002": {
+   "name": "Password Cracking",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1114.001": {
+   "name": "Local Email Collection",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1555.001": {
+   "name": "Keychain",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1003.004": {
+   "name": "LSA Secrets",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1036.008": {
+   "name": "Masquerade File Type",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1489": {
+   "name": "Service Stop",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1587.001": {
+   "name": "Malware",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1087.002": {
+   "name": "Domain Account",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1559.002": {
+   "name": "Dynamic Data Exchange",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1204.002": {
+   "name": "Malicious File",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1080": {
+   "name": "Taint Shared Content",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1484.002": {
+   "name": "Trust Modification",
+   "tactics": [
+    "Defense Impairment",
+    "Privilege Escalation"
+   ]
+  },
+  "T1213.006": {
+   "name": "Databases",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1573.001": {
+   "name": "Symmetric Cryptography",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1087.001": {
+   "name": "Local Account",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1586.001": {
+   "name": "Social Media Accounts",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1176.001": {
+   "name": "Browser Extensions",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1686.003": {
+   "name": "Windows Host Firewall",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1543.003": {
+   "name": "Windows Service",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1568.001": {
+   "name": "Fast Flux DNS",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1497.001": {
+   "name": "System Checks",
+   "tactics": [
+    "Stealth",
+    "Discovery"
+   ]
+  },
+  "T1053.003": {
+   "name": "Cron",
+   "tactics": [
+    "Execution",
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1069.002": {
+   "name": "Domain Groups",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1588.006": {
+   "name": "Vulnerabilities",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1566.002": {
+   "name": "Spearphishing Link",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1137": {
+   "name": "Office Application Startup",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1218.004": {
+   "name": "InstallUtil",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1598.003": {
+   "name": "Spearphishing Link",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1021.004": {
+   "name": "SSH",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1098.003": {
+   "name": "Additional Cloud Roles",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1566.001": {
+   "name": "Spearphishing Attachment",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1559.001": {
+   "name": "Component Object Model",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1574.001": {
+   "name": "DLL",
+   "tactics": [
+    "Stealth",
+    "Execution"
+   ]
+  },
+  "T1119": {
+   "name": "Automated Collection",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1115": {
+   "name": "Clipboard Data",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1583.005": {
+   "name": "Botnet",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1555.005": {
+   "name": "Password Managers",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1608.004": {
+   "name": "Drive-by Target",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1007": {
+   "name": "System Service Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1040": {
+   "name": "Network Sniffing",
+   "tactics": [
+    "Credential Access",
+    "Discovery"
+   ]
+  },
+  "T1553.002": {
+   "name": "Code Signing",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1530": {
+   "name": "Data from Cloud Storage",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1565.003": {
+   "name": "Runtime Data Manipulation",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1552.002": {
+   "name": "Credentials in Registry",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1135": {
+   "name": "Network Share Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1120": {
+   "name": "Peripheral Device Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1590.004": {
+   "name": "Network Topology",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1222.001": {
+   "name": "Windows Permissions",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1685.002": {
+   "name": "Disable or Modify Cloud Log",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1082": {
+   "name": "System Information Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1071": {
+   "name": "Application Layer Protocol",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1074.002": {
+   "name": "Remote Data Staging",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1218.007": {
+   "name": "Msiexec",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1556.002": {
+   "name": "Password Filter DLL",
+   "tactics": [
+    "Defense Impairment",
+    "Persistence",
+    "Credential Access"
+   ]
+  },
+  "T1059.002": {
+   "name": "AppleScript",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1106": {
+   "name": "Native API",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1070.007": {
+   "name": "Clear Network Connection History and Configurations",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1584.003": {
+   "name": "Virtual Private Server",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1070.003": {
+   "name": "Clear Command History",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1202": {
+   "name": "Indirect Command Execution",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1091": {
+   "name": "Replication Through Removable Media",
+   "tactics": [
+    "Lateral Movement",
+    "Initial Access"
+   ]
+  },
+  "T1005": {
+   "name": "Data from Local System",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1140": {
+   "name": "Deobfuscate/Decode Files or Information",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1586.003": {
+   "name": "Cloud Accounts",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1586.002": {
+   "name": "Email Accounts",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1098.007": {
+   "name": "Additional Local or Domain Groups",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1608.001": {
+   "name": "Upload Malware",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1195": {
+   "name": "Supply Chain Compromise",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1190": {
+   "name": "Exploit Public-Facing Application",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1558": {
+   "name": "Steal or Forge Kerberos Tickets",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1555": {
+   "name": "Credentials from Password Stores",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1567": {
+   "name": "Exfiltration Over Web Service",
+   "tactics": [
+    "Exfiltration"
+   ]
+  },
+  "T1219": {
+   "name": "Remote Access Tools",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1583.001": {
+   "name": "Domains",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1560.002": {
+   "name": "Archive via Library",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1036": {
+   "name": "Masquerading",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1546.011": {
+   "name": "Application Shimming",
+   "tactics": [
+    "Privilege Escalation",
+    "Persistence"
+   ]
+  },
+  "T1552": {
+   "name": "Unsecured Credentials",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1070.008": {
+   "name": "Clear Mailbox Data",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1055": {
+   "name": "Process Injection",
+   "tactics": [
+    "Stealth",
+    "Privilege Escalation"
+   ]
+  },
+  "T1205": {
+   "name": "Traffic Signaling",
+   "tactics": [
+    "Stealth",
+    "Persistence",
+    "Command and Control"
+   ]
+  },
+  "T1218": {
+   "name": "System Binary Proxy Execution",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1070.006": {
+   "name": "Timestomp",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1557.004": {
+   "name": "Evil Twin",
+   "tactics": [
+    "Credential Access",
+    "Collection"
+   ]
+  },
+  "T1620": {
+   "name": "Reflective Code Loading",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1016.002": {
+   "name": "Wi-Fi Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1480.002": {
+   "name": "Mutual Exclusion",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1564.011": {
+   "name": "Ignore Process Interrupts",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1518.002": {
+   "name": "Backup Software Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1547.009": {
+   "name": "Shortcut Modification",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1010": {
+   "name": "Application Window Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1087.003": {
+   "name": "Email Account",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1218.003": {
+   "name": "CMSTP",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1021.002": {
+   "name": "SMB/Windows Admin Shares",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1572": {
+   "name": "Protocol Tunneling",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1589": {
+   "name": "Gather Victim Identity Information",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1560": {
+   "name": "Archive Collected Data",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1185": {
+   "name": "Browser Session Hijacking",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1021": {
+   "name": "Remote Services",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1071.003": {
+   "name": "Mail Protocols",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1556.007": {
+   "name": "Hybrid Identity",
+   "tactics": [
+    "Defense Impairment",
+    "Persistence",
+    "Credential Access"
+   ]
+  },
+  "T1595.002": {
+   "name": "Vulnerability Scanning",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1059.009": {
+   "name": "Cloud API",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1596": {
+   "name": "Search Open Technical Databases",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1553.006": {
+   "name": "Code Signing Policy Modification",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1112": {
+   "name": "Modify Registry",
+   "tactics": [
+    "Defense Impairment",
+    "Persistence"
+   ]
+  },
+  "T1543.004": {
+   "name": "Launch Daemon",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1580": {
+   "name": "Cloud Infrastructure Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1555.003": {
+   "name": "Credentials from Web Browsers",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1027.001": {
+   "name": "Binary Padding",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1505.003": {
+   "name": "Web Shell",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1484.001": {
+   "name": "Group Policy Modification",
+   "tactics": [
+    "Defense Impairment",
+    "Privilege Escalation"
+   ]
+  },
+  "T1217": {
+   "name": "Browser Information Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1552.004": {
+   "name": "Private Keys",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1583.004": {
+   "name": "Server",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1021.006": {
+   "name": "Windows Remote Management",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1078.001": {
+   "name": "Default Accounts",
+   "tactics": [
+    "Stealth",
+    "Persistence",
+    "Privilege Escalation",
+    "Initial Access"
+   ]
+  },
+  "T1574.006": {
+   "name": "Dynamic Linker Hijacking",
+   "tactics": [
+    "Stealth",
+    "Execution"
+   ]
+  },
+  "T1136.001": {
+   "name": "Local Account",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1674": {
+   "name": "Input Injection",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1092": {
+   "name": "Communication Through Removable Media",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1585.002": {
+   "name": "Email Accounts",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1557.001": {
+   "name": "Name Resolution Poisoning and SMB Relay",
+   "tactics": [
+    "Credential Access",
+    "Collection"
+   ]
+  },
+  "T1003.001": {
+   "name": "LSASS Memory",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1176.002": {
+   "name": "IDE Extensions",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1027.016": {
+   "name": "Junk Code Insertion",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1134.002": {
+   "name": "Create Process with Token",
+   "tactics": [
+    "Stealth",
+    "Privilege Escalation"
+   ]
+  },
+  "T1547.004": {
+   "name": "Winlogon Helper DLL",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1110.003": {
+   "name": "Password Spraying",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1090.002": {
+   "name": "External Proxy",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1056.003": {
+   "name": "Web Portal Capture",
+   "tactics": [
+    "Collection",
+    "Credential Access"
+   ]
+  },
+  "T1589.002": {
+   "name": "Email Addresses",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1598.004": {
+   "name": "Spearphishing Voice",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1683.001": {
+   "name": "Written Content",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1003.005": {
+   "name": "Cached Domain Credentials",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1590.006": {
+   "name": "Network Security Appliances",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1218.008": {
+   "name": "Odbcconf",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1593.002": {
+   "name": "Search Engines",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1591.002": {
+   "name": "Business Relationships",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1125": {
+   "name": "Video Capture",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1016": {
+   "name": "System Network Configuration Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1578.003": {
+   "name": "Delete Cloud Instance",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1593.003": {
+   "name": "Code Repositories",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1574.005": {
+   "name": "Executable Installer File Permissions Weakness",
+   "tactics": [
+    "Stealth",
+    "Execution"
+   ]
+  },
+  "T1546.008": {
+   "name": "Accessibility Features",
+   "tactics": [
+    "Privilege Escalation",
+    "Persistence"
+   ]
+  },
+  "T1087": {
+   "name": "Account Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1090": {
+   "name": "Proxy",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1059": {
+   "name": "Command and Scripting Interpreter",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1685.005": {
+   "name": "Clear Windows Event Logs",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1136.002": {
+   "name": "Domain Account",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1589.003": {
+   "name": "Employee Names",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1677": {
+   "name": "Poisoned Pipeline Execution",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1482": {
+   "name": "Domain Trust Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1020": {
+   "name": "Automated Exfiltration",
+   "tactics": [
+    "Exfiltration"
+   ]
+  },
+  "T1592.004": {
+   "name": "Client Configurations",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1219.001": {
+   "name": "IDE Tunneling",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1588.001": {
+   "name": "Malware",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1070": {
+   "name": "Indicator Removal",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1137.001": {
+   "name": "Office Template Macros",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1583.003": {
+   "name": "Virtual Private Server",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1213.001": {
+   "name": "Confluence",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1550.003": {
+   "name": "Pass the Ticket",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1083": {
+   "name": "File and Directory Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1568": {
+   "name": "Dynamic Resolution",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1036.004": {
+   "name": "Masquerade Task or Service",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1055.004": {
+   "name": "Asynchronous Procedure Call",
+   "tactics": [
+    "Stealth",
+    "Privilege Escalation"
+   ]
+  },
+  "T1114.003": {
+   "name": "Email Forwarding Rule",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1074": {
+   "name": "Data Staged",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1649": {
+   "name": "Steal or Forge Authentication Certificates",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1098.005": {
+   "name": "Device Registration",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1049": {
+   "name": "System Network Connections Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1553.005": {
+   "name": "Mark-of-the-Web Bypass",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1584.005": {
+   "name": "Botnet",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1552.003": {
+   "name": "Shell History",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1102": {
+   "name": "Web Service",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1552.001": {
+   "name": "Credentials In Files",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1218.005": {
+   "name": "Mshta",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1608": {
+   "name": "Stage Capabilities",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1608.005": {
+   "name": "Link Target",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1104": {
+   "name": "Multi-Stage Channels",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1657": {
+   "name": "Financial Theft",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1480": {
+   "name": "Execution Guardrails",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1654": {
+   "name": "Log Enumeration",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1134.001": {
+   "name": "Token Impersonation/Theft",
+   "tactics": [
+    "Stealth",
+    "Privilege Escalation"
+   ]
+  },
+  "T1021.007": {
+   "name": "Cloud Services",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1027.012": {
+   "name": "LNK Icon Smuggling",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1583.006": {
+   "name": "Web Services",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1528": {
+   "name": "Steal Application Access Token",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1598.002": {
+   "name": "Spearphishing Attachment",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1204": {
+   "name": "User Execution",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1491.001": {
+   "name": "Internal Defacement",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1564.002": {
+   "name": "Hidden Users",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1134.003": {
+   "name": "Make and Impersonate Token",
+   "tactics": [
+    "Stealth",
+    "Privilege Escalation"
+   ]
+  },
+  "T1552.006": {
+   "name": "Group Policy Preferences",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1048.002": {
+   "name": "Exfiltration Over Asymmetric Encrypted Non-C2 Protocol",
+   "tactics": [
+    "Exfiltration"
+   ]
+  },
+  "T1087.004": {
+   "name": "Cloud Account",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1683.002": {
+   "name": "Audio-Visual Content",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1057": {
+   "name": "Process Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1546.003": {
+   "name": "Windows Management Instrumentation Event Subscription",
+   "tactics": [
+    "Privilege Escalation",
+    "Persistence"
+   ]
+  },
+  "T1497.002": {
+   "name": "User Activity Based Checks",
+   "tactics": [
+    "Stealth",
+    "Discovery"
+   ]
+  },
+  "T1072": {
+   "name": "Software Deployment Tools",
+   "tactics": [
+    "Execution",
+    "Lateral Movement"
+   ]
+  },
+  "T1041": {
+   "name": "Exfiltration Over C2 Channel",
+   "tactics": [
+    "Exfiltration"
+   ]
+  },
+  "T1591": {
+   "name": "Gather Victim Org Information",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1621": {
+   "name": "Multi-Factor Authentication Request Generation",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1552.008": {
+   "name": "Chat Messages",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1059.001": {
+   "name": "PowerShell",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1546.001": {
+   "name": "Change Default File Association",
+   "tactics": [
+    "Privilege Escalation",
+    "Persistence"
+   ]
+  },
+  "T1071.002": {
+   "name": "File Transfer Protocols",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1102.003": {
+   "name": "One-Way Communication",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1590": {
+   "name": "Gather Victim Network Information",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1210": {
+   "name": "Exploitation of Remote Services",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1534": {
+   "name": "Internal Spearphishing",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1547.001": {
+   "name": "Registry Run Keys / Startup Folder",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1199": {
+   "name": "Trusted Relationship",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1136.003": {
+   "name": "Cloud Account",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1069.001": {
+   "name": "Local Groups",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1593": {
+   "name": "Search Open Websites/Domains",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1098": {
+   "name": "Account Manipulation",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1678": {
+   "name": "Delay Execution",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1056.002": {
+   "name": "GUI Input Capture",
+   "tactics": [
+    "Collection",
+    "Credential Access"
+   ]
+  },
+  "T1686.002": {
+   "name": "Network Device Firewall",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1588.002": {
+   "name": "Tool",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1052.001": {
+   "name": "Exfiltration over USB",
+   "tactics": [
+    "Exfiltration"
+   ]
+  },
+  "T1574.013": {
+   "name": "KernelCallbackTable",
+   "tactics": [
+    "Stealth",
+    "Execution"
+   ]
+  },
+  "T1053.006": {
+   "name": "Systemd Timers",
+   "tactics": [
+    "Execution",
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1566": {
+   "name": "Phishing",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1218.001": {
+   "name": "Compiled HTML File",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1496.001": {
+   "name": "Compute Hijacking",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1090.003": {
+   "name": "Multi-hop Proxy",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1110": {
+   "name": "Brute Force",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1059.004": {
+   "name": "Unix Shell",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1001": {
+   "name": "Data Obfuscation",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1039": {
+   "name": "Data from Network Shared Drive",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1584.006": {
+   "name": "Web Services",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1027.005": {
+   "name": "Indicator Removal from Tools",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1078": {
+   "name": "Valid Accounts",
+   "tactics": [
+    "Stealth",
+    "Persistence",
+    "Privilege Escalation",
+    "Initial Access"
+   ]
+  },
+  "T1571": {
+   "name": "Non-Standard Port",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1585.001": {
+   "name": "Social Media Accounts",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1055.012": {
+   "name": "Process Hollowing",
+   "tactics": [
+    "Stealth",
+    "Privilege Escalation"
+   ]
+  },
+  "T1068": {
+   "name": "Exploitation for Privilege Escalation",
+   "tactics": [
+    "Privilege Escalation"
+   ]
+  },
+  "T1531": {
+   "name": "Account Access Removal",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1027": {
+   "name": "Obfuscated Files or Information",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1556.006": {
+   "name": "Multi-Factor Authentication",
+   "tactics": [
+    "Defense Impairment",
+    "Persistence",
+    "Credential Access"
+   ]
+  },
+  "T1114.002": {
+   "name": "Remote Email Collection",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1201": {
+   "name": "Password Policy Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1599": {
+   "name": "Network Boundary Bridging",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1486": {
+   "name": "Data Encrypted for Impact",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1690": {
+   "name": "Prevent Command History Logging",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1573": {
+   "name": "Encrypted Channel",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1218.010": {
+   "name": "Regsvr32",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1592.002": {
+   "name": "Software",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1587.004": {
+   "name": "Exploits",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1685": {
+   "name": "Disable or Modify Tools",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1593.001": {
+   "name": "Social Media",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1546.015": {
+   "name": "Component Object Model Hijacking",
+   "tactics": [
+    "Privilege Escalation",
+    "Persistence"
+   ]
+  },
+  "T1589.001": {
+   "name": "Credentials",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1195.002": {
+   "name": "Compromise Software Supply Chain",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1036.003": {
+   "name": "Rename Legitimate Utilities",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1102.002": {
+   "name": "Bidirectional Communication",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1203": {
+   "name": "Exploitation for Client Execution",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1595.003": {
+   "name": "Wordlist Scanning",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1137.004": {
+   "name": "Outlook Home Page",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1573.002": {
+   "name": "Asymmetric Cryptography",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1567.002": {
+   "name": "Exfiltration to Cloud Storage",
+   "tactics": [
+    "Exfiltration"
+   ]
+  },
+  "T1570": {
+   "name": "Lateral Tool Transfer",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1614.001": {
+   "name": "System Language Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1095": {
+   "name": "Non-Application Layer Protocol",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1027.003": {
+   "name": "Steganography",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1584.002": {
+   "name": "DNS Server",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1001.003": {
+   "name": "Protocol or Service Impersonation",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1012": {
+   "name": "Query Registry",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1030": {
+   "name": "Data Transfer Size Limits",
+   "tactics": [
+    "Exfiltration"
+   ]
+  },
+  "T1550.004": {
+   "name": "Web Session Cookie",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1078.002": {
+   "name": "Domain Accounts",
+   "tactics": [
+    "Stealth",
+    "Persistence",
+    "Privilege Escalation",
+    "Initial Access"
+   ]
+  },
+  "T1499": {
+   "name": "Endpoint Denial of Service",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1027.004": {
+   "name": "Compile After Delivery",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1614": {
+   "name": "System Location Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1197": {
+   "name": "BITS Jobs",
+   "tactics": [
+    "Stealth",
+    "Persistence",
+    "Execution"
+   ]
+  },
+  "T1090.004": {
+   "name": "Domain Fronting",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1518.001": {
+   "name": "Security Software Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1564.003": {
+   "name": "Hidden Window",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1059.006": {
+   "name": "Python",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1591.004": {
+   "name": "Identify Roles",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1598": {
+   "name": "Phishing for Information",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1684.001": {
+   "name": "Impersonation",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1585": {
+   "name": "Establish Accounts",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1556.009": {
+   "name": "Conditional Access Policies",
+   "tactics": [
+    "Defense Impairment",
+    "Persistence",
+    "Credential Access"
+   ]
+  },
+  "T1578.002": {
+   "name": "Create Cloud Instance",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1555.006": {
+   "name": "Cloud Secrets Management Stores",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1213.003": {
+   "name": "Code Repositories",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1565.002": {
+   "name": "Transmitted Data Manipulation",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1543.001": {
+   "name": "Launch Agent",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1059.003": {
+   "name": "Windows Command Shell",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1213": {
+   "name": "Data from Information Repositories",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1555.004": {
+   "name": "Windows Credential Manager",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1036.010": {
+   "name": "Masquerade Account Name",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1219.002": {
+   "name": "Remote Desktop Software",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1485": {
+   "name": "Data Destruction",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1132.002": {
+   "name": "Non-Standard Encoding",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1027.006": {
+   "name": "HTML Smuggling",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1027.010": {
+   "name": "Command Obfuscation",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1070.004": {
+   "name": "File Deletion",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1189": {
+   "name": "Drive-by Compromise",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1498": {
+   "name": "Network Denial of Service",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1651": {
+   "name": "Cloud Administration Command",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1546.016": {
+   "name": "Installer Packages",
+   "tactics": [
+    "Privilege Escalation",
+    "Persistence"
+   ]
+  },
+  "T1595.001": {
+   "name": "Scanning IP Blocks",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1221": {
+   "name": "Template Injection",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1037.004": {
+   "name": "RC Scripts",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1134": {
+   "name": "Access Token Manipulation",
+   "tactics": [
+    "Stealth",
+    "Privilege Escalation"
+   ]
+  },
+  "T1111": {
+   "name": "Multi-Factor Authentication Interception",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1027.002": {
+   "name": "Software Packing",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1071.001": {
+   "name": "Web Protocols",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1059.005": {
+   "name": "Visual Basic",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1543.002": {
+   "name": "Systemd Service",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1136": {
+   "name": "Create Account",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1584.004": {
+   "name": "Server",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1204.004": {
+   "name": "Malicious Copy and Paste",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1018": {
+   "name": "Remote System Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1046": {
+   "name": "Network Service Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1590.001": {
+   "name": "Domain Properties",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1518": {
+   "name": "Software Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1538": {
+   "name": "Cloud Service Dashboard",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1622": {
+   "name": "Debugger Evasion",
+   "tactics": [
+    "Stealth",
+    "Discovery"
+   ]
+  },
+  "T1036.006": {
+   "name": "Space after Filename",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1550.002": {
+   "name": "Pass the Hash",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1105": {
+   "name": "Ingress Tool Transfer",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1098.002": {
+   "name": "Additional Email Delegate Permissions",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1588.003": {
+   "name": "Code Signing Certificates",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1548.006": {
+   "name": "TCC Manipulation",
+   "tactics": [
+    "Privilege Escalation"
+   ]
+  },
+  "T1027.007": {
+   "name": "Dynamic API Resolution",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1021.001": {
+   "name": "Remote Desktop Protocol",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1037.001": {
+   "name": "Logon Script (Windows)",
+   "tactics": [
+    "Persistence",
+    "Privilege Escalation"
+   ]
+  },
+  "T1665": {
+   "name": "Hide Infrastructure",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1220": {
+   "name": "XSL Script Processing",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1596.005": {
+   "name": "Scan Databases",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1564.001": {
+   "name": "Hidden Files and Directories",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1591.001": {
+   "name": "Determine Physical Locations",
+   "tactics": [
+    "Reconnaissance"
+   ]
+  },
+  "T1137.002": {
+   "name": "Office Test",
+   "tactics": [
+    "Persistence"
+   ]
+  },
+  "T1587": {
+   "name": "Develop Capabilities",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1003.003": {
+   "name": "NTDS",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1686": {
+   "name": "Disable or Modify System Firewall",
+   "tactics": [
+    "Defense Impairment"
+   ]
+  },
+  "T1204.001": {
+   "name": "Malicious Link",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1550.001": {
+   "name": "Application Access Token",
+   "tactics": [
+    "Lateral Movement"
+   ]
+  },
+  "T1569.002": {
+   "name": "Service Execution",
+   "tactics": [
+    "Execution"
+   ]
+  },
+  "T1078.004": {
+   "name": "Cloud Accounts",
+   "tactics": [
+    "Stealth",
+    "Persistence",
+    "Privilege Escalation",
+    "Initial Access"
+   ]
+  },
+  "T1480.001": {
+   "name": "Environmental Keying",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1008": {
+   "name": "Fallback Channels",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1680": {
+   "name": "Local Storage Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1564.004": {
+   "name": "NTFS File Attributes",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1558.003": {
+   "name": "Kerberoasting",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1003.006": {
+   "name": "DCSync",
+   "tactics": [
+    "Credential Access"
+   ]
+  },
+  "T1124": {
+   "name": "System Time Discovery",
+   "tactics": [
+    "Discovery"
+   ]
+  },
+  "T1055.001": {
+   "name": "Dynamic-link Library Injection",
+   "tactics": [
+    "Stealth",
+    "Privilege Escalation"
+   ]
+  },
+  "T1588.005": {
+   "name": "Exploits",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1490": {
+   "name": "Inhibit System Recovery",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1566.003": {
+   "name": "Spearphishing via Service",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1090.001": {
+   "name": "Internal Proxy",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1102.001": {
+   "name": "Dead Drop Resolver",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1001.001": {
+   "name": "Junk Data",
+   "tactics": [
+    "Command and Control"
+   ]
+  },
+  "T1584.001": {
+   "name": "Domains",
+   "tactics": [
+    "Resource Development"
+   ]
+  },
+  "T1561.001": {
+   "name": "Disk Content Wipe",
+   "tactics": [
+    "Impact"
+   ]
+  },
+  "T1213.005": {
+   "name": "Messaging Applications",
+   "tactics": [
+    "Collection"
+   ]
+  },
+  "T1048.003": {
+   "name": "Exfiltration Over Unencrypted Non-C2 Protocol",
+   "tactics": [
+    "Exfiltration"
+   ]
+  },
+  "T1027.015": {
+   "name": "Compression",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1078.003": {
+   "name": "Local Accounts",
+   "tactics": [
+    "Stealth",
+    "Persistence",
+    "Privilege Escalation",
+    "Initial Access"
+   ]
+  },
+  "T1669": {
+   "name": "Wi-Fi Networks",
+   "tactics": [
+    "Initial Access"
+   ]
+  },
+  "T1211": {
+   "name": "Exploitation for Stealth",
+   "tactics": [
+    "Stealth"
+   ]
+  },
+  "T1529": {
+   "name": "System Shutdown/Reboot",
+   "tactics": [
+    "Impact"
+   ]
+  }
+ },
+ "source": "MITRE ATT&CK Enterprise v20.1",
+ "licence": "MITRE ATT&CK, (c) The MITRE Corporation, used under the ATT&CK Terms of Use",
+ "actors": [
+  {
+   "id": "G0007",
+   "name": "APT28",
+   "aliases": [
+    "SNAKEMACKEREL",
+    "Fancy Bear",
+    "IRON TWILIGHT",
+    "Swallowtail",
+    "Group 74",
+    "Sednit",
+    "Sofacy",
+    "Pawn Storm",
+    "STRONTIUM",
+    "Tsar Team",
+    "Threat Group-4127",
+    "TG-4127"
+   ],
+   "origin": "Russia (GRU)",
+   "motivation": "Espionage",
+   "targets": "Government, military, defence, political organisations",
+   "description": "APT28 is a threat group that has been attributed to Russia's General Staff Main Intelligence Directorate (GRU) 85th Main Special Service Center (GTsSS) military unit 26165. This group has been active since at least 2004. APT28 reportedly compromised the Hillary Clinton campaign, the Democratic National Committee, and the Democratic Congressional Campaign Committee in 2016 in an attempt to interfere with the U.S. presidential election. In 2018, the US indicted five GRU Unit 26165 officers associated with APT28 for cyber operations (including close-access operations) conducted between 2014 and 2018 against the World Anti-Doping Agency (WADA), the US Anti-Doping Agency, a US nuclear facility, the Organization for the Prohibition of Chemical Weapons (OPCW), the Spiez Swiss Chemicals Laboratory, and other organizations. Some of these were conducted with the assistance of GRU Unit 74455, which is also referred to as Sandworm Team.",
+   "url": "https://attack.mitre.org/groups/G0007",
+   "techniques": [
+    "T1001.001",
+    "T1003",
+    "T1003.001",
+    "T1003.003",
+    "T1005",
+    "T1014",
+    "T1021.002",
+    "T1025",
+    "T1027.013",
+    "T1030",
+    "T1036",
+    "T1036.005",
+    "T1037.001",
+    "T1039",
+    "T1040",
+    "T1048.002",
+    "T1056.001",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1068",
+    "T1070.004",
+    "T1070.006",
+    "T1071.001",
+    "T1071.003",
+    "T1074.001",
+    "T1074.002",
+    "T1078",
+    "T1078.004",
+    "T1083",
+    "T1090.002",
+    "T1090.003",
+    "T1091",
+    "T1092",
+    "T1098.002",
+    "T1102.002",
+    "T1105",
+    "T1110",
+    "T1110.001",
+    "T1110.003",
+    "T1113",
+    "T1114.002",
+    "T1119",
+    "T1120",
+    "T1133",
+    "T1134.001",
+    "T1137.002",
+    "T1140",
+    "T1189",
+    "T1190",
+    "T1199",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1210",
+    "T1211",
+    "T1213",
+    "T1213.002",
+    "T1218.011",
+    "T1221",
+    "T1498",
+    "T1505.003",
+    "T1528",
+    "T1542.003",
+    "T1546.015",
+    "T1547.001",
+    "T1550.001",
+    "T1550.002",
+    "T1557.004",
+    "T1559.002",
+    "T1560",
+    "T1560.001",
+    "T1564.001",
+    "T1564.003",
+    "T1566.001",
+    "T1567",
+    "T1573.001",
+    "T1583.001",
+    "T1583.003",
+    "T1583.006",
+    "T1584.008",
+    "T1586.002",
+    "T1588.002",
+    "T1588.007",
+    "T1589.001",
+    "T1591",
+    "T1595.002",
+    "T1596",
+    "T1598",
+    "T1598.003",
+    "T1669",
+    "T1684.001",
+    "T1685.005"
+   ],
+   "software": [
+    "ADVSTORESHELL",
+    "CHOPSTICK",
+    "CORESHELL",
+    "Cannon",
+    "DealersChoice",
+    "Downdelph",
+    "Drovorub",
+    "Forfiles",
+    "Fysbis",
+    "HIDEDRV",
+    "JHUHUGIT",
+    "Koadic",
+    "Komplex",
+    "LAMEHUG",
+    "LoJax",
+    "Mimikatz",
+    "Net",
+    "OLDBAIT",
+    "Responder",
+    "Tor",
+    "USBStealer",
+    "Wevtutil",
+    "Winexe",
+    "XAgentOSX",
+    "XTunnel",
+    "Zebrocy",
+    "certutil",
+    "cipher.exe",
+    "reGeorg"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0016",
+   "name": "APT29",
+   "aliases": [
+    "NOBELIUM",
+    "Cozy Bear",
+    "CozyDuke",
+    "IRON RITUAL",
+    "IRON HEMLOCK",
+    "NobleBaron",
+    "Dark Halo",
+    "UNC2452",
+    "YTTRIUM",
+    "The Dukes",
+    "SolarStorm",
+    "Blue Kitsune"
+   ],
+   "origin": "Russia (SVR)",
+   "motivation": "Espionage",
+   "targets": "Government, diplomatic, think tanks, technology, healthcare",
+   "description": "APT29 is threat group that has been attributed to Russia's Foreign Intelligence Service (SVR). They have operated since at least 2008, often targeting government networks in Europe and NATO member countries, research institutes, and think tanks. APT29 reportedly compromised the Democratic National Committee starting in the summer of 2015. In April 2021, the US and UK governments attributed the SolarWinds Compromise to the SVR; public statements included citations to APT29, Cozy Bear, and The Dukes. Industry reporting also referred to the actors involved in this campaign as UNC2452, NOBELIUM, StellarParticle, Dark Halo, and SolarStorm.",
+   "url": "https://attack.mitre.org/groups/G0016",
+   "techniques": [
+    "T1003.002",
+    "T1003.004",
+    "T1005",
+    "T1016.001",
+    "T1021.007",
+    "T1027.001",
+    "T1027.002",
+    "T1027.006",
+    "T1036.005",
+    "T1037",
+    "T1037.004",
+    "T1047",
+    "T1053.005",
+    "T1059.001",
+    "T1059.006",
+    "T1059.009",
+    "T1068",
+    "T1070.004",
+    "T1070.006",
+    "T1078",
+    "T1078.003",
+    "T1078.004",
+    "T1087.004",
+    "T1090.002",
+    "T1090.003",
+    "T1090.004",
+    "T1098.002",
+    "T1098.005",
+    "T1105",
+    "T1110.001",
+    "T1110.003",
+    "T1114.002",
+    "T1133",
+    "T1136.003",
+    "T1190",
+    "T1199",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1218.005",
+    "T1505.003",
+    "T1528",
+    "T1546.003",
+    "T1546.008",
+    "T1547.001",
+    "T1548.002",
+    "T1550.003",
+    "T1553.005",
+    "T1556.007",
+    "T1566.001",
+    "T1566.002",
+    "T1566.003",
+    "T1568",
+    "T1573",
+    "T1583.006",
+    "T1586.002",
+    "T1586.003",
+    "T1587.001",
+    "T1587.003",
+    "T1588.002",
+    "T1595.002",
+    "T1621",
+    "T1649",
+    "T1651",
+    "T1665",
+    "T1685.002"
+   ],
+   "software": [
+    "AADInternals",
+    "AdFind",
+    "BloodHound",
+    "BoomBox",
+    "CloudDuke",
+    "Cobalt Strike",
+    "CosmicDuke",
+    "CozyCar",
+    "EnvyScout",
+    "FatDuke",
+    "FoggyWeb",
+    "GeminiDuke",
+    "GoldFinder",
+    "GoldMax",
+    "HAMMERTOSS",
+    "Impacket",
+    "LiteDuke",
+    "Mimikatz",
+    "MiniDuke",
+    "NativeZone",
+    "Net",
+    "OnionDuke",
+    "POSHSPY",
+    "PinchDuke",
+    "PolyglotDuke",
+    "PowerDuke",
+    "PsExec",
+    "QUIETEXIT",
+    "ROADTools",
+    "Raindrop",
+    "RegDuke",
+    "SDelete",
+    "SUNBURST",
+    "SUNSPOT",
+    "SeaDuke",
+    "Sibot",
+    "Sliver",
+    "SoreFang",
+    "Systeminfo",
+    "TEARDROP"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0034",
+   "name": "Sandworm Team",
+   "aliases": [
+    "Voodoo Bear",
+    "Seashell Blizzard",
+    "APT44",
+    "ELECTRUM",
+    "Telebots",
+    "IRON VIKING",
+    "BlackEnergy (Group)",
+    "Quedagh",
+    "IRIDIUM",
+    "FROZENBARENTS"
+   ],
+   "origin": "Russia (GRU)",
+   "motivation": "Sabotage, espionage",
+   "targets": "Energy, government, critical infrastructure (notably Ukraine)",
+   "description": "Sandworm Team is a destructive threat group that has been attributed to Russia's General Staff Main Intelligence Directorate (GRU) Main Center for Special Technologies (GTsST) military unit 74455. This group has been active since at least 2009. In October 2020, the US indicted six GRU Unit 74455 officers associated with Sandworm Team for the following cyber operations: the 2015 and 2016 attacks against Ukrainian electrical companies and government organizations, the 2017 worldwide NotPetya attack, targeting of the 2017 French presidential campaign, the 2018 Olympic Destroyer attack against the Winter Olympic Games, the 2018 operation against the Organisation for the Prohibition of Chemical Weapons, and attacks against the country of Georgia in 2018 and 2019. Some of these were conducted with the assistance of GRU Unit 26165, which is also referred to as APT28.",
+   "url": "https://attack.mitre.org/groups/G0034",
+   "techniques": [
+    "T1003.001",
+    "T1003.003",
+    "T1005",
+    "T1018",
+    "T1021.002",
+    "T1027",
+    "T1027.010",
+    "T1033",
+    "T1036",
+    "T1036.005",
+    "T1040",
+    "T1041",
+    "T1047",
+    "T1049",
+    "T1053.005",
+    "T1056.001",
+    "T1059.001",
+    "T1059.005",
+    "T1070.004",
+    "T1071.001",
+    "T1072",
+    "T1078",
+    "T1078.002",
+    "T1082",
+    "T1083",
+    "T1087.002",
+    "T1087.003",
+    "T1090",
+    "T1102.002",
+    "T1105",
+    "T1106",
+    "T1132.001",
+    "T1133",
+    "T1140",
+    "T1190",
+    "T1195",
+    "T1195.002",
+    "T1199",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1213.006",
+    "T1218.011",
+    "T1219",
+    "T1485",
+    "T1486",
+    "T1489",
+    "T1490",
+    "T1491.002",
+    "T1499",
+    "T1505.003",
+    "T1539",
+    "T1555.003",
+    "T1561.002",
+    "T1566.001",
+    "T1566.002",
+    "T1570",
+    "T1571",
+    "T1583",
+    "T1583.001",
+    "T1583.004",
+    "T1584.004",
+    "T1584.005",
+    "T1585.001",
+    "T1585.002",
+    "T1586.001",
+    "T1587.001",
+    "T1588.002",
+    "T1588.006",
+    "T1589.002",
+    "T1589.003",
+    "T1590.001",
+    "T1591.002",
+    "T1592.002",
+    "T1593",
+    "T1594",
+    "T1595.002",
+    "T1598.003",
+    "T1608.001"
+   ],
+   "software": [
+    "AcidPour",
+    "AcidRain",
+    "Bad Rabbit",
+    "BlackEnergy",
+    "Cobalt Strike",
+    "Cyclops Blink",
+    "Empire",
+    "Exaramel for Linux",
+    "Exaramel for Windows",
+    "GreyEnergy",
+    "Impacket",
+    "Industroyer",
+    "Industroyer2",
+    "Invoke-PSImage",
+    "Kapeka",
+    "KillDisk",
+    "Mimikatz",
+    "Neo-reGeorg",
+    "Net",
+    "NotPetya",
+    "Olympic Destroyer",
+    "P.A.S. Webshell",
+    "PoshC2",
+    "Prestige",
+    "PsExec",
+    "SDelete",
+    "VPNFilter"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0010",
+   "name": "Turla",
+   "aliases": [
+    "WhiteBear",
+    "Snake",
+    "Venomous Bear",
+    "Secret Blizzard",
+    "IRON HUNTER",
+    "Group 88",
+    "Waterbug",
+    "Krypton",
+    "BELUGASTURGEON"
+   ],
+   "origin": "Russia (FSB)",
+   "motivation": "Espionage",
+   "targets": "Government, diplomatic, military, research",
+   "description": "Turla is a cyber espionage threat group that has been attributed to Russia's Federal Security Service (FSB). They have compromised victims in over 50 countries since at least 2004, spanning a range of industries including government, embassies, military, education, research and pharmaceutical companies. Turla is known for conducting watering hole and spearphishing campaigns, and leveraging in-house tools and malware, such as Uroburos.",
+   "url": "https://attack.mitre.org/groups/G0010",
+   "techniques": [
+    "T1005",
+    "T1007",
+    "T1012",
+    "T1016",
+    "T1016.001",
+    "T1018",
+    "T1021.002",
+    "T1025",
+    "T1027.005",
+    "T1027.010",
+    "T1027.011",
+    "T1036.005",
+    "T1049",
+    "T1055",
+    "T1055.001",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1059.006",
+    "T1059.007",
+    "T1068",
+    "T1069.001",
+    "T1069.002",
+    "T1071.001",
+    "T1071.003",
+    "T1078.003",
+    "T1082",
+    "T1083",
+    "T1087.001",
+    "T1087.002",
+    "T1090",
+    "T1090.001",
+    "T1102",
+    "T1102.002",
+    "T1105",
+    "T1106",
+    "T1110",
+    "T1112",
+    "T1120",
+    "T1124",
+    "T1134.002",
+    "T1140",
+    "T1189",
+    "T1201",
+    "T1204.001",
+    "T1213.006",
+    "T1518.001",
+    "T1546.003",
+    "T1546.013",
+    "T1547.001",
+    "T1547.004",
+    "T1553.006",
+    "T1555.004",
+    "T1560.001",
+    "T1564.012",
+    "T1566.002",
+    "T1567.002",
+    "T1570",
+    "T1583.006",
+    "T1584.003",
+    "T1584.004",
+    "T1584.006",
+    "T1587.001",
+    "T1588.001",
+    "T1588.002",
+    "T1615",
+    "T1685"
+   ],
+   "software": [
+    "Arp",
+    "Carbon",
+    "ComRAT",
+    "Crutch",
+    "Empire",
+    "Epic",
+    "Gazer",
+    "HyperStack",
+    "IronNetInjector",
+    "KOPILUWAK",
+    "Kazuar",
+    "LightNeuron",
+    "LunarLoader",
+    "LunarMail",
+    "LunarWeb",
+    "Mimikatz",
+    "Mosquito",
+    "NBTscan",
+    "Net",
+    "Penquin",
+    "PowerStallion",
+    "PsExec",
+    "Reg",
+    "Systeminfo",
+    "Tasklist",
+    "TinyTurla",
+    "Uroburos",
+    "certutil",
+    "nbtstat",
+    "netstat"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0047",
+   "name": "Gamaredon Group",
+   "aliases": [
+    "Primitive Bear",
+    "Aqua Blizzard",
+    "IRON TILDEN",
+    "ACTINIUM",
+    "Armageddon",
+    "Shuckworm",
+    "DEV-0157",
+    "NastyShrew"
+   ],
+   "origin": "Russia (FSB)",
+   "motivation": "Espionage",
+   "targets": "Ukrainian government, military, law enforcement",
+   "description": "Gamaredon Group is a suspected Russian cyber espionage group that has targeted military, law enforcement, judiciary, non-profit, and non-governmental organizations in Ukraine since at least 2013. The name Gamaredon Group derives from a misspelling of the word \"Armageddon,\" found in early campaigns. In November 2021, the Ukrainian government publicly attributed Gamaredon Group to Russia’s Federal Security Service (FSB) Center 18, an assessment later supported by multiple independent cybersecurity researchers.",
+   "url": "https://attack.mitre.org/groups/G0047",
+   "techniques": [
+    "T1001",
+    "T1005",
+    "T1012",
+    "T1016.001",
+    "T1020",
+    "T1021.005",
+    "T1025",
+    "T1027",
+    "T1027.004",
+    "T1027.010",
+    "T1027.012",
+    "T1027.015",
+    "T1027.016",
+    "T1033",
+    "T1036.005",
+    "T1039",
+    "T1041",
+    "T1047",
+    "T1053.005",
+    "T1055",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1070.004",
+    "T1071.001",
+    "T1080",
+    "T1082",
+    "T1083",
+    "T1090",
+    "T1090.003",
+    "T1091",
+    "T1095",
+    "T1102",
+    "T1102.002",
+    "T1102.003",
+    "T1105",
+    "T1106",
+    "T1112",
+    "T1113",
+    "T1119",
+    "T1120",
+    "T1137",
+    "T1140",
+    "T1204.001",
+    "T1204.002",
+    "T1218.005",
+    "T1218.011",
+    "T1221",
+    "T1480",
+    "T1491.001",
+    "T1497.001",
+    "T1518.001",
+    "T1534",
+    "T1547.001",
+    "T1559.001",
+    "T1561.001",
+    "T1564.003",
+    "T1566.001",
+    "T1568",
+    "T1568.001",
+    "T1571",
+    "T1583.001",
+    "T1583.003",
+    "T1583.006",
+    "T1587.003",
+    "T1588.002",
+    "T1608.001",
+    "T1620",
+    "T1685"
+   ],
+   "software": [
+    "Ping",
+    "PowerPunch",
+    "Pteranodon",
+    "QuietSieve",
+    "Reg",
+    "Remcos"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G1003",
+   "name": "Ember Bear",
+   "aliases": [
+    "Bleeding Bear",
+    "Cadet Blizzard",
+    "UNC2589",
+    "DEV-0586",
+    "Frozenvista",
+    "UAC-0056"
+   ],
+   "origin": "Russia (GRU)",
+   "motivation": "Sabotage, espionage",
+   "targets": "Government, critical infrastructure in Ukraine and NATO countries",
+   "description": "Ember Bear is a Russian state-sponsored cyber espionage group that has been active since at least 2020, linked to Russia's General Staff Main Intelligence Directorate (GRU) 161st Specialist Training Center (Unit 29155). Ember Bear has primarily focused operations against Ukrainian government and telecommunication entities, but has also operated against critical infrastructure entities in Europe and the Americas. Ember Bear conducted the WhisperGate destructive wiper attacks against Ukraine in early 2022. There is some confusion as to whether Ember Bear overlaps with another Russian-linked entity referred to as Saint Bear. At present available evidence strongly suggests these are distinct activities with different behavioral profiles.",
+   "url": "https://attack.mitre.org/groups/G1003",
+   "techniques": [
+    "T1003",
+    "T1003.001",
+    "T1003.002",
+    "T1003.004",
+    "T1005",
+    "T1018",
+    "T1021",
+    "T1036",
+    "T1036.005",
+    "T1046",
+    "T1047",
+    "T1053.005",
+    "T1059.001",
+    "T1070.004",
+    "T1071.004",
+    "T1078.001",
+    "T1090.003",
+    "T1095",
+    "T1110",
+    "T1110.003",
+    "T1112",
+    "T1114",
+    "T1119",
+    "T1125",
+    "T1133",
+    "T1190",
+    "T1195",
+    "T1203",
+    "T1210",
+    "T1491.002",
+    "T1505.003",
+    "T1550.002",
+    "T1552.001",
+    "T1560",
+    "T1561.002",
+    "T1567.002",
+    "T1570",
+    "T1571",
+    "T1572",
+    "T1583",
+    "T1583.003",
+    "T1585",
+    "T1588.001",
+    "T1588.005",
+    "T1595.001",
+    "T1595.002",
+    "T1654"
+   ],
+   "software": [
+    "BloodHound",
+    "CrackMapExec",
+    "Impacket",
+    "P.A.S. Webshell",
+    "PsExec",
+    "Rclone",
+    "Responder",
+    "Saint Bot",
+    "WhisperGate",
+    "ngrok",
+    "reGeorg"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G1033",
+   "name": "Star Blizzard",
+   "aliases": [
+    "SEABORGIUM",
+    "Callisto Group",
+    "TA446",
+    "COLDRIVER"
+   ],
+   "origin": "Russia (FSB)",
+   "motivation": "Espionage",
+   "targets": "Government, defence, NGOs, academics",
+   "description": "Star Blizzard is a cyber espionage and influence group originating in Russia that has been active since at least 2019. Star Blizzard campaigns align closely with Russian state interests and have included persistent phishing and credential theft against academic, defense, government, NGO, and think tank organizations in NATO countries, particularly the US and the UK.",
+   "url": "https://attack.mitre.org/groups/G1033",
+   "techniques": [
+    "T1059.007",
+    "T1078",
+    "T1114.002",
+    "T1114.003",
+    "T1204.002",
+    "T1539",
+    "T1550.004",
+    "T1566.001",
+    "T1583",
+    "T1583.001",
+    "T1585.001",
+    "T1585.002",
+    "T1586.002",
+    "T1588.002",
+    "T1589",
+    "T1593",
+    "T1598.002",
+    "T1598.003",
+    "T1608.001",
+    "T1684.001"
+   ],
+   "software": [
+    "Spica"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0096",
+   "name": "APT41",
+   "aliases": [
+    "Wicked Panda",
+    "Brass Typhoon",
+    "BARIUM"
+   ],
+   "origin": "China",
+   "motivation": "Espionage and financial gain",
+   "targets": "Healthcare, telecoms, technology, gaming, government",
+   "description": "APT41 is a threat group that researchers have assessed as Chinese state-sponsored espionage group that also conducts financially-motivated operations. Active since at least 2012, APT41 has been observed targeting various industries, including but not limited to healthcare, telecom, technology, finance, education, retail and video game industries in 14 countries. Notable behaviors include using a wide range of malware and tools to complete mission objectives. APT41 overlaps at least partially with public reporting on groups including BARIUM and Winnti Group.",
+   "url": "https://attack.mitre.org/groups/G0096",
+   "techniques": [
+    "T1003.001",
+    "T1003.002",
+    "T1003.003",
+    "T1005",
+    "T1008",
+    "T1012",
+    "T1014",
+    "T1016",
+    "T1018",
+    "T1021.001",
+    "T1021.002",
+    "T1027",
+    "T1027.002",
+    "T1030",
+    "T1033",
+    "T1036.004",
+    "T1036.005",
+    "T1037",
+    "T1046",
+    "T1047",
+    "T1049",
+    "T1053.005",
+    "T1055",
+    "T1056.001",
+    "T1059.001",
+    "T1059.003",
+    "T1059.004",
+    "T1069",
+    "T1070.003",
+    "T1070.004",
+    "T1071.001",
+    "T1071.002",
+    "T1071.004",
+    "T1078",
+    "T1082",
+    "T1083",
+    "T1087.001",
+    "T1087.002",
+    "T1090",
+    "T1098.007",
+    "T1102.001",
+    "T1104",
+    "T1105",
+    "T1110",
+    "T1112",
+    "T1133",
+    "T1135",
+    "T1136.001",
+    "T1190",
+    "T1195.002",
+    "T1197",
+    "T1203",
+    "T1213.003",
+    "T1218.001",
+    "T1218.011",
+    "T1480.001",
+    "T1484.001",
+    "T1486",
+    "T1496.001",
+    "T1542.003",
+    "T1543.003",
+    "T1546.008",
+    "T1547.001",
+    "T1550.002",
+    "T1553.002",
+    "T1555",
+    "T1555.003",
+    "T1560.001",
+    "T1566.001",
+    "T1568.002",
+    "T1569.002",
+    "T1570",
+    "T1574.001",
+    "T1574.006",
+    "T1588.002",
+    "T1595.002",
+    "T1595.003",
+    "T1596.005",
+    "T1599",
+    "T1684.001",
+    "T1685",
+    "T1685.005"
+   ],
+   "software": [
+    "ASPXSpy",
+    "BITSAdmin",
+    "BLACKCOFFEE",
+    "China Chopper",
+    "Cobalt Strike",
+    "DUSTPAN",
+    "DUSTTRAP",
+    "Derusbi",
+    "Empire",
+    "Impacket",
+    "KEYPLUG",
+    "LightSpy",
+    "MESSAGETAP",
+    "MOPSLED",
+    "Mimikatz",
+    "Net",
+    "Ping",
+    "PlugX",
+    "PowerSploit",
+    "ROCKBOOT",
+    "ShadowPad",
+    "Winnti for Linux",
+    "ZxShell",
+    "certutil",
+    "dsquery",
+    "ftp",
+    "gh0st RAT",
+    "ipconfig",
+    "netstat",
+    "njRAT",
+    "pwdump",
+    "sqlmap"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0065",
+   "name": "Leviathan",
+   "aliases": [
+    "Kryptonite Panda",
+    "APT40",
+    "Gingham Typhoon",
+    "MUDCARP",
+    "Gadolinium",
+    "BRONZE MOHAWK",
+    "TEMP.Jumper",
+    "TEMP.Periscope"
+   ],
+   "origin": "China (MSS)",
+   "motivation": "Espionage",
+   "targets": "Maritime, defence, government, research",
+   "description": "Leviathan is a Chinese state-sponsored cyber espionage group that has been attributed to the Ministry of State Security's (MSS) Hainan State Security Department and an affiliated front company. Active since at least 2009, Leviathan has targeted the following sectors: academia, aerospace/aviation, biomedical, defense industrial base, government, healthcare, manufacturing, maritime, and transportation across the US, Canada, Australia, Europe, the Middle East, and Southeast Asia.",
+   "url": "https://attack.mitre.org/groups/G0065",
+   "techniques": [
+    "T1003",
+    "T1003.001",
+    "T1021.001",
+    "T1021.004",
+    "T1027.001",
+    "T1027.003",
+    "T1027.013",
+    "T1027.015",
+    "T1041",
+    "T1047",
+    "T1055.001",
+    "T1059.001",
+    "T1059.005",
+    "T1074.001",
+    "T1074.002",
+    "T1078",
+    "T1090.003",
+    "T1102.003",
+    "T1105",
+    "T1133",
+    "T1140",
+    "T1189",
+    "T1190",
+    "T1197",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1218.010",
+    "T1505.003",
+    "T1534",
+    "T1546.003",
+    "T1547.001",
+    "T1547.009",
+    "T1553.002",
+    "T1559.002",
+    "T1560",
+    "T1566.001",
+    "T1566.002",
+    "T1567.002",
+    "T1572",
+    "T1583.001",
+    "T1584.004",
+    "T1584.008",
+    "T1585.001",
+    "T1585.002",
+    "T1586.001",
+    "T1586.002",
+    "T1587.004",
+    "T1589.001",
+    "T1595.002"
+   ],
+   "software": [
+    "BADFLICK",
+    "BITSAdmin",
+    "BLACKCOFFEE",
+    "China Chopper",
+    "Cobalt Strike",
+    "Derusbi",
+    "Empire",
+    "HOMEFRY",
+    "MURKYTOP",
+    "NanHaiShu",
+    "Net",
+    "Orz",
+    "PowerSploit",
+    "Tor",
+    "Windows Credential Editor",
+    "at",
+    "gh0st RAT"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0045",
+   "name": "menuPass",
+   "aliases": [
+    "Stone Panda",
+    "APT10",
+    "Cicada",
+    "POTASSIUM",
+    "Red Apollo",
+    "CVNX",
+    "HOGFISH",
+    "BRONZE RIVERSIDE"
+   ],
+   "origin": "China (MSS)",
+   "motivation": "Espionage",
+   "targets": "Managed service providers, government, healthcare, manufacturing",
+   "description": "menuPass is a threat group that has been active since at least 2006. Individual members of menuPass are known to have acted in association with the Chinese Ministry of State Security's (MSS) Tianjin State Security Bureau and worked for the Huaying Haitai Science and Technology Development Company. menuPass has targeted healthcare, defense, aerospace, finance, maritime, biotechnology, energy, and government sectors globally, with an emphasis on Japanese organizations. In 2016 and 2017, the group is known to have targeted managed IT service providers (MSPs), manufacturing and mining companies, and a university.",
+   "url": "https://attack.mitre.org/groups/G0045",
+   "techniques": [
+    "T1003.002",
+    "T1003.003",
+    "T1003.004",
+    "T1005",
+    "T1016",
+    "T1018",
+    "T1021.001",
+    "T1021.004",
+    "T1027.013",
+    "T1036",
+    "T1036.003",
+    "T1036.005",
+    "T1039",
+    "T1046",
+    "T1047",
+    "T1049",
+    "T1053.005",
+    "T1055.012",
+    "T1056.001",
+    "T1059.001",
+    "T1059.003",
+    "T1070.003",
+    "T1070.004",
+    "T1074.001",
+    "T1074.002",
+    "T1078",
+    "T1083",
+    "T1087.002",
+    "T1090.002",
+    "T1105",
+    "T1106",
+    "T1119",
+    "T1140",
+    "T1190",
+    "T1199",
+    "T1204.002",
+    "T1210",
+    "T1218.004",
+    "T1553.002",
+    "T1560",
+    "T1560.001",
+    "T1566.001",
+    "T1568.001",
+    "T1574.001",
+    "T1583.001",
+    "T1588.002"
+   ],
+   "software": [
+    "AdFind",
+    "ChChes",
+    "Cobalt Strike",
+    "Ecipekac",
+    "EvilGrab",
+    "FYAnti",
+    "HUI Loader",
+    "Impacket",
+    "Mimikatz",
+    "Net",
+    "P8RAT",
+    "Ping",
+    "PlugX",
+    "PoisonIvy",
+    "PowerSploit",
+    "PsExec",
+    "QuasarRAT",
+    "RedLeaves",
+    "SNUGRIDE",
+    "SodaMaster",
+    "UPPERCUT",
+    "certutil",
+    "cmd",
+    "esentutl",
+    "pwdump"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G1017",
+   "name": "Volt Typhoon",
+   "aliases": [
+    "Vanguard Panda",
+    "BRONZE SILHOUETTE",
+    "DEV-0391",
+    "UNC3236",
+    "Voltzite",
+    "Insidious Taurus",
+    "DazedToad"
+   ],
+   "origin": "China",
+   "motivation": "Pre-positioning in critical infrastructure",
+   "targets": "Communications, energy, water, transport (US and allies)",
+   "description": "Volt Typhoon is a People's Republic of China (PRC) state-sponsored actor that has been active since at least 2021, primarily targeting critical infrastructure organizations in the US and its territories including Guam. Volt Typhoon's targeting and pattern of behavior have been assessed as pre-positioning to enable lateral movement to operational technology (OT) assets for potential destructive or disruptive attacks. Volt Typhoon has emphasized stealth in operations using web shells, living-off-the-land (LOTL) binaries, hands on keyboard activities, and stolen credentials.. The group has leveraged compromised SOHO routers to proxy command and control traffic and obscure its infrastructure, activity associated with the KV botnet.. Reporting indicates a separate initial access cluster, SYLVANITE, has been observed exploiting internet-facing edge devices and transferring access to Volt Typhoon, also tracked as VOLTZITE, for follow-on operations.",
+   "url": "https://attack.mitre.org/groups/G1017",
+   "techniques": [
+    "T1003.001",
+    "T1003.003",
+    "T1005",
+    "T1006",
+    "T1007",
+    "T1010",
+    "T1012",
+    "T1016",
+    "T1016.001",
+    "T1018",
+    "T1021.001",
+    "T1027.002",
+    "T1033",
+    "T1036.005",
+    "T1036.008",
+    "T1046",
+    "T1047",
+    "T1049",
+    "T1056.001",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1059.004",
+    "T1068",
+    "T1069",
+    "T1069.001",
+    "T1069.002",
+    "T1070.004",
+    "T1070.007",
+    "T1074",
+    "T1074.001",
+    "T1078",
+    "T1078.002",
+    "T1083",
+    "T1087.001",
+    "T1087.002",
+    "T1090",
+    "T1090.001",
+    "T1090.003",
+    "T1105",
+    "T1112",
+    "T1113",
+    "T1120",
+    "T1124",
+    "T1133",
+    "T1140",
+    "T1190",
+    "T1217",
+    "T1218",
+    "T1497.001",
+    "T1505.003",
+    "T1518",
+    "T1552",
+    "T1552.004",
+    "T1555",
+    "T1555.003",
+    "T1560.001",
+    "T1570",
+    "T1573.001",
+    "T1584.003",
+    "T1584.004",
+    "T1584.005",
+    "T1584.008",
+    "T1587.004",
+    "T1588.002",
+    "T1588.006",
+    "T1589",
+    "T1589.002",
+    "T1590",
+    "T1590.004",
+    "T1590.006",
+    "T1591",
+    "T1591.004",
+    "T1592",
+    "T1593",
+    "T1594",
+    "T1596.005",
+    "T1614",
+    "T1654",
+    "T1680",
+    "T1685.005"
+   ],
+   "software": [
+    "FRP",
+    "Impacket",
+    "Mimikatz",
+    "Net",
+    "Nltest",
+    "Ping",
+    "PsExec",
+    "Reg",
+    "Systeminfo",
+    "Tasklist",
+    "VersaMem",
+    "Wevtutil",
+    "certutil",
+    "cmd",
+    "ipconfig",
+    "netsh",
+    "netstat"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0129",
+   "name": "Mustang Panda",
+   "aliases": [
+    "TWILL TYPHOON",
+    "TA416",
+    "RedDelta",
+    "BRONZE PRESIDENT",
+    "STATELY TAURUS",
+    "FIREANT",
+    "CAMARO DRAGON",
+    "EARTH PRETA",
+    "HIVE0154",
+    "TANTALUM",
+    "LUMINOUS MOTH",
+    "UNC6384"
+   ],
+   "origin": "China",
+   "motivation": "Espionage",
+   "targets": "Government, NGOs, religious organisations (Asia, Europe)",
+   "description": "Mustang Panda is a China-based cyber espionage threat actor that has been conducting operations since at least 2012. Mustang Panda has been known to use tailored phishing lures and decoy documents to deliver malicious payloads. Mustang Panda has targeted government, diplomatic, and non-governmental organizations, including think tanks, religious institutions, and research entities, across the United States, Europe, and Asia, with notable activity in Russia, Mongolia, Myanmar, Pakistan, and Vietnam.",
+   "url": "https://attack.mitre.org/groups/G0129",
+   "techniques": [
+    "T1001.003",
+    "T1003",
+    "T1003.001",
+    "T1003.003",
+    "T1003.006",
+    "T1016",
+    "T1018",
+    "T1027",
+    "T1027.007",
+    "T1027.012",
+    "T1027.016",
+    "T1036.005",
+    "T1036.007",
+    "T1036.008",
+    "T1041",
+    "T1046",
+    "T1047",
+    "T1048.003",
+    "T1049",
+    "T1052.001",
+    "T1053.005",
+    "T1057",
+    "T1059",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1059.007",
+    "T1069.002",
+    "T1070",
+    "T1070.004",
+    "T1070.006",
+    "T1071.001",
+    "T1072",
+    "T1074.001",
+    "T1082",
+    "T1083",
+    "T1087.002",
+    "T1091",
+    "T1095",
+    "T1102",
+    "T1105",
+    "T1106",
+    "T1119",
+    "T1129",
+    "T1140",
+    "T1176.002",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1205",
+    "T1218.004",
+    "T1218.005",
+    "T1219.001",
+    "T1219.002",
+    "T1505.003",
+    "T1518",
+    "T1546.003",
+    "T1547.001",
+    "T1553.002",
+    "T1557",
+    "T1560.001",
+    "T1560.003",
+    "T1564.001",
+    "T1566.001",
+    "T1566.002",
+    "T1567.002",
+    "T1572",
+    "T1573.001",
+    "T1574.001",
+    "T1574.005",
+    "T1583.001",
+    "T1583.006",
+    "T1585.002",
+    "T1586.002",
+    "T1587.001",
+    "T1588.002",
+    "T1588.003",
+    "T1588.004",
+    "T1593",
+    "T1598.003",
+    "T1608",
+    "T1608.001",
+    "T1622",
+    "T1654",
+    "T1678"
+   ],
+   "software": [
+    "AdFind",
+    "BOOKWORM",
+    "CANONSTAGER",
+    "CLAIMLOADER",
+    "China Chopper",
+    "Cobalt Strike",
+    "CorKLOG",
+    "HIUPAN",
+    "Impacket",
+    "Mimikatz",
+    "NBTscan",
+    "PAKLOG",
+    "PUBLOAD",
+    "PlugX",
+    "PoisonIvy",
+    "RCSession",
+    "STATICPLUGIN",
+    "ShadowPad",
+    "SplatCloak",
+    "SplatDropper",
+    "StarProxy",
+    "TONESHELL",
+    "Wevtutil"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0125",
+   "name": "HAFNIUM",
+   "aliases": [
+    "Silk Typhoon",
+    "Operation Exchange Marauder"
+   ],
+   "origin": "China",
+   "motivation": "Espionage",
+   "targets": "Defence, law firms, research, NGOs (Exchange servers)",
+   "description": "HAFNIUM is a likely state-sponsored cyber espionage group operating out of China that has been active since at least January 2021. HAFNIUM primarily targets entities in the US across a number of industry sectors, including infectious disease researchers, law firms, higher education institutions, defense contractors, policy think tanks, and NGOs. HAFNIUM has targeted remote management tools and cloud software for intial access and has demonstrated an ability to quickly operationalize exploits for identified vulnerabilities in edge devices.",
+   "url": "https://attack.mitre.org/groups/G0125",
+   "techniques": [
+    "T1003.001",
+    "T1003.003",
+    "T1005",
+    "T1016",
+    "T1016.001",
+    "T1018",
+    "T1033",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1068",
+    "T1071.001",
+    "T1078.003",
+    "T1078.004",
+    "T1083",
+    "T1095",
+    "T1098",
+    "T1105",
+    "T1110.003",
+    "T1114.002",
+    "T1119",
+    "T1132.001",
+    "T1136.002",
+    "T1190",
+    "T1199",
+    "T1213.002",
+    "T1218.011",
+    "T1505.003",
+    "T1530",
+    "T1550.001",
+    "T1555.006",
+    "T1560.001",
+    "T1564.001",
+    "T1567.002",
+    "T1583.003",
+    "T1583.005",
+    "T1583.006",
+    "T1584.005",
+    "T1589.002",
+    "T1590",
+    "T1590.005",
+    "T1592.004",
+    "T1593.003",
+    "T1685.005"
+   ],
+   "software": [
+    "ASPXSpy",
+    "China Chopper",
+    "Covenant",
+    "Impacket",
+    "PsExec",
+    "Tarrask"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0143",
+   "name": "Aquatic Panda",
+   "aliases": [],
+   "origin": "China",
+   "motivation": "Espionage and financial gain",
+   "targets": "Telecoms, technology, government",
+   "description": "Aquatic Panda is a suspected China-based threat group with a dual mission of intelligence collection and industrial espionage. Active since at least May 2020, Aquatic Panda has primarily targeted entities in the telecommunications, technology, and government sectors.",
+   "url": "https://attack.mitre.org/groups/G0143",
+   "techniques": [
+    "T1003.001",
+    "T1005",
+    "T1007",
+    "T1021",
+    "T1021.001",
+    "T1021.002",
+    "T1021.004",
+    "T1027.010",
+    "T1033",
+    "T1036.004",
+    "T1036.005",
+    "T1047",
+    "T1059.001",
+    "T1059.003",
+    "T1059.004",
+    "T1070.003",
+    "T1070.004",
+    "T1078.002",
+    "T1082",
+    "T1087",
+    "T1105",
+    "T1112",
+    "T1218.011",
+    "T1518.001",
+    "T1543.003",
+    "T1550.002",
+    "T1560.001",
+    "T1574.001",
+    "T1574.006",
+    "T1588.001",
+    "T1588.002",
+    "T1595.002",
+    "T1654",
+    "T1685",
+    "T1685.005"
+   ],
+   "software": [
+    "Cobalt Strike",
+    "ShadowPad",
+    "Wevtutil",
+    "Winnti for Linux",
+    "Winnti for Windows",
+    "njRAT"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0022",
+   "name": "APT3",
+   "aliases": [
+    "Gothic Panda",
+    "Pirpi",
+    "UPS Team",
+    "Buckeye",
+    "Threat Group-0110",
+    "TG-0110"
+   ],
+   "origin": "China (MSS)",
+   "motivation": "Espionage",
+   "targets": "Aerospace, defence, technology",
+   "description": "APT3 is a China-based threat group that researchers have attributed to China's Ministry of State Security. This group is responsible for the campaigns known as Operation Clandestine Fox, Operation Clandestine Wolf, and Operation Double Tap. As of June 2015, the group appears to have shifted from targeting primarily US victims to primarily political organizations in Hong Kong.",
+   "url": "https://attack.mitre.org/groups/G0022",
+   "techniques": [
+    "T1003.001",
+    "T1005",
+    "T1016",
+    "T1018",
+    "T1021.001",
+    "T1021.002",
+    "T1027",
+    "T1027.002",
+    "T1027.005",
+    "T1033",
+    "T1036.010",
+    "T1041",
+    "T1049",
+    "T1053.005",
+    "T1056.001",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1069",
+    "T1070.004",
+    "T1074.001",
+    "T1078.002",
+    "T1082",
+    "T1083",
+    "T1087.001",
+    "T1090.002",
+    "T1095",
+    "T1098.007",
+    "T1104",
+    "T1105",
+    "T1110.002",
+    "T1136.001",
+    "T1203",
+    "T1204.001",
+    "T1218.011",
+    "T1543.003",
+    "T1546.008",
+    "T1547.001",
+    "T1552.001",
+    "T1555.003",
+    "T1560.001",
+    "T1564.003",
+    "T1566.002",
+    "T1574.001"
+   ],
+   "software": [
+    "LaZagne",
+    "OSInfo",
+    "PlugX",
+    "RemoteCMD",
+    "SHOTPUT",
+    "schtasks"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0032",
+   "name": "Lazarus Group",
+   "aliases": [
+    "Labyrinth Chollima",
+    "HIDDEN COBRA",
+    "Diamond Sleet",
+    "Guardians of Peace",
+    "ZINC",
+    "NICKEL ACADEMY"
+   ],
+   "origin": "North Korea (RGB)",
+   "motivation": "Financial gain, espionage, sabotage",
+   "targets": "Financial, cryptocurrency, defence, media",
+   "description": "Lazarus Group is a North Korean state-sponsored cyber threat group attributed to the Reconnaissance General Bureau (RGB). Lazarus Group has been active since at least 2009 and is reportedly responsible for the November 2014 destructive wiper attack on Sony Pictures Entertainment, identified by Novetta as part of Operation Blockbuster. Malware used by Lazarus Group correlates to other reported campaigns, including Operation Flame, Operation 1Mission, Operation Troy, DarkSeoul, and Ten Days of Rain. North Korea’s cyber operations have shown a consistent pattern of adaptation, forming and reorganizing units as national priorities shift. These units frequently share personnel, infrastructure, malware, and tradecraft, making it difficult to attribute specific operations with high confidence. Public reporting often uses “Lazarus Group” as an umbrella term for multiple North Korean cyber operators conducting espionage, destructive attacks, and financially motivated campaigns.",
+   "url": "https://attack.mitre.org/groups/G0032",
+   "techniques": [
+    "T1001.003",
+    "T1005",
+    "T1008",
+    "T1010",
+    "T1012",
+    "T1016",
+    "T1021.001",
+    "T1021.002",
+    "T1021.004",
+    "T1027.007",
+    "T1027.009",
+    "T1027.013",
+    "T1033",
+    "T1036.003",
+    "T1036.004",
+    "T1036.005",
+    "T1041",
+    "T1046",
+    "T1047",
+    "T1048.003",
+    "T1049",
+    "T1053.005",
+    "T1055.001",
+    "T1056.001",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1070",
+    "T1070.003",
+    "T1070.004",
+    "T1070.006",
+    "T1071.001",
+    "T1074.001",
+    "T1078",
+    "T1082",
+    "T1083",
+    "T1090.001",
+    "T1090.002",
+    "T1098",
+    "T1102.002",
+    "T1104",
+    "T1105",
+    "T1106",
+    "T1110.003",
+    "T1124",
+    "T1132.001",
+    "T1134.002",
+    "T1140",
+    "T1189",
+    "T1202",
+    "T1203",
+    "T1204.002",
+    "T1218",
+    "T1218.005",
+    "T1218.011",
+    "T1485",
+    "T1489",
+    "T1491.001",
+    "T1529",
+    "T1542.003",
+    "T1543.003",
+    "T1547.001",
+    "T1547.009",
+    "T1553.002",
+    "T1557.001",
+    "T1560",
+    "T1560.002",
+    "T1560.003",
+    "T1561.001",
+    "T1561.002",
+    "T1564.001",
+    "T1566.001",
+    "T1566.002",
+    "T1566.003",
+    "T1571",
+    "T1573.001",
+    "T1574.001",
+    "T1574.013",
+    "T1583.001",
+    "T1583.006",
+    "T1584.004",
+    "T1585.001",
+    "T1585.002",
+    "T1587.001",
+    "T1588.002",
+    "T1588.004",
+    "T1589.002",
+    "T1591",
+    "T1620",
+    "T1680",
+    "T1685",
+    "T1686.003"
+   ],
+   "software": [
+    "AppleJeus",
+    "AuditCred",
+    "BADCALL",
+    "BLINDINGCAN",
+    "Bankshot",
+    "Cryptoistic",
+    "Dacls",
+    "Dtrack",
+    "ECCENTRICBANDWAGON",
+    "FALLCHILL",
+    "HARDRAIN",
+    "HOPLIGHT",
+    "HotCroissant",
+    "KEYMARBLE",
+    "MagicRAT",
+    "Proxysvc",
+    "RATANKBA",
+    "RawDisk",
+    "Responder",
+    "TAINTEDSCRIBE",
+    "TYPEFRAME",
+    "ThreatNeedle",
+    "Volgmer",
+    "WannaCry",
+    "netsh",
+    "route"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0082",
+   "name": "APT38",
+   "aliases": [
+    "Stardust Chollima",
+    "Sapphire Sleet",
+    "NICKEL GLADSTONE",
+    "BeagleBoyz",
+    "Bluenoroff",
+    "COPERNICIUM"
+   ],
+   "origin": "North Korea (RGB)",
+   "motivation": "Financial gain",
+   "targets": "Banks, SWIFT systems, cryptocurrency",
+   "description": "APT38 is a North Korean state-sponsored threat group that specializes in financial cyber operations; it has been attributed to the Reconnaissance General Bureau. Active since at least 2014, APT38 has targeted banks, financial institutions, casinos, cryptocurrency exchanges, SWIFT system endpoints, and ATMs in at least 38 countries worldwide. Significant operations include the 2016 Bank of Bangladesh heist, Bancomext and Banco de Chile , along with software supply chain compromises and destructive malware attacks. North Korean group definitions are known to have significant overlap, and some security researchers report all North Korean state-sponsored cyber activity under the name Lazarus Group instead of tracking clusters or subgroups.",
+   "url": "https://attack.mitre.org/groups/G0082",
+   "techniques": [
+    "T1005",
+    "T1012",
+    "T1027.002",
+    "T1027.010",
+    "T1027.015",
+    "T1027.016",
+    "T1033",
+    "T1036.003",
+    "T1036.005",
+    "T1036.006",
+    "T1036.008",
+    "T1041",
+    "T1048.002",
+    "T1049",
+    "T1053.003",
+    "T1053.005",
+    "T1053.006",
+    "T1055",
+    "T1056.001",
+    "T1056.002",
+    "T1057",
+    "T1059.001",
+    "T1059.002",
+    "T1059.003",
+    "T1059.004",
+    "T1059.005",
+    "T1059.006",
+    "T1059.007",
+    "T1070.003",
+    "T1070.004",
+    "T1070.006",
+    "T1071.001",
+    "T1074.001",
+    "T1078.003",
+    "T1078.004",
+    "T1082",
+    "T1083",
+    "T1105",
+    "T1106",
+    "T1110",
+    "T1112",
+    "T1115",
+    "T1124",
+    "T1132.001",
+    "T1135",
+    "T1140",
+    "T1189",
+    "T1195.001",
+    "T1204.001",
+    "T1204.002",
+    "T1213.005",
+    "T1213.006",
+    "T1217",
+    "T1218.001",
+    "T1218.005",
+    "T1218.007",
+    "T1218.011",
+    "T1222.002",
+    "T1480",
+    "T1480.002",
+    "T1485",
+    "T1486",
+    "T1505.003",
+    "T1518",
+    "T1518.001",
+    "T1529",
+    "T1543.001",
+    "T1543.003",
+    "T1543.004",
+    "T1546.016",
+    "T1547.001",
+    "T1548.002",
+    "T1548.003",
+    "T1548.006",
+    "T1552.003",
+    "T1552.004",
+    "T1553.005",
+    "T1555",
+    "T1555.001",
+    "T1555.003",
+    "T1560.001",
+    "T1561.002",
+    "T1564.003",
+    "T1564.011",
+    "T1564.012",
+    "T1565.001",
+    "T1565.002",
+    "T1565.003",
+    "T1566.001",
+    "T1566.002",
+    "T1566.003",
+    "T1567",
+    "T1569.002",
+    "T1571",
+    "T1583.001",
+    "T1583.003",
+    "T1583.006",
+    "T1585.001",
+    "T1585.002",
+    "T1586.003",
+    "T1588.002",
+    "T1608.001",
+    "T1620",
+    "T1657",
+    "T1677",
+    "T1678",
+    "T1683.001",
+    "T1683.002",
+    "T1684.001",
+    "T1685",
+    "T1685.003",
+    "T1685.005",
+    "T1686",
+    "T1686.002",
+    "T1690"
+   ],
+   "software": [
+    "DarkComet",
+    "ECCENTRICBANDWAGON",
+    "HOPLIGHT",
+    "KillDisk",
+    "Mimikatz",
+    "Net"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0094",
+   "name": "Kimsuky",
+   "aliases": [
+    "Velvet Chollima",
+    "Emerald Sleet",
+    "APT43",
+    "Black Banshee",
+    "THALLIUM",
+    "TA427",
+    "Springtail",
+    "Earth Kumiho",
+    "PatheticSlug"
+   ],
+   "origin": "North Korea (RGB)",
+   "motivation": "Espionage",
+   "targets": "Government, think tanks, nuclear and foreign-policy experts",
+   "description": "Kimsuky is a Democratic People's Republic of Korea (DPRK)-based cyber espionage group that has been active since at least 2012. The group initially targeted South Korean government agencies, think tanks, and subject-matter experts in various fields. Its operations expanded to include the United Nations and organizations in the government, education, business services, and manufacturing sectors across the United States, Japan, Russia, and Europe. Kimsuky has focused collection on foreign policy and national security issues tied to the Korean Peninsula, nuclear policy, and sanctions. Kimsuky operations have overlapped with those of other North Korean state-sponsored cyber espionage actors as a result of ad hoc collaborations or other limited resource sharing. Kimsuky was assessed to be responsible for the 2014 Korea Hydro & Nuclear Power Co. compromise; other notable campaigns include Operation STOLEN PENCIL (2018), Operation Kabar Cobra (2019), and Operation Smoke Screen (2019). In 2023, Kimsuky was observed using commercial large language models (LLMs) to assist with vulnerability research, scripting, social engineering and reconnaissance. DPRK threat actor cluster boundaries overlap in open source reporting, with some security researchers consolidating all attributed North Korean state-sponsored cyber activity under Lazarus Group, rather than tracking operationally distinct subgroups.",
+   "url": "https://attack.mitre.org/groups/G0094",
+   "techniques": [
+    "T1003.001",
+    "T1005",
+    "T1007",
+    "T1012",
+    "T1016",
+    "T1020",
+    "T1021.001",
+    "T1027",
+    "T1027.001",
+    "T1027.002",
+    "T1027.007",
+    "T1027.010",
+    "T1027.012",
+    "T1027.013",
+    "T1027.015",
+    "T1027.016",
+    "T1033",
+    "T1036.004",
+    "T1036.005",
+    "T1036.007",
+    "T1040",
+    "T1041",
+    "T1053.005",
+    "T1055",
+    "T1055.001",
+    "T1055.012",
+    "T1056.001",
+    "T1056.003",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1059.006",
+    "T1059.007",
+    "T1070.004",
+    "T1070.006",
+    "T1071.001",
+    "T1071.002",
+    "T1071.003",
+    "T1074.001",
+    "T1078.003",
+    "T1082",
+    "T1083",
+    "T1098.007",
+    "T1102.001",
+    "T1102.002",
+    "T1105",
+    "T1106",
+    "T1111",
+    "T1112",
+    "T1113",
+    "T1114.002",
+    "T1114.003",
+    "T1115",
+    "T1124",
+    "T1132.002",
+    "T1133",
+    "T1136.001",
+    "T1140",
+    "T1176.001",
+    "T1185",
+    "T1190",
+    "T1204.001",
+    "T1204.002",
+    "T1204.004",
+    "T1205",
+    "T1217",
+    "T1218.005",
+    "T1218.010",
+    "T1218.011",
+    "T1219.002",
+    "T1480.002",
+    "T1489",
+    "T1497.001",
+    "T1505.003",
+    "T1518.001",
+    "T1534",
+    "T1539",
+    "T1543.003",
+    "T1546.001",
+    "T1547.001",
+    "T1550.002",
+    "T1552.001",
+    "T1552.004",
+    "T1553.002",
+    "T1555.003",
+    "T1557",
+    "T1559.001",
+    "T1560.001",
+    "T1560.003",
+    "T1564.002",
+    "T1564.003",
+    "T1564.011",
+    "T1566",
+    "T1566.001",
+    "T1566.002",
+    "T1567.002",
+    "T1568",
+    "T1583",
+    "T1583.001",
+    "T1583.004",
+    "T1583.006",
+    "T1584.001",
+    "T1585",
+    "T1585.001",
+    "T1585.002",
+    "T1586.002",
+    "T1587",
+    "T1587.001",
+    "T1588.002",
+    "T1588.003",
+    "T1588.005",
+    "T1589.002",
+    "T1589.003",
+    "T1591",
+    "T1593.001",
+    "T1593.002",
+    "T1594",
+    "T1596",
+    "T1598",
+    "T1598.003",
+    "T1608.001",
+    "T1620",
+    "T1657",
+    "T1678",
+    "T1680",
+    "T1682",
+    "T1684.001",
+    "T1685",
+    "T1686"
+   ],
+   "software": [
+    "Amadey",
+    "AppleSeed",
+    "BabyShark",
+    "Brave Prince",
+    "CSPY Downloader",
+    "GoBear",
+    "Gold Dragon",
+    "Gomir",
+    "HTTPTroy",
+    "KGH_SPY",
+    "Mimikatz",
+    "NOKKI",
+    "PsExec",
+    "QuasarRAT",
+    "TRANSLATEXT",
+    "Troll Stealer",
+    "certutil",
+    "gh0st RAT",
+    "schtasks"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0138",
+   "name": "Andariel",
+   "aliases": [
+    "Silent Chollima",
+    "Onyx Sleet",
+    "PLUTONIUM"
+   ],
+   "origin": "North Korea (RGB)",
+   "motivation": "Espionage and financial gain",
+   "targets": "Defence, government, healthcare, finance",
+   "description": "Andariel is a North Korean state-sponsored threat group that has been active since at least 2009. Andariel has primarily focused its operations--which have included destructive attacks--against South Korean government agencies, military organizations, and a variety of domestic companies; they have also conducted cyber financial operations against ATMs, banks, and cryptocurrency exchanges. Andariel's notable activity includes Operation Black Mine, Operation GoldenAxe, and Campaign Rifle. Andariel is considered a sub-set of Lazarus Group, and has been attributed to North Korea's Reconnaissance General Bureau. North Korean group definitions are known to have significant overlap, and some security researchers report all North Korean state-sponsored cyber activity under the name Lazarus Group instead of tracking clusters or subgroups.",
+   "url": "https://attack.mitre.org/groups/G0138",
+   "techniques": [
+    "T1005",
+    "T1027.003",
+    "T1049",
+    "T1057",
+    "T1105",
+    "T1189",
+    "T1203",
+    "T1204.002",
+    "T1566.001",
+    "T1588.001",
+    "T1590.005",
+    "T1592.002"
+   ],
+   "software": [
+    "Rifdoor",
+    "gh0st RAT"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G1036",
+   "name": "Moonstone Sleet",
+   "aliases": [
+    "Storm-1789"
+   ],
+   "origin": "North Korea",
+   "motivation": "Financial gain, espionage",
+   "targets": "Software, defence, education",
+   "description": "Moonstone Sleet is a North Korean-linked threat actor executing both financially motivated attacks and espionage operations. The group previously overlapped significantly with another North Korean-linked entity, Lazarus Group, but has differentiated its tradecraft since 2023. Moonstone Sleet is notable for creating fake companies and personas to interact with victim entities, as well as developing unique malware such as a variant delivered via a fully functioning game.",
+   "url": "https://attack.mitre.org/groups/G1036",
+   "techniques": [
+    "T1003.001",
+    "T1016",
+    "T1027",
+    "T1027.009",
+    "T1027.013",
+    "T1033",
+    "T1053.005",
+    "T1071.001",
+    "T1082",
+    "T1105",
+    "T1140",
+    "T1195.002",
+    "T1204.002",
+    "T1217",
+    "T1486",
+    "T1547.001",
+    "T1566.001",
+    "T1566.003",
+    "T1569.002",
+    "T1583.001",
+    "T1583.003",
+    "T1585.001",
+    "T1585.002",
+    "T1587",
+    "T1587.001",
+    "T1589.002",
+    "T1591",
+    "T1598",
+    "T1598.003",
+    "T1608.001"
+   ],
+   "software": [
+    "Qilin"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0064",
+   "name": "APT33",
+   "aliases": [
+    "Peach Sandstorm",
+    "HOLMIUM",
+    "Elfin"
+   ],
+   "origin": "Iran",
+   "motivation": "Espionage, sabotage",
+   "targets": "Aviation, energy, petrochemical",
+   "description": "APT33 is a suspected Iranian threat group that has carried out operations since at least 2013. The group has targeted organizations across multiple industries in the United States, Saudi Arabia, and South Korea, with a particular interest in the aviation and energy sectors.",
+   "url": "https://attack.mitre.org/groups/G0064",
+   "techniques": [
+    "T1003.001",
+    "T1003.004",
+    "T1003.005",
+    "T1027.013",
+    "T1040",
+    "T1048.003",
+    "T1053.005",
+    "T1059.001",
+    "T1059.005",
+    "T1068",
+    "T1071.001",
+    "T1078",
+    "T1078.004",
+    "T1105",
+    "T1110.003",
+    "T1132.001",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1546.003",
+    "T1547.001",
+    "T1552.001",
+    "T1552.006",
+    "T1555",
+    "T1555.003",
+    "T1560.001",
+    "T1566.001",
+    "T1566.002",
+    "T1571",
+    "T1573.001",
+    "T1588.002"
+   ],
+   "software": [
+    "AutoIt backdoor",
+    "DEADWOOD",
+    "Empire",
+    "LaZagne",
+    "Mimikatz",
+    "NETWIRE",
+    "NanoCore",
+    "Net",
+    "POWERTON",
+    "PoshC2",
+    "PowerSploit",
+    "Pupy",
+    "Ruler",
+    "StoneDrill",
+    "TURNEDUP",
+    "ftp"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0049",
+   "name": "OilRig",
+   "aliases": [
+    "APT34",
+    "Helix Kitten",
+    "Hazel Sandstorm",
+    "COBALT GYPSY",
+    "IRN2",
+    "Evasive Serpens",
+    "EUROPIUM",
+    "ITG13",
+    "Earth Simnavaz",
+    "Crambus",
+    "TA452"
+   ],
+   "origin": "Iran (MOIS)",
+   "motivation": "Espionage",
+   "targets": "Government, financial, energy, telecoms (Middle East)",
+   "description": "OilRig is a suspected Iranian threat group that has targeted Middle Eastern and international victims since at least 2014. The group has targeted a variety of sectors, including financial, government, energy, chemical, and telecommunications. It appears the group carries out supply chain attacks, leveraging the trust relationship between organizations to attack their primary targets. The group works on behalf of the Iranian government based on infrastructure details that contain references to Iran, use of Iranian infrastructure, and targeting that aligns with nation-state interests.",
+   "url": "https://attack.mitre.org/groups/G0049",
+   "techniques": [
+    "T1003.001",
+    "T1003.004",
+    "T1003.005",
+    "T1005",
+    "T1007",
+    "T1008",
+    "T1012",
+    "T1016",
+    "T1021.001",
+    "T1021.004",
+    "T1025",
+    "T1027.005",
+    "T1027.013",
+    "T1033",
+    "T1036",
+    "T1036.005",
+    "T1046",
+    "T1047",
+    "T1048.003",
+    "T1049",
+    "T1053.005",
+    "T1056.001",
+    "T1057",
+    "T1059",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1068",
+    "T1069.001",
+    "T1069.002",
+    "T1070.004",
+    "T1071.001",
+    "T1071.004",
+    "T1078",
+    "T1078.002",
+    "T1082",
+    "T1087.001",
+    "T1087.002",
+    "T1105",
+    "T1110",
+    "T1112",
+    "T1113",
+    "T1115",
+    "T1119",
+    "T1120",
+    "T1133",
+    "T1137.004",
+    "T1140",
+    "T1195",
+    "T1201",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1218.001",
+    "T1219",
+    "T1497.001",
+    "T1505.003",
+    "T1543.003",
+    "T1552.001",
+    "T1553.002",
+    "T1555",
+    "T1555.003",
+    "T1555.004",
+    "T1556.002",
+    "T1566.001",
+    "T1566.002",
+    "T1566.003",
+    "T1572",
+    "T1573.002",
+    "T1583.001",
+    "T1586.002",
+    "T1587.001",
+    "T1588.002",
+    "T1588.003",
+    "T1608.001",
+    "T1686.003"
+   ],
+   "software": [
+    "BONDUPDATER",
+    "Helminth",
+    "ISMInjector",
+    "LaZagne",
+    "Mango",
+    "Mimikatz",
+    "Net",
+    "ODAgent",
+    "OilBooster",
+    "OilCheck",
+    "OopsIE",
+    "POWRUNER",
+    "PowerExchange",
+    "PsExec",
+    "QUADAGENT",
+    "RDAT",
+    "RGDoor",
+    "Reg",
+    "SEASHARPEE",
+    "SampleCheck5000",
+    "SideTwist",
+    "Solar",
+    "Systeminfo",
+    "Tasklist",
+    "ZeroCleare",
+    "certutil",
+    "ftp",
+    "ipconfig",
+    "netstat",
+    "ngrok"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0059",
+   "name": "Magic Hound",
+   "aliases": [
+    "Charming Kitten",
+    "APT35",
+    "Mint Sandstorm",
+    "TA453",
+    "COBALT ILLUSION",
+    "ITG18",
+    "Phosphorus",
+    "Newscaster"
+   ],
+   "origin": "Iran (IRGC)",
+   "motivation": "Espionage",
+   "targets": "Government, dissidents, journalists, defence, energy",
+   "description": "Magic Hound is an Iranian-sponsored threat group that conducts long term, resource-intensive cyber espionage operations, likely on behalf of the Islamic Revolutionary Guard Corps. They have targeted European, U.S., and Middle Eastern government and military personnel, academics, journalists, and organizations such as the World Health Organization (WHO), via complex social engineering campaigns since at least 2014.",
+   "url": "https://attack.mitre.org/groups/G0059",
+   "techniques": [
+    "T1003.001",
+    "T1005",
+    "T1016",
+    "T1016.001",
+    "T1016.002",
+    "T1018",
+    "T1021.001",
+    "T1027.010",
+    "T1027.013",
+    "T1033",
+    "T1036.004",
+    "T1036.005",
+    "T1036.010",
+    "T1046",
+    "T1047",
+    "T1049",
+    "T1053.005",
+    "T1056.001",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1070.003",
+    "T1070.004",
+    "T1071",
+    "T1071.001",
+    "T1078.001",
+    "T1078.002",
+    "T1082",
+    "T1083",
+    "T1087.003",
+    "T1090",
+    "T1098.002",
+    "T1098.007",
+    "T1102.002",
+    "T1105",
+    "T1112",
+    "T1113",
+    "T1114",
+    "T1114.001",
+    "T1114.002",
+    "T1136.001",
+    "T1189",
+    "T1190",
+    "T1204.001",
+    "T1204.002",
+    "T1218.011",
+    "T1482",
+    "T1486",
+    "T1505.003",
+    "T1547.001",
+    "T1560.001",
+    "T1564.003",
+    "T1566.002",
+    "T1566.003",
+    "T1567",
+    "T1570",
+    "T1571",
+    "T1572",
+    "T1573",
+    "T1583.001",
+    "T1583.006",
+    "T1584.001",
+    "T1585.001",
+    "T1585.002",
+    "T1586.002",
+    "T1588.002",
+    "T1589",
+    "T1589.001",
+    "T1589.002",
+    "T1590.005",
+    "T1591.001",
+    "T1592.002",
+    "T1595.002",
+    "T1598.003",
+    "T1685",
+    "T1685.001",
+    "T1686.003"
+   ],
+   "software": [
+    "CharmPower",
+    "DownPaper",
+    "FRP",
+    "Impacket",
+    "Mimikatz",
+    "Net",
+    "Ping",
+    "PowerLess",
+    "PsExec",
+    "Pupy",
+    "Systeminfo",
+    "ipconfig",
+    "netsh"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0069",
+   "name": "MuddyWater",
+   "aliases": [
+    "Static Kitten",
+    "Mango Sandstorm",
+    "Earth Vetala",
+    "MERCURY",
+    "Seedworm",
+    "TEMP.Zagros",
+    "TA450",
+    "MuddyKrill"
+   ],
+   "origin": "Iran (MOIS)",
+   "motivation": "Espionage",
+   "targets": "Government, telecoms, oil and gas (Middle East, Asia, Europe)",
+   "description": "MuddyWater is a cyber espionage group assessed to be a subordinate element within Iran's Ministry of Intelligence and Security (MOIS). Since at least 2017, MuddyWater has targeted a range of government and private organizations across sectors, including telecommunications, local government, finance, defense, and oil and natural gas organizations, in the Middle East (specifically the UAE and Saudi Arabia), Asia, Africa, Europe, and North America. MuddyWater has reused domains dating back to October 2025, and has a preference for NameCheap and Hosterdaddy Private Limited (AS136557). In late 2025 and early 2026, MuddyWater used commercial satellite internet (i.e., Starlink) for command and control (C2) communication.",
+   "url": "https://attack.mitre.org/groups/G0069",
+   "techniques": [
+    "T1003.001",
+    "T1003.004",
+    "T1003.005",
+    "T1016",
+    "T1027.003",
+    "T1027.004",
+    "T1027.010",
+    "T1033",
+    "T1036.005",
+    "T1041",
+    "T1047",
+    "T1049",
+    "T1053.005",
+    "T1057",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1059.006",
+    "T1059.007",
+    "T1071.001",
+    "T1074.001",
+    "T1082",
+    "T1083",
+    "T1087.002",
+    "T1090",
+    "T1090.002",
+    "T1102.002",
+    "T1104",
+    "T1105",
+    "T1113",
+    "T1132.001",
+    "T1137.001",
+    "T1140",
+    "T1190",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1204.004",
+    "T1210",
+    "T1218.003",
+    "T1218.005",
+    "T1218.011",
+    "T1219.002",
+    "T1518",
+    "T1518.001",
+    "T1534",
+    "T1547.001",
+    "T1548.002",
+    "T1552.001",
+    "T1555",
+    "T1555.003",
+    "T1559.001",
+    "T1559.002",
+    "T1560.001",
+    "T1566",
+    "T1566.001",
+    "T1566.002",
+    "T1567.002",
+    "T1571",
+    "T1573.001",
+    "T1574.001",
+    "T1583.001",
+    "T1583.006",
+    "T1588.001",
+    "T1588.002",
+    "T1590.004",
+    "T1684.001",
+    "T1685"
+   ],
+   "software": [
+    "ConnectWise",
+    "CrackMapExec",
+    "Empire",
+    "Fooder",
+    "Koadic",
+    "LP-Notes",
+    "LaZagne",
+    "Mimikatz",
+    "Mori",
+    "MuddyViper",
+    "Out1",
+    "POWERSTATS",
+    "PowGoop",
+    "PowerSploit",
+    "Rclone",
+    "RemoteUtilities",
+    "RustyWater",
+    "SHARPSTATS",
+    "STARWHALE",
+    "Small Sieve",
+    "Tsundere Botnet"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0050",
+   "name": "APT32",
+   "aliases": [
+    "APT-C-00",
+    "SeaLotus",
+    "OceanLotus",
+    "Canvas Cyclone",
+    "BISMUTH"
+   ],
+   "origin": "Vietnam",
+   "motivation": "Espionage",
+   "targets": "Foreign companies in Vietnam, government, media, dissidents",
+   "description": "APT32 is a suspected Vietnam-based threat group that has been active since at least 2014. The group has targeted multiple private sector industries as well as foreign governments, dissidents, and journalists with a strong focus on Southeast Asian countries like Vietnam, the Philippines, Laos, and Cambodia. They have extensively used strategic web compromises to compromise victims.",
+   "url": "https://attack.mitre.org/groups/G0050",
+   "techniques": [
+    "T1003",
+    "T1003.001",
+    "T1012",
+    "T1016",
+    "T1018",
+    "T1021.002",
+    "T1027.010",
+    "T1027.011",
+    "T1027.013",
+    "T1027.016",
+    "T1033",
+    "T1036",
+    "T1036.003",
+    "T1036.004",
+    "T1036.005",
+    "T1041",
+    "T1046",
+    "T1047",
+    "T1048.003",
+    "T1049",
+    "T1053.005",
+    "T1055",
+    "T1056.001",
+    "T1059",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1059.007",
+    "T1068",
+    "T1070.004",
+    "T1070.006",
+    "T1071.001",
+    "T1071.003",
+    "T1072",
+    "T1078.003",
+    "T1082",
+    "T1083",
+    "T1087.001",
+    "T1102",
+    "T1105",
+    "T1112",
+    "T1135",
+    "T1137",
+    "T1189",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1216.001",
+    "T1218.005",
+    "T1218.010",
+    "T1218.011",
+    "T1222.002",
+    "T1505.003",
+    "T1543.003",
+    "T1547.001",
+    "T1550.002",
+    "T1550.003",
+    "T1552.002",
+    "T1560",
+    "T1564.001",
+    "T1564.003",
+    "T1564.004",
+    "T1566.001",
+    "T1566.002",
+    "T1569.002",
+    "T1570",
+    "T1571",
+    "T1574.001",
+    "T1583.001",
+    "T1583.006",
+    "T1585.001",
+    "T1588.002",
+    "T1589",
+    "T1589.002",
+    "T1598.003",
+    "T1608.001",
+    "T1608.004",
+    "T1685.005"
+   ],
+   "software": [
+    "Arp",
+    "Cobalt Strike",
+    "Denis",
+    "Goopy",
+    "KOMPROGO",
+    "Kerrdown",
+    "Mimikatz",
+    "Net",
+    "OSX_OCEANLOTUS.D",
+    "PHOREAL",
+    "RotaJakiro",
+    "SOUNDBITE",
+    "WINDSHIELD",
+    "ipconfig",
+    "netsh"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0121",
+   "name": "Sidewinder",
+   "aliases": [
+    "Rattlesnake",
+    "T-APT-04"
+   ],
+   "origin": "South Asia (suspected India)",
+   "motivation": "Espionage",
+   "targets": "Government and military (Pakistan, China, South Asia)",
+   "description": "Sidewinder is a suspected Indian threat actor group that has been active since at least 2012. They have been observed targeting government, military, and business entities throughout Asia, primarily focusing on Pakistan, China, Nepal, and Afghanistan.",
+   "url": "https://attack.mitre.org/groups/G0121",
+   "techniques": [
+    "T1016",
+    "T1020",
+    "T1027.010",
+    "T1027.013",
+    "T1033",
+    "T1036.005",
+    "T1057",
+    "T1059.001",
+    "T1059.005",
+    "T1059.007",
+    "T1071.001",
+    "T1074.001",
+    "T1082",
+    "T1083",
+    "T1105",
+    "T1119",
+    "T1124",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1218.005",
+    "T1518",
+    "T1518.001",
+    "T1547.001",
+    "T1559.002",
+    "T1566.001",
+    "T1566.002",
+    "T1574.001",
+    "T1598.002",
+    "T1598.003"
+   ],
+   "software": [
+    "Koadic"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0134",
+   "name": "Transparent Tribe",
+   "aliases": [
+    "APT36",
+    "COPPER FIELDSTONE",
+    "Mythic Leopard",
+    "ProjectM"
+   ],
+   "origin": "Pakistan (suspected)",
+   "motivation": "Espionage",
+   "targets": "Indian government, military, education",
+   "description": "Transparent Tribe is a suspected Pakistan-based threat group that has been active since at least 2013, primarily targeting diplomatic, defense, and research organizations in India and Afghanistan.",
+   "url": "https://attack.mitre.org/groups/G0134",
+   "techniques": [
+    "T1027.013",
+    "T1036.005",
+    "T1059.005",
+    "T1189",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1564.001",
+    "T1566.001",
+    "T1566.002",
+    "T1568",
+    "T1583.001",
+    "T1584.001",
+    "T1608.004"
+   ],
+   "software": [
+    "Crimson",
+    "DarkComet",
+    "ObliqueRAT",
+    "Peppy",
+    "njRAT"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0046",
+   "name": "FIN7",
+   "aliases": [
+    "Carbon Spider",
+    "Sangria Tempest",
+    "GOLD NIAGARA",
+    "ITG14",
+    "ELBRUS"
+   ],
+   "origin": "Financially motivated (Russian-speaking)",
+   "motivation": "Financial gain, ransomware",
+   "targets": "Retail, restaurants, hospitality, finance",
+   "description": "FIN7 is a financially-motivated threat group that has been active since 2013. FIN7 has targeted the retail, restaurant, hospitality, software, consulting, financial services, medical equipment, cloud services, media, food and beverage, transportation, pharmaceutical, and utilities industries in the United States. A portion of FIN7 was operated out of a front company called Combi Security and often used point-of-sale malware for targeting efforts. Since 2020, FIN7 shifted operations to big game hunting (BGH), including use of REvil ransomware and their own Ransomware-as-a-Service (RaaS), Darkside. FIN7 may be linked to the Carbanak Group, but multiple threat groups have been observed using Carbanak, leading these groups to be tracked separately.",
+   "url": "https://attack.mitre.org/groups/G0046",
+   "techniques": [
+    "T1005",
+    "T1008",
+    "T1021.001",
+    "T1021.004",
+    "T1021.005",
+    "T1027.010",
+    "T1027.016",
+    "T1033",
+    "T1036.004",
+    "T1036.005",
+    "T1047",
+    "T1053.005",
+    "T1057",
+    "T1059",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1059.007",
+    "T1069.002",
+    "T1071.004",
+    "T1078",
+    "T1078.003",
+    "T1082",
+    "T1087.002",
+    "T1091",
+    "T1102.002",
+    "T1105",
+    "T1113",
+    "T1124",
+    "T1125",
+    "T1140",
+    "T1190",
+    "T1195.002",
+    "T1204.001",
+    "T1204.002",
+    "T1210",
+    "T1218.005",
+    "T1218.011",
+    "T1219",
+    "T1486",
+    "T1497.002",
+    "T1543.003",
+    "T1546.011",
+    "T1547.001",
+    "T1553.002",
+    "T1558.003",
+    "T1559.002",
+    "T1564.001",
+    "T1564.003",
+    "T1566.001",
+    "T1566.002",
+    "T1567.002",
+    "T1569.002",
+    "T1571",
+    "T1572",
+    "T1583.001",
+    "T1583.006",
+    "T1587.001",
+    "T1588.002",
+    "T1591",
+    "T1591.004",
+    "T1608.001",
+    "T1608.004",
+    "T1608.005",
+    "T1620",
+    "T1674",
+    "T1686"
+   ],
+   "software": [
+    "AdFind",
+    "BOOSTWRITE",
+    "Carbanak",
+    "Cobalt Strike",
+    "CrackMapExec",
+    "GRIFFON",
+    "HALFBAKED",
+    "JSS Loader",
+    "Lizar",
+    "Maze",
+    "Mimikatz",
+    "POWERSOURCE",
+    "Pillowmint",
+    "PowerSploit",
+    "RDFSNIFFER",
+    "REvil",
+    "SQLRat",
+    "SystemBC",
+    "TEXTMATE"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0037",
+   "name": "FIN6",
+   "aliases": [
+    "Skeleton Spider",
+    "Camouflage Tempest",
+    "Magecart Group 6",
+    "ITG08",
+    "TAAL"
+   ],
+   "origin": "Financially motivated",
+   "motivation": "Financial gain (cards, ransomware)",
+   "targets": "Retail, hospitality, e-commerce",
+   "description": "FIN6 is a cyber crime group that has stolen payment card data and sold it for profit on underground marketplaces. This group has aggressively targeted and compromised point of sale (PoS) systems in the hospitality and retail sectors.",
+   "url": "https://attack.mitre.org/groups/G0037",
+   "techniques": [
+    "T1003.001",
+    "T1003.003",
+    "T1005",
+    "T1018",
+    "T1021.001",
+    "T1027.010",
+    "T1036.004",
+    "T1046",
+    "T1047",
+    "T1048.003",
+    "T1053.005",
+    "T1059",
+    "T1059.001",
+    "T1059.003",
+    "T1059.007",
+    "T1068",
+    "T1070.004",
+    "T1074.002",
+    "T1078",
+    "T1087.002",
+    "T1095",
+    "T1102",
+    "T1110.002",
+    "T1119",
+    "T1134",
+    "T1204.002",
+    "T1213.006",
+    "T1547.001",
+    "T1553.002",
+    "T1555",
+    "T1555.003",
+    "T1560",
+    "T1560.003",
+    "T1566.001",
+    "T1566.003",
+    "T1569.002",
+    "T1572",
+    "T1573.002",
+    "T1588.002",
+    "T1685"
+   ],
+   "software": [
+    "AdFind",
+    "Cobalt Strike",
+    "FlawedAmmyy",
+    "FrameworkPOS",
+    "GrimAgent",
+    "LockerGoga",
+    "Maze",
+    "Mimikatz",
+    "More_eggs",
+    "PsExec",
+    "Ryuk",
+    "Windows Credential Editor"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0061",
+   "name": "FIN8",
+   "aliases": [
+    "Syssphinx"
+   ],
+   "origin": "Financially motivated",
+   "motivation": "Financial gain, ransomware",
+   "targets": "Retail, hospitality, insurance",
+   "description": "FIN8 is a financially motivated threat group that has been active since at least January 2016, and known for targeting organizations in the hospitality, retail, entertainment, insurance, technology, chemical, and financial sectors. In June 2021, security researchers detected FIN8 switching from targeting point-of-sale (POS) devices to distributing a number of ransomware variants.",
+   "url": "https://attack.mitre.org/groups/G0061",
+   "techniques": [
+    "T1003.001",
+    "T1016.001",
+    "T1018",
+    "T1021.001",
+    "T1021.002",
+    "T1027.010",
+    "T1033",
+    "T1047",
+    "T1048.003",
+    "T1053.005",
+    "T1055.004",
+    "T1059.001",
+    "T1059.003",
+    "T1068",
+    "T1070.004",
+    "T1071.001",
+    "T1074.002",
+    "T1078",
+    "T1082",
+    "T1102",
+    "T1105",
+    "T1112",
+    "T1134.001",
+    "T1204.001",
+    "T1204.002",
+    "T1482",
+    "T1486",
+    "T1518.001",
+    "T1546.003",
+    "T1560.001",
+    "T1566.001",
+    "T1566.002",
+    "T1573.002",
+    "T1588.002",
+    "T1588.003",
+    "T1685.005"
+   ],
+   "software": [
+    "BADHATCH",
+    "Impacket",
+    "Net",
+    "Nltest",
+    "PUNCHBUGGY",
+    "PUNCHTRACK",
+    "Ping",
+    "PsExec",
+    "Ragnar Locker",
+    "Sardonic",
+    "dsquery"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0008",
+   "name": "Carbanak",
+   "aliases": [
+    "Anunak"
+   ],
+   "origin": "Financially motivated",
+   "motivation": "Financial gain",
+   "targets": "Banks and financial institutions",
+   "description": "Carbanak is a cybercriminal group that has used Carbanak malware to target financial institutions since at least 2013. Carbanak may be linked to groups tracked separately as Cobalt Group and FIN7 that have also used Carbanak malware.",
+   "url": "https://attack.mitre.org/groups/G0008",
+   "techniques": [
+    "T1036.004",
+    "T1036.005",
+    "T1078",
+    "T1102.002",
+    "T1218.011",
+    "T1219",
+    "T1543.003",
+    "T1588.002",
+    "T1686"
+   ],
+   "software": [
+    "Carbanak",
+    "Mimikatz",
+    "PsExec",
+    "netsh"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0080",
+   "name": "Cobalt Group",
+   "aliases": [
+    "Cobalt Spider",
+    "GOLD KINGSWOOD",
+    "Cobalt Gang"
+   ],
+   "origin": "Financially motivated",
+   "motivation": "Financial gain",
+   "targets": "Banks, ATMs, payment systems",
+   "description": "Cobalt Group is a financially motivated threat group that has primarily targeted financial institutions since at least 2016. The group has conducted intrusions to steal money via targeting ATM systems, card processing, payment systems and SWIFT systems. Cobalt Group has mainly targeted banks in Eastern Europe, Central Asia, and Southeast Asia. One of the alleged leaders was arrested in Spain in early 2018, but the group still appears to be active. The group has been known to target organizations in order to use their access to then compromise additional victims. Reporting indicates there may be links between Cobalt Group and both the malware Carbanak and the group Carbanak.",
+   "url": "https://attack.mitre.org/groups/G0080",
+   "techniques": [
+    "T1021.001",
+    "T1027.010",
+    "T1037.001",
+    "T1046",
+    "T1053.005",
+    "T1055",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1059.007",
+    "T1068",
+    "T1070.004",
+    "T1071.001",
+    "T1071.004",
+    "T1105",
+    "T1195.002",
+    "T1203",
+    "T1204.001",
+    "T1204.002",
+    "T1218.003",
+    "T1218.008",
+    "T1218.010",
+    "T1219",
+    "T1220",
+    "T1518.001",
+    "T1543.003",
+    "T1547.001",
+    "T1548.002",
+    "T1559.002",
+    "T1566.001",
+    "T1566.002",
+    "T1572",
+    "T1573.002",
+    "T1588.002"
+   ],
+   "software": [
+    "Cobalt Strike",
+    "Mimikatz",
+    "More_eggs",
+    "PsExec",
+    "SDelete",
+    "SpicyOmelette"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0091",
+   "name": "Silence",
+   "aliases": [
+    "Whisper Spider"
+   ],
+   "origin": "Financially motivated (Russian-speaking)",
+   "motivation": "Financial gain",
+   "targets": "Banks (CIS, Eastern Europe, Asia)",
+   "description": "Silence is a financially motivated threat actor targeting financial institutions in different countries. The group was first seen in June 2016. Their main targets reside in Russia, Ukraine, Belarus, Azerbaijan, Poland and Kazakhstan. They compromised various banking systems, including the Russian Central Bank's Automated Workstation Client, ATMs, and card processing.",
+   "url": "https://attack.mitre.org/groups/G0091",
+   "techniques": [
+    "T1003.001",
+    "T1018",
+    "T1021.001",
+    "T1027.010",
+    "T1036.005",
+    "T1053.005",
+    "T1055",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1059.007",
+    "T1070.004",
+    "T1072",
+    "T1078",
+    "T1090.002",
+    "T1105",
+    "T1106",
+    "T1112",
+    "T1113",
+    "T1125",
+    "T1204.002",
+    "T1218.001",
+    "T1547.001",
+    "T1553.002",
+    "T1566.001",
+    "T1569.002",
+    "T1571",
+    "T1588.002"
+   ],
+   "software": [
+    "Empire",
+    "SDelete",
+    "Winexe"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0102",
+   "name": "Wizard Spider",
+   "aliases": [
+    "Grim Spider",
+    "Periwinkle Tempest",
+    "Pistachio Tempest",
+    "UNC1878",
+    "TEMP.MixMaster",
+    "FIN12",
+    "GOLD BLACKBURN",
+    "ITG23",
+    "DEV-0193",
+    "DEV-0237"
+   ],
+   "origin": "Financially motivated (Russian-speaking)",
+   "motivation": "Ransomware (TrickBot, Conti, Ryuk)",
+   "targets": "Healthcare, government, all sectors",
+   "description": "Wizard Spider is a Russia-based financially motivated threat group originally known for the creation and deployment of TrickBot since at least 2016. Wizard Spider possesses a diverse arsenal of tools and has conducted ransomware campaigns against a variety of organizations, ranging from major corporations to hospitals.",
+   "url": "https://attack.mitre.org/groups/G0102",
+   "techniques": [
+    "T1003.001",
+    "T1003.002",
+    "T1003.003",
+    "T1005",
+    "T1016",
+    "T1018",
+    "T1021",
+    "T1021.001",
+    "T1021.002",
+    "T1021.006",
+    "T1027.010",
+    "T1033",
+    "T1036.004",
+    "T1041",
+    "T1047",
+    "T1048.003",
+    "T1053.005",
+    "T1055",
+    "T1055.001",
+    "T1059.001",
+    "T1059.003",
+    "T1070.004",
+    "T1071.001",
+    "T1074",
+    "T1074.001",
+    "T1078",
+    "T1078.002",
+    "T1082",
+    "T1087.002",
+    "T1105",
+    "T1112",
+    "T1133",
+    "T1135",
+    "T1136.001",
+    "T1136.002",
+    "T1197",
+    "T1204.001",
+    "T1204.002",
+    "T1210",
+    "T1218.011",
+    "T1222.001",
+    "T1489",
+    "T1490",
+    "T1518.001",
+    "T1518.002",
+    "T1543.003",
+    "T1547.001",
+    "T1547.004",
+    "T1550.002",
+    "T1552.006",
+    "T1553.002",
+    "T1555.004",
+    "T1557.001",
+    "T1558.003",
+    "T1560.001",
+    "T1566.001",
+    "T1566.002",
+    "T1567.002",
+    "T1569.002",
+    "T1570",
+    "T1585.002",
+    "T1588.002",
+    "T1588.003",
+    "T1685"
+   ],
+   "software": [
+    "AdFind",
+    "Anchor",
+    "BITSAdmin",
+    "Bazar",
+    "BloodHound",
+    "Cobalt Strike",
+    "Conti",
+    "Diavol",
+    "Dyre",
+    "Emotet",
+    "Empire",
+    "GrimAgent",
+    "LaZagne",
+    "Mimikatz",
+    "Net",
+    "Nltest",
+    "Ping",
+    "PsExec",
+    "Rubeus",
+    "Ryuk",
+    "SystemBC",
+    "TrickBot"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0119",
+   "name": "Indrik Spider",
+   "aliases": [
+    "Manatee Tempest",
+    "Evil Corp",
+    "DEV-0243",
+    "UNC2165"
+   ],
+   "origin": "Financially motivated (Russian-speaking)",
+   "motivation": "Ransomware (Dridex, WastedLocker)",
+   "targets": "Finance, enterprises",
+   "description": "Indrik Spider is a Russia-based cybercriminal group that has been active since at least 2014. Indrik Spider initially started with the Dridex banking Trojan, and then by 2017 they began running ransomware operations using BitPaymer, WastedLocker, and Hades ransomware. Following U.S. sanctions and an indictment in 2019, Indrik Spider changed their tactics and diversified their toolset.",
+   "url": "https://attack.mitre.org/groups/G0119",
+   "techniques": [
+    "T1003.001",
+    "T1007",
+    "T1012",
+    "T1018",
+    "T1021.001",
+    "T1021.004",
+    "T1036.005",
+    "T1047",
+    "T1059.001",
+    "T1059.003",
+    "T1059.007",
+    "T1074.001",
+    "T1078",
+    "T1078.002",
+    "T1105",
+    "T1112",
+    "T1136",
+    "T1136.001",
+    "T1204.002",
+    "T1484.001",
+    "T1486",
+    "T1489",
+    "T1552.001",
+    "T1555.005",
+    "T1558.003",
+    "T1567.002",
+    "T1583",
+    "T1584.004",
+    "T1585.002",
+    "T1587.001",
+    "T1590",
+    "T1685",
+    "T1685.005"
+   ],
+   "software": [
+    "BitPaymer",
+    "Cobalt Strike",
+    "Donut",
+    "Dridex",
+    "Empire",
+    "Mimikatz",
+    "PsExec",
+    "WastedLocker"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G0092",
+   "name": "TA505",
+   "aliases": [
+    "Spandex Tempest",
+    "Hive0065",
+    "CHIMBORAZO"
+   ],
+   "origin": "Financially motivated",
+   "motivation": "Financial gain, ransomware (Clop)",
+   "targets": "Finance, retail, all sectors",
+   "description": "TA505 is a cyber criminal group that has been active since at least 2014. TA505 is known for frequently changing malware, driving global trends in criminal malware distribution, and ransomware campaigns involving Clop.",
+   "url": "https://attack.mitre.org/groups/G0092",
+   "techniques": [
+    "T1027.002",
+    "T1027.010",
+    "T1027.013",
+    "T1055.001",
+    "T1059.001",
+    "T1059.003",
+    "T1059.005",
+    "T1059.007",
+    "T1069",
+    "T1071.001",
+    "T1078.002",
+    "T1087.003",
+    "T1105",
+    "T1106",
+    "T1112",
+    "T1140",
+    "T1204.001",
+    "T1204.002",
+    "T1218.007",
+    "T1218.011",
+    "T1486",
+    "T1552.001",
+    "T1553.002",
+    "T1553.005",
+    "T1555.003",
+    "T1559.002",
+    "T1566.001",
+    "T1566.002",
+    "T1568.001",
+    "T1583.001",
+    "T1588.001",
+    "T1588.002",
+    "T1608.001",
+    "T1685"
+   ],
+   "software": [
+    "AdFind",
+    "Amadey",
+    "Azorult",
+    "BloodHound",
+    "Clop",
+    "Cobalt Strike",
+    "Dridex",
+    "FlawedAmmyy",
+    "FlawedGrace",
+    "Get2",
+    "Mimikatz",
+    "Net",
+    "PowerSploit",
+    "SDBbot",
+    "ServHelper",
+    "TrickBot"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G1015",
+   "name": "Scattered Spider",
+   "aliases": [
+    "Octo Tempest",
+    "Roasted 0ktapus",
+    "Storm-0875",
+    "UNC3944"
+   ],
+   "origin": "Financially motivated (English-speaking)",
+   "motivation": "Data theft, extortion, ransomware",
+   "targets": "Telecoms, BPO, hospitality, retail, technology",
+   "description": "Scattered Spider is a native English-speaking cybercriminal group active since at least 2022. The group initially targeted customer relationship management (CRM) providers, business process outsourcing (BPO) firms, and telecommunications and technology companies before expanding in 2023 to gaming, hospitality, retail, managed service provider (MSP), manufacturing, and financial sectors. Scattered Spider relies heavily on social engineering, including impersonating IT and help-desk staff, to gain initial access, bypass multi-factor authentication (MFA), and compromise enterprise networks. The group has adapted its tooling to evade endpoint detection and response (EDR) defenses and used ransomware for financial gain. Scattered Spider had expanded into hybrid cloud and identity environments, using help-desk impersonation and MFA bypass to obtain administrator access in Okta, AWS, and Office 365.",
+   "url": "https://attack.mitre.org/groups/G1015",
+   "techniques": [
+    "T1003.003",
+    "T1006",
+    "T1016",
+    "T1018",
+    "T1021.001",
+    "T1021.004",
+    "T1021.007",
+    "T1041",
+    "T1059.001",
+    "T1059.004",
+    "T1068",
+    "T1069",
+    "T1069.002",
+    "T1070.008",
+    "T1074",
+    "T1078",
+    "T1078.004",
+    "T1082",
+    "T1083",
+    "T1087",
+    "T1087.002",
+    "T1090",
+    "T1098",
+    "T1098.003",
+    "T1105",
+    "T1114",
+    "T1114.003",
+    "T1133",
+    "T1136",
+    "T1204",
+    "T1213.003",
+    "T1213.005",
+    "T1217",
+    "T1219.002",
+    "T1484.002",
+    "T1486",
+    "T1490",
+    "T1530",
+    "T1538",
+    "T1539",
+    "T1543.002",
+    "T1552.001",
+    "T1552.004",
+    "T1553.002",
+    "T1555.005",
+    "T1556.006",
+    "T1556.009",
+    "T1564.008",
+    "T1567.002",
+    "T1572",
+    "T1578.002",
+    "T1580",
+    "T1583.001",
+    "T1585.001",
+    "T1588.001",
+    "T1588.002",
+    "T1589",
+    "T1598",
+    "T1598.003",
+    "T1598.004",
+    "T1621",
+    "T1657",
+    "T1684.001",
+    "T1685"
+   ],
+   "software": [
+    "BlackCat",
+    "ConnectWise",
+    "LaZagne",
+    "Mimikatz",
+    "Raccoon Stealer",
+    "Rclone",
+    "Tor",
+    "Vidar",
+    "WarzoneRAT",
+    "ngrok"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G1004",
+   "name": "LAPSUS$",
+   "aliases": [
+    "Strawberry Tempest",
+    "DEV-0537"
+   ],
+   "origin": "Financially motivated",
+   "motivation": "Data theft and extortion",
+   "targets": "Technology, telecoms, government",
+   "description": "LAPSUS$ is cyber criminal threat group that has been active since at least mid-2021. LAPSUS$ specializes in large-scale social engineering and extortion operations, including destructive attacks without the use of ransomware. The group has targeted organizations globally, including in the government, manufacturing, higher education, energy, healthcare, technology, telecommunications, and media sectors.",
+   "url": "https://attack.mitre.org/groups/G1004",
+   "techniques": [
+    "T1003.003",
+    "T1003.006",
+    "T1005",
+    "T1068",
+    "T1069.002",
+    "T1078",
+    "T1078.004",
+    "T1087.002",
+    "T1090",
+    "T1098.003",
+    "T1111",
+    "T1114.003",
+    "T1133",
+    "T1136.003",
+    "T1199",
+    "T1204",
+    "T1213.001",
+    "T1213.002",
+    "T1213.003",
+    "T1213.005",
+    "T1485",
+    "T1489",
+    "T1531",
+    "T1552.008",
+    "T1555.003",
+    "T1555.005",
+    "T1578.002",
+    "T1578.003",
+    "T1583.003",
+    "T1584.002",
+    "T1586.002",
+    "T1588.001",
+    "T1588.002",
+    "T1589",
+    "T1589.001",
+    "T1589.002",
+    "T1591.002",
+    "T1591.004",
+    "T1593.003",
+    "T1597.002",
+    "T1598.004",
+    "T1621",
+    "T1684.001"
+   ],
+   "software": [
+    "Mimikatz"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G1024",
+   "name": "Akira",
+   "aliases": [
+    "PUNK SPIDER",
+    "GOLD SAHARA",
+    "Howling Scorpius"
+   ],
+   "origin": "Financially motivated",
+   "motivation": "Ransomware",
+   "targets": "Manufacturing, education, all sectors",
+   "description": "Akira is a ransomware variant and ransomware deployment entity active since at least March 2023. Akira uses compromised credentials to access single-factor external access mechanisms such as VPNs for initial access, then various publicly-available tools and techniques for lateral movement. Akira operations are associated with \"double extortion\" ransomware activity, where data is exfiltrated from victim environments prior to encryption, with threats to publish files if a ransom is not paid. Technical analysis of Akira ransomware indicates variants capable of targeting Windows or VMWare ESXi hypervisors and multiple overlaps with Conti ransomware.",
+   "url": "https://attack.mitre.org/groups/G1024",
+   "techniques": [
+    "T1018",
+    "T1021.001",
+    "T1027.001",
+    "T1036.005",
+    "T1059.001",
+    "T1078",
+    "T1133",
+    "T1213.002",
+    "T1219",
+    "T1482",
+    "T1486",
+    "T1531",
+    "T1558",
+    "T1560.001",
+    "T1567.002",
+    "T1657",
+    "T1685"
+   ],
+   "software": [
+    "AdFind",
+    "Akira",
+    "Akira _v2",
+    "LaZagne",
+    "Megazord",
+    "Mimikatz",
+    "PsExec",
+    "Rclone"
+   ],
+   "source": "mitre"
+  },
+  {
+   "id": "G1043",
+   "name": "BlackByte",
+   "aliases": [
+    "Hecamede"
+   ],
+   "origin": "Financially motivated",
+   "motivation": "Ransomware",
+   "targets": "Critical infrastructure, all sectors",
+   "description": "BlackByte is a ransomware threat actor operating since at least 2021. BlackByte is associated with several versions of ransomware also labeled BlackByte Ransomware. BlackByte ransomware operations initially used a common encryption key allowing for the development of a universal decryptor, but subsequent versions such as BlackByte 2.0 Ransomware use more robust encryption mechanisms. BlackByte is notable for operations targeting critical infrastructure entities among other targets across North America.",
+   "url": "https://attack.mitre.org/groups/G1043",
+   "techniques": [
+    "T1003",
+    "T1012",
+    "T1016",
+    "T1018",
+    "T1021.001",
+    "T1021.002",
+    "T1036.008",
+    "T1041",
+    "T1046",
+    "T1047",
+    "T1053.005",
+    "T1055",
+    "T1055.012",
+    "T1059.001",
+    "T1059.003",
+    "T1068",
+    "T1070.004",
+    "T1071.001",
+    "T1078",
+    "T1078.002",
+    "T1082",
+    "T1087.002",
+    "T1105",
+    "T1112",
+    "T1134.003",
+    "T1135",
+    "T1136.002",
+    "T1140",
+    "T1190",
+    "T1219",
+    "T1480",
+    "T1482",
+    "T1486",
+    "T1490",
+    "T1491.001",
+    "T1505.003",
+    "T1518.001",
+    "T1543.003",
+    "T1547.001",
+    "T1560",
+    "T1567",
+    "T1569.002",
+    "T1570",
+    "T1583.003",
+    "T1608.001",
+    "T1614.001",
+    "T1685",
+    "T1686"
+   ],
+   "software": [
+    "AdFind",
+    "Arp",
+    "BlackByte 2.0 Ransomware",
+    "BlackByte Ransomware",
+    "Cobalt Strike",
+    "Exbyte",
+    "Mimikatz",
+    "PsExec"
+   ],
+   "source": "mitre"
+  }
+ ]
+}

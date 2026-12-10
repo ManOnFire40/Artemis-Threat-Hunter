@@ -5,7 +5,8 @@ C = Path(__file__).parents[1] / "content"
 def test_order_and_ids():
     assert [v.id for v in load_versions(C)] == [
         "kata_7_1","kata_7_0","kata_6_1","kata_6_0","kata_5_1","kata_5_0","kedr_8_0",
-        "qradar_aql","splunk_spl","elastic_kql","elastic_eql","elastic_esql"]
+        "qradar_aql","splunk_spl","elastic_kql","elastic_eql","elastic_esql",
+        "sentinel_kql","crowdstrike_cql","cortex_xql","sentinelone_s1ql","defender_xdr_kql"]
 
 def test_fields_are_in_vocabulary():
     fields, kinds = load_vocabulary(C)
@@ -126,7 +127,7 @@ def test_override_dir_replaces_target_by_id(tmp_path):
     _write(tmp_path / "versions" / "my_kata.yaml", src.replace("status: docs-only", "status: verified"))
     _write(tmp_path / "versions" / "noid.yaml", "fields:\n  a: b\n")
     vs = load_versions(C, tmp_path)
-    assert len(vs) == 12
+    assert len(vs) == 17
     assert {v.id: v for v in vs}["kata_7_1"].status == "verified"
 
 
@@ -184,7 +185,7 @@ def test_bad_override_falls_back_to_bundled_and_reports(tmp_path, name):
     payload, _ = build_payload(C, override=tmp_path)
     ids = {v["id"]: v for v in payload["versions"]}
     assert ids["splunk_spl"]["label"] == "Splunk SIEM (SPL)"  # bundled file used
-    assert len(payload["versions"]) == 12
+    assert len(payload["versions"]) == 17
     assert any("splunk_sysmon.yaml" in e for e in payload["errors"]), payload["errors"]
 
 
@@ -200,7 +201,7 @@ def test_bad_override_does_not_lose_other_good_override(tmp_path):
 def test_bad_override_with_no_bundled_counterpart_is_skipped(tmp_path):
     _write(tmp_path / "versions" / "brand_new.yaml", "id: only\n")
     payload, _ = build_payload(C, override=tmp_path)
-    assert len(payload["versions"]) == 12
+    assert len(payload["versions"]) == 17
     assert any("brand_new.yaml" in e for e in payload["errors"])
 
 
@@ -208,7 +209,7 @@ def test_load_versions_collects_errors_list(tmp_path):
     _write(tmp_path / "versions" / "splunk_sysmon.yaml", "- nope")
     errors = []
     specs = load_versions(C, tmp_path, errors=errors)
-    assert len(specs) == 12 and len(errors) == 1 and "splunk_sysmon.yaml" in errors[0]
+    assert len(specs) == 17 and len(errors) == 1 and "splunk_sysmon.yaml" in errors[0]
 
 
 def test_broken_bundled_file_still_raises(tmp_path):
@@ -237,7 +238,7 @@ def _override_with(tmp_path, name, text):
 def test_override_without_id_falls_back_to_bundled(tmp_path):
     errs = []
     vs = load_versions(C, _override_with(tmp_path, "kata_7_1.yaml", "label: x\n"), errors=errs)
-    assert "kata_7_1" in {v.id for v in vs} and len(vs) == 12
+    assert "kata_7_1" in {v.id for v in vs} and len(vs) == 17
     assert any("kata_7_1.yaml" in e and "id" in e for e in errs)
 
 
@@ -259,7 +260,7 @@ def test_override_non_int_order_rejected(tmp_path):
     body = "id: kata_7_1\nlabel: KATA 7.1\norder: abc\nstatus: docs-only\nsupported: true\ndialect: kata7\n"
     errs = []
     vs = load_versions(C, _override_with(tmp_path, "kata_7_1.yaml", body), errors=errs)
-    assert len(vs) == 12 and any("order" in e for e in errs)
+    assert len(vs) == 17 and any("order" in e for e in errs)
 
 
 def _kedr8_override(tmp_path, event_types_yaml):

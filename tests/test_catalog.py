@@ -62,3 +62,14 @@ def test_load_catalog_reads_file_and_ignores_corrupt(tmp_path):
     assert source == "mitre-attack 15.1" and len(techs) == 4
     (tmp_path / "attack_catalog.json").write_text("{oops")
     assert load_catalog(tmp_path, [], [])[1] == "fallback"
+
+
+def test_groups_with_their_techniques(tmp_path):
+    from artemis.catalog import load_groups
+    cat = build_catalog(FIX)
+    # The deprecated group and the deprecated technique (T1086) are dropped.
+    assert cat["groups"] == [{"id": "G0016", "name": "APT29", "aliases": ["Cozy Bear", "NOBELIUM"],
+                              "techniques": ["T1059.001", "T1078"]}]
+    (tmp_path / "attack_catalog.json").write_text(json.dumps(cat), encoding="utf-8")
+    assert load_groups(tmp_path)[0]["name"] == "APT29"
+    assert load_groups(tmp_path / "missing") == []

@@ -22,6 +22,7 @@ def _parent(tid: str):
 def build_catalog(stix_path: Path) -> dict:
     data = json.loads(Path(stix_path).read_text(encoding="utf-8"))
     version, latest, techniques = None, "", {}
+    pattern_ids: dict[str, str] = {}   # STIX id -> technique id, for the groups' "uses" relationships
     for o in data.get("objects", []):
         if o.get("type") == "x-mitre-collection" and o.get("x_mitre_version"):
             version = str(o["x_mitre_version"])
@@ -36,6 +37,7 @@ def build_catalog(stix_path: Path) -> dict:
             continue
         phases = {_display(p["phase_name"]) for p in o.get("kill_chain_phases", [])
                   if p.get("kill_chain_name") == "mitre-attack"}
+        pattern_ids[o.get("id")] = tid
         sub = bool(o.get("x_mitre_is_subtechnique")) or "." in tid
         techniques[tid] = {
             "id": tid, "name": o.get("name", tid),
@@ -43,7 +45,41 @@ def build_catalog(stix_path: Path) -> dict:
             "platforms": list(o.get("x_mitre_platforms") or []),
             "is_subtechnique": sub, "parent_id": _parent(tid) if sub else None}
     return {"source": f"mitre-attack {version or latest[:10]}".strip(),
-            "techniques": [techniques[k] for k in sorted(techniques)]}
+            "techniques": [techniques[k] for k in sorted(techniques)],
+            "groups": _groups(data.get("objects", []), pattern_ids)}
+
+
+def _groups(objects: list, pattern_ids: dict[str, str]) -> list[dict]:
+    """ATT&CK groups (intrusion sets) with the techniques they are known to use, for hunt campaigns."""
+    groups = {}
+    for o in objects:
+        if o.get("type") != "intrusion-set" or o.get("x_mitre_deprecated") or o.get("revoked"):
+            continue
+        gid = next((r.get("external_id") for r in o.get("external_references", [])
+                    if r.get("source_name") == "mitre-attack" and r.get("external_id")), None)
+        if gid:
+            groups[o["id"]] = {"id": gid, "name": o.get("name", gid),
+                               "aliases": [a for a in o.get("aliases") or [] if a != o.get("name")],
+                               "techniques": set()}
+    for o in objects:
+        if (o.get("type") == "relationship" and o.get("relationship_type") == "uses"
+                and not o.get("revoked") and not o.get("x_mitre_deprecated")
+                and o.get("source_ref") in groups and o.get("target_ref") in pattern_ids):
+            groups[o["source_ref"]]["techniques"].add(pattern_ids[o["target_ref"]])
+    out = []
+    for g in groups.values():
+        if g["techniques"]:
+            out.append({**g, "techniques": sorted(g["techniques"])})
+    return sorted(out, key=lambda g: g["name"].lower())
+
+
+def load_groups(content_dir: Path) -> list[dict]:
+    """The ATT&CK groups saved in attack_catalog.json at build time ([] when the catalog has none)."""
+    try:
+        data = json.loads((Path(content_dir) / "attack_catalog.json").read_text(encoding="utf-8"))
+        return [g for g in data.get("groups") or [] if isinstance(g, dict) and g.get("techniques")]
+    except Exception:
+        return []
 
 
 def load_catalog(content_dir: Path, curated: list[Technique], auto: list[Technique]) -> tuple[list[dict], str]:

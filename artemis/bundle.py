@@ -17,6 +17,7 @@ from artemis.sigma import ImportReport, convert_text
 from artemis.sigma_bundle import load_bundle, load_bundle_rules
 from artemis.sigma_rules import generated_rules, resolve_techniques, sigma_empty_reason
 from artemis.sigma_rules import load_not_applicable as load_sigma_not_applicable
+from artemis.siem import PROFILE_DIR
 from artemis.store import CardStore, rule_sources, sigma_summary
 from artemis.versions import load_versions, load_vocabulary
 from artemis.yara import (compile_check, load_keyword_map, load_not_applicable, load_yara_bundle, map_rule,
@@ -195,12 +196,16 @@ def build_payload(content_dir: Path, override: Path | None = None, sigma: Import
                   yara_bundle_path: Path | None = None) -> tuple[dict, CardStore]:
     content_dir = Path(content_dir)
     version_errors: list[str] = []
-    versions = load_versions(content_dir, override, errors=version_errors)
+    versions = load_versions(content_dir, override, errors=version_errors,
+                             profiles=None if my_dir is None else Path(my_dir) / PROFILE_DIR)
     fields, event_kinds = load_vocabulary(content_dir)
     dirs = [content_dir / "techniques"]
     if override is not None and (Path(override) / "techniques").is_dir():
         dirs.append(Path(override) / "techniques")
     curated, errors = load_techniques(dirs, fields, event_kinds)
+    if bundle_path is None and my_dir is not None:  # SigmaHQ synced into the data folder wins over the built-in one
+        from artemis.sigma_sync import sigmahq_bundle_path
+        bundle_path = sigmahq_bundle_path(Path(my_dir))
     bundle_path = Path(bundle_path) if bundle_path is not None else content_dir / "sigma_bundle.json"
     auto = load_bundle(bundle_path)
     if sigma is not None:
@@ -241,6 +246,9 @@ def build_payload(content_dir: Path, override: Path | None = None, sigma: Import
     catalog_ids = {c["id"] for c in catalog} if source != "fallback" else None
     yara_rules, yara_errors = _curated_yara(content_dir, catalog_ids)
     compile_check(yara_rules)  # my rules are checked as they load; forge rules at build time
+    if yara_bundle_path is None and my_dir is not None:  # YARA Forge synced into the data folder wins too
+        from artemis.yara_sync import bundle_path as synced_yara_bundle
+        yara_bundle_path = synced_yara_bundle(Path(my_dir))
     yara_bundle_path = Path(yara_bundle_path) if yara_bundle_path is not None else content_dir / "yara_bundle.json"
     yara_rules += load_yara_bundle(yara_bundle_path)
     if my_dir is not None:

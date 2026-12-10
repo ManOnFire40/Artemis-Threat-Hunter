@@ -239,6 +239,64 @@
         "PRE"
       ],
       "x_mitre_is_subtechnique": false
+    },
+    {
+      "type": "intrusion-set",
+      "id": "intrusion-set--00000001-0000-4000-8000-000000000000",
+      "name": "APT29",
+      "aliases": [
+        "APT29",
+        "Cozy Bear",
+        "NOBELIUM"
+      ],
+      "external_references": [
+        {
+          "source_name": "mitre-attack",
+          "external_id": "G0016",
+          "url": "https://attack.mitre.org/groups/G0016"
+        }
+      ]
+    },
+    {
+      "type": "intrusion-set",
+      "id": "intrusion-set--00000002-0000-4000-8000-000000000000",
+      "name": "Old Group",
+      "x_mitre_deprecated": true,
+      "external_references": [
+        {
+          "source_name": "mitre-attack",
+          "external_id": "G9999",
+          "url": "https://attack.mitre.org/groups/G9999"
+        }
+      ]
+    },
+    {
+      "type": "relationship",
+      "id": "relationship--00000001-0000-4000-8000-000000000000",
+      "relationship_type": "uses",
+      "source_ref": "intrusion-set--00000001-0000-4000-8000-000000000000",
+      "target_ref": "attack-pattern--00000002-0000-4000-8000-000000000000"
+    },
+    {
+      "type": "relationship",
+      "id": "relationship--00000002-0000-4000-8000-000000000000",
+      "relationship_type": "uses",
+      "source_ref": "intrusion-set--00000001-0000-4000-8000-000000000000",
+      "target_ref": "attack-pattern--00000003-0000-4000-8000-000000000000"
+    },
+    {
+      "type": "relationship",
+      "id": "relationship--00000003-0000-4000-8000-000000000000",
+      "relationship_type": "uses",
+      "source_ref": "intrusion-set--00000001-0000-4000-8000-000000000000",
+      "target_ref": "attack-pattern--00000004-0000-4000-8000-000000000000"
+    },
+    {
+      "type": "relationship",
+      "id": "relationship--00000004-0000-4000-8000-000000000000",
+      "relationship_type": "uses",
+      "source_ref": "intrusion-set--00000002-0000-4000-8000-000000000000",
+      "target_ref": "attack-pattern--00000002-0000-4000-8000-000000000000"
     }
   ]
 }

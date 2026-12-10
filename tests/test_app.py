@@ -406,7 +406,7 @@ def test_api_preview_sigma(mine_api):
     res = mine_api.preview_sigma(SG, None, "splunk_spl")
     assert res["errors"] == [] and "api-sigma-marker" in res["query"] and res["unavailable_reason"] is None
     assert res["conversion"]["splunk_spl"] == {"ok": True, "reason": None}
-    assert res["conversion"]["kedr_8_0"]["ok"] is False and len(res["conversion"]) == 12
+    assert res["conversion"]["kedr_8_0"]["ok"] is False and len(res["conversion"]) == 17
     bad = mine_api.preview_sigma("title: [unclosed\n", None, "splunk_spl")
     assert bad["errors"] and bad["errors"][0].startswith("line ") and bad["query"] is None
     skip = mine_api.preview_sigma(SG.replace("process_creation", "nope_category"), ["T1105"], "splunk_spl")
@@ -423,7 +423,7 @@ def test_api_list_and_get_rules(mine_api):
     assert res["total"] > 50 and len(res["items"]) == 5 and all(r["source"] == "generated" for r in res["items"])
     key = res["items"][0]["key"]
     full = mine_api.get_rule("sigma", key)["rule"]
-    assert full["text"] and len(full["conversion"]) == 12
+    assert full["text"] and len(full["conversion"]) == 17
     assert "error" in mine_api.get_rule("sigma", "nope")
     assert "error" in mine_api.list_rules("nope")
     assert "error" in mine_api.list_rules("sigma", "", {"level": "high"})
@@ -960,11 +960,18 @@ def test_settings_round_trip(tmp_path):
 def test_save_setting_rejects_bad_input(tmp_path):
     api = Api(dialog=lambda k, n: None, data_dir=tmp_path)
     for key, value in (("zoom", 2.0), ("zoom", 0.5), ("zoom", "1.2"), ("zoom", True), ("zoom", float("nan")),
-                       ("theme", "light"), (None, 1)):
+                       ("theme", "pink"), ("theme", 1), ("colour", "light"), (None, 1)):
         res = api.save_setting(key, value)
         assert "error" in res, (key, value)
     assert load_settings(tmp_path) == {}
     assert "error" in Api(dialog=lambda k, n: None).save_setting("zoom", 1.0)   # no data dir
+
+
+def test_theme_setting_round_trip(tmp_path):
+    api = Api(dialog=lambda k, n: None, data_dir=tmp_path)
+    for theme in ("light", "terminal", "navy", "contrast", "dark"):
+        assert api.save_setting("theme", theme) == {"ok": True}
+        assert load_settings(tmp_path)["theme"] == theme
 
 
 def test_view_setting_round_trip_and_rejects_bad_values(tmp_path):
@@ -1223,7 +1230,7 @@ def test_api_get_technique_sigma_lists_rules_for_the_section(mine_api):
     assert rules[0]["source"] == "mine" and rules[0]["rule_id"] == saved["saved"]
     assert rules[0]["text"] == SG.replace("\n", "\r\n")      # byte-exact, CRLF kept
     assert {"generated"} <= {r["source"] for r in rules}
-    assert all(len(r["conversion"]) == 12 for r in rules)
+    assert all(len(r["conversion"]) == 17 for r in rules)
     assert mine_api.get_technique_sigma("T9999") == []
     assert "error" in Api(dialog=lambda k, n: None).get_technique_sigma(None)
 

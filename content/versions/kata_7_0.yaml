@@ -47,6 +47,9 @@ fields:
   injection.dll_name: InjectedDllName
   console.input: InteractiveInputText
   script.content: ObjectContent
+  # KATA 7.1 event search criteria (249034): MD5 / SHA256 of the file; no SHA1 criterion.
+  hash.md5: MD5
+  hash.sha256: SHA256
 sources:
   - https://support.kaspersky.com/KATA/7.0/en-US/249034.htm
 notes: Field list read from 7.0 criteria page (identical to 7.1). Dialect defaulted to kata7 (not verified from a 7.0 source-code example). Only file_change EventType is confirmed (7.1 docs); the rest are unverified.

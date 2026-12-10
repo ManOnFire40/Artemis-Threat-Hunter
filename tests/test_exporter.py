@@ -1,3 +1,4 @@
+import re
 import subprocess
 import sys
 
@@ -9,7 +10,7 @@ def test_export_inlines_payload(tmp_path):
     export_html({"app": {"name": "Artemis Threat Hunter"}, "x": "</script>"}, out)
     html = out.read_text(encoding="utf-8")
     assert "Artemis Threat Hunter" in html and "<\\/script>" in html
-    assert "<link" not in html and 'src="' not in html   # fully inlined, offline
+    assert "<link" not in html and not re.search(r'src="(?!data:)', html)   # fully inlined, offline
 
 
 def test_cli_export(tmp_path):
@@ -118,7 +119,8 @@ def test_export_ui_has_yara_section(tmp_path):
     for text in ("YARA", "Add YARA", "pill-yara-curated", "pill-yara-forge", "pill-yara-mine",
                  "Run with: KATA YARA scan task · yara CLI · Velociraptor · THOR",
                  "YARA doesn't apply: this technique leaves no file or memory artifact to match",
-                 "No YARA rules yet", "Has YARA", "Export my hunts", "Import hunts…", "Open data folder"):
+                 "No YARA rules yet", "Has YARA", "Export my hunts to a file", "Import hunts from a file\\u2026", "Open data folder",
+                 "Import, export and share hunts", "SIEM and EDR connections", "Sigma and YARA rules"):
         assert text in html, text
 
 
@@ -335,7 +337,7 @@ def test_export_ui_has_sigma_section_and_editor(tmp_path):
                  "pill-sigma-mine", "Download .yml", "Rule text not included in this export",
                  "Pick at least one technique", "Replace", "Keep both", "sigma-strip",
                  "get_technique_sigma", "save_sigma", "preview_sigma", "delete_sigma", "get_sigma",
-                 "rules_embedded", "sigma_empty", "sigma_reasons", "Try a Sigma folder (this session only)"):
+                 "rules_embedded", "sigma_empty", "sigma_reasons", "Preview a Sigma folder (this session only)"):
         assert text in html, text
     assert "Import Sigma folder" not in html          # the session import was renamed
     assert 'id="sigma-editor"' in html
@@ -358,7 +360,8 @@ def test_export_ui_zip_writer_is_stored_only(tmp_path):
     # A stored-only (method 0) zip writer with CRC-32, local headers and a central directory; no library.
     for text in ("0x04034b50", "0x02014b50", "0x06054b50", "0xEDB88320"):
         assert text in html, text
-    assert "JSZip" not in html and "pako" not in html
+    code = re.sub(r"data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]+", "", html)  # base64 images can spell anything
+    assert "JSZip" not in code and "pako" not in code
 
 
 def test_cli_export_rules_rows_have_unique_keys(tmp_path, monkeypatch):
@@ -373,7 +376,7 @@ def test_cli_export_rules_rows_have_unique_keys(tmp_path, monkeypatch):
 
 def test_export_ui_has_bulk_import_window(tmp_path):
     html = _ui_html(tmp_path)
-    for text in ('id="import-window"', "Import…", "Spreadsheet", "Folder", "Paste many", "Artemis files",
+    for text in ('id="import-window"', "Bulk import hunts and rules\\u2026", "Spreadsheet", "Folder", "Paste many", "Artemis files",
                  "Download template", "bulk_parse", "bulk_apply", "bulk_progress", "save_template",
                  "import-report.txt", "Save report", "This can take a while for large imports",
                  "Keep both", "Replace", "Skip", "Apply to all duplicates", "Assign technique",

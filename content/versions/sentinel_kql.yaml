@@ -1,0 +1,96 @@
+id: sentinel_kql
+label: "Microsoft Sentinel (KQL)"
+order: 6
+group: siem
+dialect: kusto
+status: docs-only
+supported: true
+unsupported_message: null
+# Microsoft Sentinel Logs on the ASIM (Advanced Security Information Model) built-in unifying parsers, so the
+# query works whatever source feeds the workspace (Sysmon, Defender for Endpoint, other EDRs), plus the
+# SecurityEvent table for Windows Security event ids.
+query_template: >-
+  {event_filter} | where {conditions}
+event_filters:
+  process_start: '_Im_ProcessCreate'
+  file_change: '_Im_FileEvent | where EventType in~ ("FileCreated", "FileModified", "FileRenamed")'
+  registry: '_Im_RegistryEvent'
+  network: '_Im_NetworkSession'
+  dns: '_Im_Dns'
+  winlog: 'SecurityEvent'
+  pipe: null
+  process_access: null
+  injection: null
+  wmi: null
+  console_input: null
+  script_scan: null
+event_types: {}
+fields:
+  host.name: DvcHostname
+  user.name: ActorUsername
+  process.image: ActingProcessName
+  actor.image: ActingProcessName
+  process.command_line: ActingProcessCommandLine
+  file.name: TargetFileName
+  file.path: TargetFilePath
+  file.full_name: TargetFilePath
+  hash.md5: TargetFileMD5
+  hash.sha1: TargetFileSHA1
+  hash.sha256: TargetFileSHA256
+  registry.key: RegistryKey
+  registry.value_name: RegistryValue
+  registry.value: RegistryValueData
+  net.remote_ip: DstIpAddr
+  net.remote_port: DstPortNumber
+  net.remote_host: DstHostname
+  dns.query: DnsQuery
+  winlog.event_id: EventID
+  winlog.target_user: TargetUserName
+  winlog.subject_user: SubjectUserName
+  winlog.logon_type: LogonType
+  winlog.service_name: ServiceName
+  winlog.ticket_encryption: TicketEncryptionType
+  winlog.status: Status
+  winlog.sub_status: SubStatus
+  winlog.channel: Channel
+field_overrides:
+  # ASIM process create: the new process is Target*, the process that started it is Acting*.
+  process_start:
+    user.name: TargetUsername
+    process.name: TargetProcessFilename
+    process.image: TargetProcessName
+    actor.image: TargetProcessName
+    process.command_line: TargetProcessCommandLine
+    parent.image: ActingProcessName
+    parent.command_line: ActingProcessCommandLine
+    hash.md5: TargetProcessMD5
+    hash.sha1: TargetProcessSHA1
+    hash.sha256: TargetProcessSHA256
+  network:
+    host.name: SrcHostname
+    user.name: SrcUsername
+    process.image: SrcProcessName
+    actor.image: SrcProcessName
+    process.command_line: null
+  dns:
+    host.name: SrcHostname
+    user.name: SrcUsername
+    process.image: SrcProcessName
+    actor.image: SrcProcessName
+    process.command_line: null
+  winlog:
+    host.name: Computer
+caveats:
+  - "KQL for Microsoft Sentinel (Logs) on the built-in ASIM parsers (_Im_ProcessCreate, _Im_FileEvent, _Im_RegistryEvent, _Im_NetworkSession, _Im_Dns): any source normalized to ASIM is searched. Windows Security events come from the SecurityEvent table (Windows Security Events connector)."
+  - "Matches are case-insensitive (=~, contains, startswith, endswith) and values are verbatim strings (@\"...\"). Add a time filter (| where TimeGenerated > ago(1d)) or set the time range in the Logs page."
+sources:
+  - https://learn.microsoft.com/azure/sentinel/normalization-schema-process-event
+  - https://learn.microsoft.com/azure/sentinel/normalization-schema-file-event
+  - https://learn.microsoft.com/azure/sentinel/normalization-schema-registry-event
+  - https://learn.microsoft.com/azure/sentinel/normalization-schema-network
+  - https://learn.microsoft.com/azure/sentinel/normalization-schema-dns
+  - https://learn.microsoft.com/azure/azure-monitor/reference/tables/securityevent
+notes:
+  - "CONFIRMED (ASIM process schema): TargetProcessName (full path), TargetProcessFilename, TargetProcessCommandLine, TargetUsername, ActingProcessName, ActingProcessCommandLine, DvcHostname."
+  - "UNVERIFIED: SrcProcessName / SrcHostname / SrcUsername on every network session and DNS source (optional ASIM fields that some parsers leave empty)."
+  - "Not mapped on purpose: pipe, process_access, injection, wmi, script_scan and console_input (no ASIM schema), process.name outside process creation (ActingProcessFilename is not in every schema), registry.path."

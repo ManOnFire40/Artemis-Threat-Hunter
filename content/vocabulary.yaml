@@ -53,3 +53,7 @@ fields:
   - winlog.status
   - winlog.sub_status
   - winlog.channel
+  # hash.*: hash of the event's file: the started image on process_start, the written file on file_change (IOC hunting).
+  - hash.md5
+  - hash.sha1
+  - hash.sha256

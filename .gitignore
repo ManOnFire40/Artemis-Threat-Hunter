@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Build output (build_windows.bat)
+build/
+dist/
+*.spec
+
+# Generated at build time
+content/attack_catalog.json
+content/sigma_bundle.json
+content/sigma_bundle_skipped.json
+content/yara_bundle.json
+
+# Downloads used by the build
+sigma-master.zip
+yara-forge-rules-core.zip
+enterprise-attack.json

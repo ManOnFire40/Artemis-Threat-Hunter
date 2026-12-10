@@ -1,0 +1,1 @@
+{"indices":["x"],"fields":{"process":{"object":{}},"process.executable":{"keyword":{}},"process.command_line":{"wildcard":{}},"process.parent.executable":{"keyword":{}},"event.code":{"keyword":{}},"host.name":{"keyword":{}},"user.name":{"keyword":{}},"registry.path":{"keyword":{}},"dns.question.name":{"keyword":{}},"_id":{"_id":{}}}}

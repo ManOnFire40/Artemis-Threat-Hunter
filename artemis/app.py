@@ -6,6 +6,7 @@ import json
 import math
 import os
 import re
+import secrets
 import sys
 import tempfile
 import threading
@@ -18,10 +19,29 @@ from artemis.bundle import (APP_NAME, build_payload, load_taxonomy, override_dir
                             resource_path)
 from artemis.compiler import compile_card
 from artemis.exporter import render_html
+from artemis import ioc as iocmod
+from artemis import sigma_check
+from artemis import campaigns as campmod
+from artemis import sigma_sync
+from artemis import yara_sync
+from artemis import gaps as gapsmod
+from artemis import hypothesis as hypmod
+from artemis import packs as packmod
+from artemis import cases as casemod
+from artemis import actors as actormod
+from artemis import gib as gibmod
+from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
 from artemis.mysigma import DuplicateError, _atomic_write_bytes, _file_stem as _safe_stem, delete_sigma, export_sigma_entries, get_sigma, \
     save_sigma
+from artemis import siem
+from artemis.siem import elastic as siem_elastic
+from artemis.siem import inventory as siem_inventory
+from artemis.siem import live as siem_live
+from artemis.siem import profile as siem_profile
+from artemis.siem import qradar as siem_qradar
+from artemis.siem import splunk as siem_splunk
 from artemis.sigma import convert_text, import_sigma_folder
 from artemis.sigma_rules import parse_sigma, techniques_from_tags, text_rule_id
 from artemis.store import KINDS, NO_CONVERSION
@@ -70,6 +90,12 @@ class Api:
             _settle_heap()
         self._bulk_state = None  # the current/last bulk import: see bulk_apply / bulk_progress
         self._bulk_lock = threading.Lock()
+        self._live = {}  # platform -> siem_live.Connection: in memory for this session only, tokens included
+        self._export_plans = {}  # plan id -> the export shown to the analyst, created only on confirmation
+        self._live_opener = None  # tests: a fake urlopen for the live connections
+        self._gib = None  # Group-IB TI connection: in memory for this session only, API key included
+        self._actor_pending = None  # actors pulled or read, shown for review before they are saved
+        self._pack = None  # the hunt pack opened for import (its document), until installed or replaced
 
     def _bind(self, window):
         self._window = window
@@ -106,9 +132,7 @@ class Api:
 
     def get_cards(self, target_id: str, technique_id: str) -> "list[dict] | dict":
         try:
-            if self._store is None:
-                self._store = build_payload(resource_path("content"), override_dir())[1]
-            return self._store.get_cards(target_id, technique_id)
+            return self._card_store().get_cards(target_id, technique_id)
         except Exception as exc:  # non-list result: the UI shows "Couldn't load queries"
             return {"error": str(exc)}
 
@@ -159,7 +183,7 @@ class Api:
 
     def get_technique_sigma(self, technique_id: str) -> "list[dict] | dict":
         """Sigma rules filed under a technique for its Sigma section (CardStore.sigma): mine, then SigmaHQ,
-        then generated; each with text, conversion for all 12 targets, mapping and the rest."""
+        then generated; each with text, conversion for every target, mapping and the rest."""
         try:
             if not isinstance(technique_id, str) or not technique_id:
                 raise ValueError("technique_id is required")
@@ -229,7 +253,7 @@ class Api:
         try:
             content = resource_path("content")
             # The same targets build_payload uses, overrides beside the exe included, so preview == saved card.
-            versions = {v.id: v for v in load_versions(content, override_dir())}
+            versions = {v.id: v for v in load_versions(content, override_dir(), profiles=self._profiles())}
             if target_id not in versions:
                 raise ValueError(f"unknown target {target_id!r}")
             vocab, kinds = load_vocabulary(content)
@@ -397,7 +421,7 @@ class Api:
                                            or not all(isinstance(t, str) for t in techniques)):
                 raise ValueError("techniques must be a list of technique ids")
             content = resource_path("content")
-            versions = load_versions(content, override_dir())
+            versions = load_versions(content, override_dir(), profiles=self._profiles())
             if target_id not in {v.id for v in versions}:
                 raise ValueError(f"unknown target {target_id!r}")
             rule, errors = parse_sigma(text, "Untitled")
@@ -759,7 +783,8 @@ class Api:
 
     def save_setting(self, key: str, value) -> dict:
         """Remember one UI setting in settings.json in the data dir. Only known keys with valid
-        values are stored (zoom: a number from 0.8 to 1.5; view: "platform", "sigma" or "yara"); other keys in the file are kept."""
+        values are stored (zoom: a number from 0.8 to 1.5; view: "platform", "sigma" or "yara"; theme: one of
+        THEMES); other keys in the file are kept."""
         try:
             if self._data_dir is None:
                 raise ValueError("settings storage is not available")
@@ -771,6 +796,976 @@ class Api:
             current[key] = value
             save_settings(self._data_dir, current)
             return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Sigma lint and sample-log test
+
+    def sigma_lint(self, text: str) -> dict:
+        """Errors, warnings and hints for a Sigma rule text, each with its line."""
+        try:
+            return {"issues": sigma_check.lint(text)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def sigma_test(self, text: str, samples: list | None = None) -> dict:
+        """Run a Sigma rule over sample logs: pasted `samples` ([{"name", "text"}]) or files chosen in a dialog
+        (Windows event XML, JSON / JSON lines, or .evtx read through wevtutil)."""
+        try:
+            if samples is None:
+                paths = self._ask_many("open_many")
+                if not paths:
+                    return {"cancelled": True}
+                samples = []
+                for path in paths:
+                    p = Path(path)
+                    if p.stat().st_size > 200 * 1024 * 1024:
+                        raise ValueError(f"{p.name} is larger than 200 MB")
+                    body = sigma_check.evtx_to_xml(str(p)) if p.suffix.lower() == ".evtx" else \
+                        p.read_text(encoding="utf-8-sig", errors="replace")
+                    samples.append({"name": p.name, "text": body})
+            events, names = [], []
+            for s in samples:
+                if not isinstance(s, dict) or not isinstance(s.get("text"), str):
+                    raise ValueError("each sample needs a name and its text")
+                name = str(s.get("name") or "pasted events")
+                events += sigma_check.load_events(name, s["text"])
+                names.append(name)
+                if len(events) >= sigma_check.MAX_EVENTS:
+                    events = events[:sigma_check.MAX_EVENTS]
+                    break
+            res = sigma_check.test_rule(text, events)
+            res["files"] = names
+            return res
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Hunt campaigns
+
+    def _card_store(self):
+        """The card store; built on first use, with the data folder (your hunts and Connect SIEM environments)."""
+        if self._store is None:
+            self._store = build_payload(resource_path("content"), override_dir(), sigma=self._sigma,
+                                        my_dir=self._data_dir)[1]
+        return self._store
+
+    # ------------------------------------------------------------ Cases: notes, evidence and the hunt report
+
+    def _case(self, fn, *args) -> dict:
+        try:
+            return {"case": fn(self._need_data(), *args), "tags": casemod.TAG_LABELS}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def case_list(self) -> dict:
+        try:
+            cases, errors = casemod.list_all(self._data_dir)
+            return {"cases": cases, "errors": errors}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def case_get(self, case_id: str) -> dict:
+        return self._case(casemod.load, case_id)
+
+    def case_save(self, case: dict) -> dict:
+        return self._case(casemod.save, case)
+
+    def case_delete(self, case_id: str) -> dict:
+        try:
+            casemod.delete(self._need_data(), case_id)
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def case_note(self, case_id: str, text: str, at: str | None = None) -> dict:
+        return self._case(casemod.add_note, case_id, text, at)
+
+    def case_add_hits(self, case_id: str, run: dict) -> dict:
+        """Save Run result rows to a case as evidence (each row not reviewed yet)."""
+        return self._case(casemod.add_hits, case_id, run)
+
+    def case_add_evidence(self, case_id: str, text: str, note: str = "", tag: str = "unreviewed") -> dict:
+        return self._case(casemod.add_evidence, case_id, text, note, tag)
+
+    def case_tag(self, case_id: str, evidence_id: str, tag: str | None = None, note: str | None = None) -> dict:
+        return self._case(casemod.tag, case_id, evidence_id, tag, note)
+
+    def case_remove(self, case_id: str, kind: str, entry_id: str) -> dict:
+        return self._case(casemod.remove, case_id, kind, entry_id)
+
+    def case_report(self, case_id: str, fmt: str = "md", include_false_positives: bool = True) -> dict:
+        """Save the case as a hunt report: Markdown (fmt "md") or PDF (fmt "pdf")."""
+        try:
+            if fmt not in ("md", "pdf"):
+                raise ValueError("fmt must be md or pdf")
+            case = casemod.load(self._need_data(), case_id)
+            slug = re.sub(r"[^a-z0-9]+", "-", case["name"].lower()).strip("-")[:60] or "case"
+            name = f"hunt-report-{slug}.{fmt}"
+            if fmt == "md":
+                return self.save_text(name, casemod.markdown(case, bool(include_false_positives)))
+            data = casemod.pdf(case, bool(include_false_positives))
+            path = self._ask("save", name)
+            if path is None:
+                return {"cancelled": True}
+            _atomic_write_bytes(Path(path), data)
+            return {"path": str(path)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Threat actor profiles and Group-IB TI
+
+    def _actor_profiles(self) -> list[dict]:
+        content = resource_path("content")
+        return actormod.all_profiles(content, self._data_dir, load_groups(content))
+
+    def _technique_names(self) -> dict:
+        names = dict(actormod.load_builtin(resource_path("content"))[1])
+        try:
+            for t in self._card_store().technique_list():
+                names[t["id"]] = {"name": t["name"], "tactics": t.get("tactics") or []}
+        except Exception:
+            pass
+        return names
+
+    def actors_list(self, target_id: str | None = None) -> dict:
+        """Every profile (built-in, ATT&CK catalog, imported) with how many of its techniques are huntable on
+        `target_id`, plus the state of the Group-IB connection (never the key)."""
+        try:
+            cov = set(self._card_store().coverage(target_id)) if target_id else None
+            profiles = self._actor_profiles()
+            imported = {}
+            for p in profiles:
+                if p["source"] != "mitre":
+                    imported[p["source"]] = imported.get(p["source"], 0) + 1
+            return {"actors": [actormod.summary(p, cov) for p in profiles],
+                    "builtin_source": actormod.load_builtin(resource_path("content"))[2],
+                    "imported": imported, "gib": self._gib_state()}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def actor_get(self, actor_id: str, target_id: str | None = None) -> dict:
+        try:
+            p = next((x for x in self._actor_profiles() if x["id"] == actor_id), None)
+            if p is None:
+                raise ValueError("unknown threat actor")
+            cov = self._card_store().coverage(target_id) if target_id else {}
+            names = self._technique_names()
+            techs = []
+            for t in p["techniques"]:
+                n = names.get(t) or names.get(t.split(".")[0]) or {}
+                c = cov.get(t) or {}
+                techs.append({"id": t, "name": n.get("name") or t, "tactics": n.get("tactics") or [],
+                              "queries": sum(c.values()) if c else 0})
+            return {**p, "techniques": techs, "huntable": sum(1 for t in techs if t["queries"])}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _gib_state(self) -> dict:
+        g = self._gib
+        return {"connected": g is not None, "url": g.url if g else "", "user": g.username if g else "",
+                "default_url": gibmod.DEFAULT_URL}
+
+    def gib_connect(self, username: str, api_key: str, url: str | None = None, verify: bool = True) -> dict:
+        """Check the credentials with one read call and keep the connection for this session (memory only)."""
+        try:
+            conn = gibmod.Connection(username, api_key, url or gibmod.DEFAULT_URL, verify=bool(verify),
+                                     opener=getattr(self, "_live_opener", None))
+            conn.test()
+            self._gib = conn
+            return self._gib_state()
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def gib_disconnect(self) -> dict:
+        self._gib = None
+        return self._gib_state()
+
+    def _actor_preview(self, res: dict, source: str) -> dict:
+        have = {n.lower() for p in self._actor_profiles() for n in [p["name"]] + p["aliases"]}
+        self._actor_pending = {"source": source, "actors": res["actors"]}
+        return {"source": source, "threats": res["threats"], "links": res["links"], "errors": res["errors"],
+                "actors": [{"id": a["id"], "name": a["name"], "aliases": a["aliases"][:6], "kind": a.get("kind", ""),
+                            "origin": a["origin"], "techniques": len(a["techniques"]),
+                            "known": any(n.lower() in have for n in [a["name"]] + a["aliases"])}
+                           for a in res["actors"]]}
+
+    def gib_pull(self, kinds: list | None = None, with_threats: bool = True) -> dict:
+        """Read actors (and the TTPs of their threat reports) from Group-IB TI. Nothing is saved yet."""
+        try:
+            if self._gib is None:
+                return {"error": "connect to Group-IB Threat Intelligence first", "need": "gib"}
+            res = self._gib.pull(tuple(kinds or ("apt", "hi")), bool(with_threats))
+            if not res["actors"]:
+                raise ValueError("Group-IB returned no threat actor (check the licence covers the threat actor feeds)")
+            return self._actor_preview(res, "group-ib")
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def actors_import_files(self) -> dict:
+        """Read actor or threat report JSON saved from Group-IB TI (portal or API). Nothing is saved yet."""
+        try:
+            paths = self._ask_many("open_many")
+            if not paths:
+                return {"cancelled": True}
+            texts = []
+            for p in paths:
+                if Path(p).stat().st_size > 100 * 1024 * 1024:
+                    raise ValueError(f"{Path(p).name} is larger than 100 MB")
+                texts.append(Path(p).read_text(encoding="utf-8", errors="replace"))
+            res = gibmod.parse_export(texts)
+            if not res["actors"]:
+                raise ValueError("no threat actor found in " + ", ".join(Path(p).name for p in paths))
+            return self._actor_preview(res, "group-ib")
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def actors_install(self, actor_ids: list | None = None) -> dict:
+        """Save the reviewed actors (all, or the chosen ids) in the data folder."""
+        try:
+            pend = self._actor_pending
+            if not pend:
+                raise ValueError("pull or import actors first")
+            want = None if actor_ids is None else set(actor_ids)
+            chosen = [a for a in pend["actors"] if want is None or a["id"] in want]
+            if not chosen:
+                raise ValueError("choose at least one actor")
+            n = actormod.save_imported(self._need_data(), pend["source"], chosen)
+            self._actor_pending = None
+            return {"installed": n, "source": pend["source"]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def actors_forget(self, source: str) -> dict:
+        try:
+            actormod.forget(self._need_data(), source)
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Team sharing (hunt packs)
+
+    def pack_contents(self) -> dict:
+        """What the data folder can share, per section, for the export picker."""
+        try:
+            return {"sections": packmod.contents(self._need_data()), "labels": packmod.SECTION_LABELS}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def pack_export(self, meta: dict | None, selection: dict | None, options: dict | None = None) -> dict:
+        try:
+            opts = options if isinstance(options, dict) else {}
+            if selection is not None and not isinstance(selection, dict):
+                raise ValueError("selection must be a mapping of section to keys")
+            doc, counts = packmod.build(self._need_data(), meta if isinstance(meta, dict) else {}, selection,
+                                        keep_addresses=bool(opts.get("keep_addresses")),
+                                        keep_progress=bool(opts.get("keep_progress")))
+            slug = re.sub(r"[^a-z0-9]+", "-", doc["pack"]["name"].lower()).strip("-")[:60] or "hunt-pack"
+            path = self._ask("save", f"{slug}.artemis-pack.yaml")
+            if path is None:
+                return {"cancelled": True}
+            _atomic_write(Path(path), packmod.dump(doc))
+            return {"path": str(path), "counts": counts}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def pack_open(self, text: str | None = None) -> dict:
+        """Read a pack (from the file dialog, or text) and preview it; pack_install installs from it."""
+        try:
+            data = self._need_data()
+            if text is None:
+                path = self._ask("open")
+                if path is None:
+                    return {"cancelled": True}
+                p = Path(path)
+                if p.stat().st_size > packmod.MAX_BYTES:
+                    raise ValueError("the file is larger than 50 MB")
+                text, name = p.read_text(encoding="utf-8"), p.name
+            else:
+                if not isinstance(text, str):
+                    raise ValueError("expected the pack's text")
+                name = "pasted pack"
+            doc = packmod.parse(text)
+            self._pack = doc
+            return {"file": name, **packmod.preview(data, doc)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def pack_install(self, selection: dict | None, on_duplicate: str) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            if self._pack is None:
+                raise ValueError("open a hunt pack first")
+            if selection is not None and not isinstance(selection, dict):
+                raise ValueError("selection must be a mapping of section to keys")
+            res = packmod.install(self._need_data(), self._pack, selection, on_duplicate)
+            self._pack = None
+            return {"payload": self._rebuild()[0], **res}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_list(self) -> dict:
+        try:
+            items, errors = campmod.list_all(self._data_dir)
+            return {"campaigns": items, "errors": errors, "groups": len(load_groups(resource_path("content")))}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_get(self, campaign_id: str) -> dict:
+        try:
+            camp = campmod.load(self._need_data(), campaign_id)
+            camp["progress"] = campmod.progress(camp)
+            return {"campaign": camp}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_save(self, campaign: dict) -> dict:
+        """Create (no id) or update a campaign: name, actor, reference, description and its technique ids."""
+        try:
+            camp = campmod.save(self._need_data(), campaign)
+            camp["progress"] = campmod.progress(camp)
+            return {"campaign": camp}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_delete(self, campaign_id: str) -> dict:
+        try:
+            campmod.delete(self._need_data(), campaign_id)
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_set_status(self, campaign_id: str, technique_id: str, status: str, note: str | None = None,
+                            target_id: str | None = None) -> dict:
+        """Record a technique's hunt: status (todo, clean, findings, skipped), a note and the platform used."""
+        try:
+            camp = campmod.set_status(self._need_data(), campaign_id, technique_id, status, note, target_id)
+            camp["progress"] = campmod.progress(camp)
+            return {"campaign": camp}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_parse(self, text: str) -> dict:
+        """Technique ids named in pasted text (a report, a list), with their names; unknown ids separately."""
+        try:
+            store = self._card_store()
+            ids, unknown = campmod.techniques_in_text(text, store.catalog_ids)
+            return {"techniques": [{"id": t, "name": store.names.get(t, t)} for t in ids], "unknown": unknown}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_groups(self) -> dict:
+        """ATT&CK groups (id, name, aliases, technique ids) from the bundled catalog, to start a campaign from."""
+        try:
+            return {"groups": [{"id": p["id"], "name": p["name"], "aliases": p["aliases"], "techniques": p["techniques"]}
+                               for p in self._actor_profiles() if p["techniques"]]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def campaign_report(self, campaign_id: str, target_id: str) -> dict:
+        """Save the campaign as a Markdown hunt sheet with every query for `target_id`."""
+        try:
+            camp = campmod.load(self._need_data(), campaign_id)
+            store = self._card_store()
+            label = next((v.label for v in self._versions() if v.id == target_id), target_id)
+            cards = {t["id"]: store.get_cards(target_id, t["id"]) for t in camp["techniques"]}
+            text = campmod.report(camp, store.names, cards, label)
+            return self.save_text(re.sub(r"[^A-Za-z0-9_.-]+", "_", camp["name"]).strip("_") + ".md", text)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Sigma repository sync
+
+    def sync_sources(self) -> dict:
+        """SigmaHQ and the repositories synced before, with their last sync time and rule count."""
+        try:
+            return {"sources": sigma_sync.list_sources(self._data_dir)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def sync_choose_folder(self) -> dict:
+        try:
+            path = self._ask("folder")
+            return {"cancelled": True} if path is None else {"path": str(path)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def sync_check(self, source: dict, token: str | None = None) -> dict:
+        """Download (or read) the source and compare it with the last sync. Nothing is installed yet. The token,
+        for a private repository, is used for this download only: it is not stored or returned."""
+        try:
+            data = self._need_data()
+            if isinstance(source, dict) and source.get("id") == "sigmahq":
+                src = dict(sigma_sync.SIGMAHQ)
+            else:
+                src = sigma_sync.normalize_source(source)
+            if src["kind"] == "folder":
+                files = sigma_sync.rules_from_folder(src["url"], src["subdir"])
+            else:
+                url, headers = sigma_sync.archive_request(src, token)
+                files = sigma_sync.rules_from_zip(sigma_sync.download(url, headers), src["subdir"])
+            current = sigma_sync.index_rules(files)
+            if not current:
+                raise sigma_sync.SyncError("no Sigma rule found" + (f" under {src['subdir']}/" if src["subdir"] else ""))
+            state = sigma_sync.load_state(data, src["id"])
+            previous = state.get("rules")
+            first = previous is None
+            if first and src["id"] == "sigmahq":
+                previous = sigma_sync.bundled_sigmahq_state(resource_path("content") / "sigma_bundle.json")
+            d = sigma_sync.diff(previous or {}, current)
+            self._sync_pending = {"source": src, "rules": current}
+            return {"source": src, "diff": d, "total": len(current), "first": first,
+                    "synced": state.get("synced")}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def sync_apply(self, source_id: str, remove_deleted: bool = False) -> dict:
+        """Install the rules of the last check of `source_id` (see sigma_sync's module doc)."""
+        try:
+            if busy := self._import_busy():
+                return busy
+            data = self._need_data()
+            pending = getattr(self, "_sync_pending", None)
+            if not pending or pending["source"]["id"] != source_id:
+                raise ValueError("check the source for updates first")
+            src, rules = pending["source"], pending["rules"]
+            previous = sigma_sync.load_state(data, src["id"]).get("rules") or {}
+            result = {"installed": 0, "skipped": [], "removed": 0}
+            recorded = dict(rules)  # what the next check compares against
+            if src["id"] == "sigmahq":
+                result.update(self._install_sigmahq(data, rules))
+            else:
+                d = sigma_sync.diff(previous, rules)
+                todo = {x["key"] for x in d["new"] + d["changed"]}
+                my = data / "my-sigma"
+                # What sync itself installed, by hash: a stored rule that matches none of these is the analyst's.
+                installed_by_sync = {**sigma_sync.synced_hashes(data, src["id"]),
+                                     **{k: (v or {}).get("hash") for k, v in previous.items()}}
+                for key, r in rules.items():
+                    if key not in todo:
+                        continue
+                    try:
+                        rid = self._sync_rule_id(src, key)
+                        have = get_sigma(my, rid)
+                        if have is not None:
+                            if key not in installed_by_sync:
+                                raise ValueError("you already have your own rule with this id; it was not replaced")
+                            if sigma_sync.text_hash(have.get("text") or "") != installed_by_sync[key]:
+                                raise ValueError("you edited this rule in Artemis; it was not replaced (delete "
+                                                 "your copy to take the repository's version)")
+                        save_sigma(my, r["text"], None, rule_id=rid, on_duplicate="replace")
+                        result["installed"] += 1
+                    except Exception as e:
+                        result["skipped"].append([r["path"], str(e)])
+                        # Not installed: keep its previous state (or none), so the next check offers it again.
+                        if key in previous:
+                            recorded[key] = previous[key]
+                        else:
+                            recorded.pop(key, None)
+                if remove_deleted:
+                    shared = sigma_sync.keys_in_other_repos(data, src["id"])
+                    for x in d["removed"]:
+                        if x["key"] in shared:
+                            result.setdefault("kept", []).append(x["key"])  # another repository still has it
+                            continue
+                        if delete_sigma(my, self._sync_rule_id(src, x["key"])):
+                            result["removed"] += 1
+            sigma_sync.save_state(data, src, recorded)
+            self._sync_pending = None
+            result["payload"] = self._rebuild()[0]
+            return result
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    @staticmethod
+    def _sync_rule_id(src: dict, key: str) -> str:
+        return f"{src['id']}:{key[5:]}" if key.startswith("path:") else key
+
+    def _install_sigmahq(self, data: Path, rules: dict) -> dict:
+        """Write the SigmaHQ rules to <data>/sigma-sync/sigmahq/ and convert them into a bundle that replaces the
+        built-in one (the same converter the build uses)."""
+        import shutil
+        from artemis.catalog import load_catalog
+        from artemis.sigma_bundle import build_bundle
+        folder = sigma_sync.sync_dir(data) / "sigmahq"
+        tmp = sigma_sync.sync_dir(data) / "sigmahq.new"
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        for r in rules.values():
+            dest = (tmp / r["path"]).resolve()
+            if tmp.resolve() not in dest.parents:
+                continue  # never write outside the folder
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(r["text"], encoding="utf-8", newline="")
+        content = resource_path("content")
+        techniques, source = load_catalog(content, [], [])
+        catalog_ids = {t["id"] for t in techniques} if source != "fallback" else None
+        bundle = build_bundle([tmp], content / "sigma_taxonomy.yaml", load_vocabulary(content)[0], catalog_ids)
+        _atomic_write(sigma_sync.sync_dir(data) / "sigmahq_bundle.json", json.dumps(bundle, ensure_ascii=False))
+        if folder.exists():
+            shutil.rmtree(folder)
+        tmp.rename(folder)
+        return {"installed": bundle["rule_count"], "skipped": bundle["skipped"][:200]}
+
+    def sync_forget(self, source_id: str) -> dict:
+        """Forget a source. For SigmaHQ this goes back to the rules built into Artemis; rules already stored as
+        your own from a repository are kept."""
+        try:
+            import shutil
+            data = self._need_data()
+            p = sigma_sync._state_path(data, source_id)
+            if p.is_file():
+                p.unlink()
+            if source_id == "sigmahq":
+                for q in (sigma_sync.sync_dir(data) / "sigmahq_bundle.json",):
+                    if q.is_file():
+                        q.unlink()
+                if (sigma_sync.sync_dir(data) / "sigmahq").is_dir():
+                    shutil.rmtree(sigma_sync.sync_dir(data) / "sigmahq")
+            return {"payload": self._rebuild()[0]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ YARA Forge sync
+
+    def yara_sync_info(self) -> dict:
+        """The installed YARA Forge rules (synced package or built-in) and the packages on offer."""
+        try:
+            out = yara_sync.info(self._data_dir)
+            try:
+                b = json.loads((resource_path("content") / "yara_bundle.json").read_text(encoding="utf-8"))
+                out["builtin"] = {"rule_count": b.get("rule_count"), "generated": b.get("generated")}
+            except Exception:
+                out["builtin"] = None
+            return out
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def yara_sync_check(self, package: str = "core") -> dict:
+        """Download the latest YARA Forge package and compare it; nothing is installed yet."""
+        try:
+            data = self._need_data()
+            answer, pending = yara_sync.check(data, package, resource_path("content") / "yara_bundle.json",
+                                              opener=getattr(self, "_yara_sync_opener", None))
+            self._yara_pending = pending
+            return answer
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def yara_sync_apply(self) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            data = self._need_data()
+            pending = getattr(self, "_yara_pending", None)
+            if not pending:
+                raise ValueError("check for updates first")
+            from artemis.catalog import load_catalog
+            content = resource_path("content")
+            techniques, source = load_catalog(content, [], [])
+            catalog_ids = {t["id"] for t in techniques} if source != "fallback" else None
+            result = yara_sync.apply(data, pending, content / "yara_attack_map.yaml", catalog_ids)
+            self._yara_pending = None
+            result["payload"] = self._rebuild()[0]
+            return result
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def yara_sync_forget(self) -> dict:
+        """Go back to the YARA Forge rules built into Artemis."""
+        try:
+            yara_sync.forget(self._need_data())
+            return {"payload": self._rebuild()[0]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ IOC hunting
+
+    # ------------------------------------------------------------ Run and export hunts (live connections)
+
+    def _target(self, target_id: str):
+        for v in self._versions():
+            if v.id == target_id:
+                return v
+        raise ValueError("unknown platform")
+
+    def live_info(self) -> dict:
+        """Which targets can run / export, the connection forms, and the open connections (no secrets)."""
+        try:
+            targets = {}
+            for v in self._versions():
+                run = siem_live.run_platform(v.id, v.dialect)
+                exp = siem_live.export_platform(v.id, v.dialect)
+                targets[v.id] = {"run": run, "export": exp,
+                                 "reason": None if run else siem_live.not_runnable_reason(v.dialect)}
+            return {"platforms": [{"id": k, **info} for k, info in siem_live.PLATFORMS.items()],
+                    "windows": [{"id": k, "label": w[0]} for k, w in siem_live.WINDOWS.items()],
+                    "schedules": [{"id": k, "label": s[0]} for k, s in siem_live.SCHEDULES.items()],
+                    "severities": list(siem_live.SEVERITIES), "limit": siem_live.LIMIT_DEFAULT,
+                    "limit_max": siem_live.LIMIT_MAX, "targets": targets,
+                    "connections": {p: c.describe() for p, c in self._live.items()}}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def live_connect(self, platform: str, options: dict) -> dict:
+        """Open a connection for this session: checked with one read-only call, kept in memory only. The token is
+        never saved or returned."""
+        try:
+            conn = siem_live.Connection(platform, options or {}, opener=self._live_opener)
+            conn.check()
+            self._live[platform] = conn
+            return {"connection": conn.describe()}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def live_disconnect(self, platform: str) -> dict:
+        self._live.pop(platform, None)
+        self._export_plans = {k: v for k, v in self._export_plans.items() if v["platform"] != platform}
+        return {"ok": True}
+
+    def live_run(self, target_id: str, query: str, window: str = "24h", limit: int = 100) -> dict:
+        """Run one hunt query on the connected platform (read-only) and return the rows."""
+        try:
+            v = self._target(target_id)
+            platform = siem_live.run_platform(v.id, v.dialect)
+            if platform is None:
+                raise ValueError(siem_live.not_runnable_reason(v.dialect))
+            conn = self._live.get(platform)
+            if conn is None:
+                return {"error": f"connect to {siem_live.PLATFORMS[platform]['label']} first", "need": platform}
+            return conn.run(query, v.dialect, window, limit)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Hunt hypothesis builder
+
+    def _hypothesis(self, target_id, technique_ids, actor_id):
+        actor = None
+        if actor_id:
+            actor = next((g for g in self._actor_profiles() if g.get("id") == actor_id), None)
+            if actor is None:
+                raise ValueError("unknown threat group")
+        ids = [t.strip().upper() for t in technique_ids or [] if isinstance(t, str) and TECH_ID.fullmatch(t.strip().upper())]
+        return hypmod.build(ids, self._target(target_id), self._card_store(), actor)
+
+    def hypothesis_build(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None) -> dict:
+        """A guided hunt plan: hypothesis, data sources and the platform's queries in order."""
+        try:
+            return self._hypothesis(target_id, technique_ids, actor_id)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def hypothesis_save(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None,
+                        statement: str | None = None) -> dict:
+        """Save the plan as Markdown (with the analyst's edited hypothesis statement)."""
+        try:
+            plan = self._hypothesis(target_id, technique_ids, actor_id)
+            if isinstance(statement, str) and statement.strip():
+                plan["statement"] = statement.strip()
+            slug = re.sub(r"[^a-z0-9]+", "-", plan["title"].lower()).strip("-")[:60] or "hunt-plan"
+            return self.save_text(f"hunt-plan-{slug}.md", hypmod.markdown(plan))
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Detection gap analysis
+
+    def gap_live(self, platform: str) -> dict:
+        """The detections deployed on a connected platform (read-only)."""
+        try:
+            conn = self._live.get(platform)
+            if conn is None:
+                return {"error": f"connect to {siem_live.PLATFORMS.get(platform, {}).get('label', platform)} first",
+                        "need": platform}
+            dets = conn.list_detections()
+            return {"detections": dets, "source": f"{siem_live.PLATFORMS[platform]['label']} ({conn.client.base})"}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def gap_import(self, text: str | None = None) -> dict:
+        """Detections from exported files (a file dialog) or from pasted text."""
+        try:
+            files = []
+            if text is not None:
+                files.append(("pasted text", text))
+            else:
+                paths = self._ask_many("open_many")
+                if not paths:
+                    return {"cancelled": True}
+                for p in paths[:200]:
+                    p = Path(p)
+                    if p.stat().st_size > 50_000_000:
+                        raise ValueError(f"{p.name} is larger than 50 MB")
+                    files.append((p.name, p.read_text(encoding="utf-8", errors="replace")))
+            dets, report = [], []
+            for name, body in files:
+                try:
+                    got = gapsmod.parse_file(name, body)
+                    report.append({"name": name, "count": len(got)})
+                    dets += got
+                except Exception as e:
+                    report.append({"name": name, "count": 0, "error": str(e).splitlines()[0][:200]})
+            if not dets:
+                raise ValueError("no detections found: " + "; ".join(
+                    f"{r['name']}: {r.get('error') or 'nothing recognised'}" for r in report))
+            return {"detections": dets, "files": report,
+                    "source": files[0][0] if len(files) == 1 else f"{len(files)} files"}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def gap_analyze(self, target_id: str, detections: list, include_disabled: bool = False) -> dict:
+        """Deployed detections against the hunt coverage of `target_id`."""
+        try:
+            store = self._card_store()
+            clean = [gapsmod.detection(d.get("name"), [t for t in d.get("techniques") or []
+                                                       if isinstance(t, str) and gapsmod.TECH_RE.fullmatch(t)],
+                                       d.get("enabled", True), d.get("source", ""), d.get("mapped_by", "tagged"),
+                                       d.get("kind", "rule"))
+                     for d in (detections or []) if isinstance(d, dict)]
+            return gapsmod.analyze(clean, store.coverage(target_id), store.technique_list(), bool(include_disabled))
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def gap_report(self, target_id: str, detections: list, include_disabled: bool = False) -> dict:
+        try:
+            res = self.gap_analyze(target_id, detections, include_disabled)
+            if "error" in res:
+                return res
+            label = self._target(target_id).label
+            return self.save_text(f"detection-gaps-{target_id}.md", gapsmod.report(res, label))
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def live_export_plan(self, target_id: str, query: str, options: dict) -> dict:
+        """Everything that would be created, for the analyst to confirm. Nothing is written here."""
+        try:
+            v = self._target(target_id)
+            platform = siem_live.export_platform(v.id, v.dialect)
+            conn = self._live.get(platform) if platform else None
+            pattern = conn.pattern if conn is not None and platform == "elastic" else siem_live.DEFAULT_PATTERN
+            plan = siem_live.export_plan(v.id, v.dialect, query, options or {}, pattern)
+            plan["connected"] = conn is not None
+            if platform == "elastic" and conn is not None and conn.kibana is None:
+                plan["needs_kibana"] = True
+            out = {k: val for k, val in plan.items() if k != "spec"}
+            if not plan["manual"]:
+                pid = secrets.token_hex(8)
+                self._export_plans = {pid: plan}  # only the latest plan shown can be confirmed
+                out["plan_id"] = pid
+                out["preview"] = siem_live.payload(plan["spec"])
+            return out
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def live_export_confirm(self, plan_id: str) -> dict:
+        """Create exactly the plan the analyst confirmed, on the connected platform."""
+        try:
+            plan = self._export_plans.pop(plan_id or "", None)
+            if plan is None:
+                raise ValueError("this export is no longer pending: review it again")
+            conn = self._live.get(plan["platform"])
+            if conn is None:
+                return {"error": f"connect to {siem_live.PLATFORMS[plan['platform']]['label']} first",
+                        "need": plan["platform"]}
+            return conn.export(plan["spec"])
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _versions(self):
+        """Every target the UI shows: bundled, overrides and the saved Connect SIEM environments."""
+        return load_versions(resource_path("content"), override_dir(), profiles=self._profiles())
+
+    def ioc_hunt(self, text: str, target_id: str) -> dict:
+        """Indicators found in `text` and the hunting queries for them on `target_id`, plus how many of those
+        queries every other target can render (for the platform hints)."""
+        try:
+            if not isinstance(text, str):
+                raise ValueError("paste some indicators first")
+            if len(text) > 2_000_000:
+                raise ValueError("the text is larger than 2 MB: paste fewer indicators")
+            versions = self._versions()
+            by_id = {v.id: v for v in versions}
+            if target_id not in by_id:
+                raise ValueError(f"unknown target {target_id!r}")
+            iocs = iocmod.parse_iocs(text)
+            return {"iocs": iocs.to_dict(), "cards": iocmod.ioc_cards(iocs, by_id[target_id]),
+                    "coverage": iocmod.coverage(iocs, versions)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Connect SIEM
+
+    def _profiles(self):
+        return None if self._data_dir is None else self._data_dir / siem.PROFILE_DIR
+
+    def _need_data(self):
+        if self._data_dir is None:
+            raise ValueError("environment storage is not available")
+        return self._data_dir
+
+    def siem_info(self) -> dict:
+        """Platforms, their tailorable targets, the offline discovery queries and the saved environments."""
+        try:
+            content = resource_path("content")
+            labels = {v.id: v.label for v in load_versions(content)}
+            return {
+                "platforms": [{"id": p, "label": info["label"],
+                               "targets": [{"id": t, "label": labels.get(t, t)} for t in info["targets"]]}
+                              for p, info in siem.PLATFORMS.items()],
+                "offline": {
+                    "splunk": {"search": siem_splunk.discovery_search(), "scope": siem_splunk.DEFAULT_SCOPE,
+                               "window": siem_splunk.DEFAULT_WINDOW},
+                    "qradar": {"aql": siem_qradar.discovery_aql(), "scope": siem_qradar.DEFAULT_SCOPE,
+                               "window": siem_qradar.DEFAULT_WINDOW,
+                               "columns_api": "/api/ariel/databases/events"},
+                    "elastic": {"requests": siem_elastic.dev_tools(), "pattern": siem_elastic.DEFAULT_PATTERN,
+                                "window": siem_elastic.DEFAULT_WINDOW},
+                },
+                "profiles": siem_profile.list_profiles(self._data_dir),
+            }
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_queries(self, platform: str, options: dict | None = None) -> dict:
+        """The offline discovery query with the analyst's scope / window / pattern."""
+        try:
+            o = options or {}
+            if platform == "splunk":
+                return {"text": siem_splunk.discovery_search(o.get("scope") or "", o.get("code_field") or "EventCode")}
+            if platform == "qradar":
+                return {"text": siem_qradar.discovery_aql(o.get("code_field") or "Event ID", o.get("scope") or "",
+                                                          o.get("window") or "")}
+            if platform == "elastic":
+                return {"text": "\n\n".join(siem_elastic.dev_tools(o.get("pattern") or "", o.get("window") or ""))}
+            raise ValueError(f"unknown platform {platform!r}")
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _siem_result(self, inv, target: str | None) -> dict:
+        platform = inv.platform
+        target = target or siem.PLATFORMS[platform]["targets"][0]
+        mapping = siem_profile.suggest(inv, target, resource_path("content"))
+        return {"inventory": inv.to_dict(), "mapping": mapping}
+
+    def siem_discover(self, platform: str, options: dict, target: str | None = None) -> dict:
+        """Live, read-only discovery. `options`: url, token, verify (bool), ca_file, and per platform scope /
+        window / pattern. The token is used for this call only and is not stored or returned."""
+        try:
+            if platform not in siem.PLATFORMS:
+                raise ValueError(f"unknown platform {platform!r}")
+            o = dict(options or {})
+            common = {"url": o.get("url") or "", "token": o.pop("token", "") or "",
+                      "verify": o.get("verify", True) is not False, "ca_file": o.get("ca_file") or None}
+            if platform == "splunk":
+                inv = siem_splunk.discover(**common, scope=o.get("scope") or siem_splunk.DEFAULT_SCOPE,
+                                           window=o.get("window") or siem_splunk.DEFAULT_WINDOW)
+            elif platform == "qradar":
+                inv = siem_qradar.discover(**common, scope=o.get("scope") or siem_qradar.DEFAULT_SCOPE,
+                                           window=o.get("window") or siem_qradar.DEFAULT_WINDOW)
+            else:
+                inv = siem_elastic.discover(**common, pattern=o.get("pattern") or siem_elastic.DEFAULT_PATTERN,
+                                            window=o.get("window") or siem_elastic.DEFAULT_WINDOW)
+            return self._siem_result(inv, target)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_import(self, platform: str, texts: list | None = None, target: str | None = None,
+                    options: dict | None = None) -> dict:
+        """Offline discovery: the exported results, pasted (`texts`) or chosen in a file dialog (texts None)."""
+        try:
+            if platform not in siem.PLATFORMS:
+                raise ValueError(f"unknown platform {platform!r}")
+            if texts is None:
+                paths = self._ask_many("open_many")
+                if not paths:
+                    return {"cancelled": True}
+                texts = []
+                for path in paths:
+                    if Path(path).stat().st_size > 50 * 1024 * 1024:
+                        raise ValueError(f"{Path(path).name} is larger than 50 MB")
+                    texts.append(Path(path).read_text(encoding="utf-8-sig", errors="replace"))
+            texts = [t for t in texts if isinstance(t, str) and t.strip()]
+            if not texts:
+                raise ValueError("nothing to import")
+            parse = {"splunk": siem_splunk.parse_csv, "qradar": siem_qradar.parse_text,
+                     "elastic": siem_elastic.parse_text}[platform]
+            inv = None
+            for t in texts:
+                got = parse(t)
+                inv = got if inv is None else inv.merge(got)
+            o = options or {}
+            inv.meta.update({"mode": "import"})
+            if platform == "elastic":
+                inv.meta["index_pattern"] = (o.get("pattern") or siem_elastic.DEFAULT_PATTERN).replace(" ", "")
+            if platform == "qradar" and not inv.meta.get("event_code_field"):
+                inv.meta["event_code_field"] = siem_qradar.pick_code_field(inv.fields) or "Event ID"
+            if not inv.sources:
+                inv.warnings.append("no sources found yet: also import the event count result")
+            if not inv.fields:
+                inv.warnings.append("no field names found yet: field names are kept as Artemis knows them "
+                                    "(unverified) until you import the field list")
+            return self._siem_result(inv, target)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_suggest(self, inventory: dict, target: str) -> dict:
+        """Re-map a discovery result for another target of the same platform (e.g. Elastic KQL -> ES|QL)."""
+        try:
+            inv = siem_inventory.Inventory.from_dict(inventory)
+            return {"mapping": siem_profile.suggest(inv, target, resource_path("content"))}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_preview(self, name: str, inventory: dict, mapping: dict) -> dict:
+        """The target the mapping would save (event filters and template), without saving it."""
+        try:
+            inv = siem_inventory.Inventory.from_dict(inventory)
+            prof = siem_profile.build_profile(name or "Preview", inv, mapping, resource_path("content"))
+            return {"query_template": prof["query_template"], "event_filters": prof["event_filters"],
+                    "fields": prof["fields"], "label": prof["label"]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_save(self, name: str, inventory: dict, mapping: dict, profile_id: str | None = None) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            data = self._need_data()
+            inv = siem_inventory.Inventory.from_dict(inventory)
+            prof = siem_profile.build_profile(name, inv, mapping, resource_path("content"), profile_id or None)
+            existing = {p["id"] for p in siem_profile.list_profiles(data)}
+            if not profile_id and prof["id"] in existing:
+                raise ValueError(f"an environment called {name!r} already exists for this platform; "
+                                 "open it from the list to update it, or choose another name")
+            siem_profile.save_profile(data, prof)
+            return {"payload": self._rebuild()[0], "id": prof["id"]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_get(self, profile_id: str) -> dict:
+        """A saved environment's name, discovery result and mapping, to review or change it again."""
+        try:
+            prof = siem_profile.load_profile(self._need_data(), profile_id)
+            env = prof.get("environment") or {}
+            if "inventory" not in env or "mapping" not in env:
+                raise ValueError("this environment file has no discovery data; connect again to rebuild it")
+            return {"id": prof.get("id"), "name": env.get("name", ""), "inventory": env["inventory"],
+                    "mapping": env["mapping"], "url": env.get("url", ""), "built": env.get("built", "")}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_delete(self, profile_id: str) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            siem_profile.delete_profile(self._need_data(), profile_id)
+            return {"payload": self._rebuild()[0]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def siem_choose_ca(self) -> dict:
+        try:
+            path = self._ask("open")
+            return {"cancelled": True} if path is None else {"path": str(path)}
         except Exception as exc:
             return {"error": str(exc)}
 
@@ -906,10 +1901,12 @@ def _num(v) -> bool:
 
 
 VIEWS = ("platform", "sigma", "yara")   # the platform menu's queries view or one of its Rules views
+THEMES = ("dark", "light", "terminal", "navy", "contrast")   # colour themes (style.css html[data-theme])
 
 SETTING_RULES = {
     "zoom": lambda v: _num(v) and ZOOM_RANGE[0] - 1e-9 <= v <= ZOOM_RANGE[1] + 1e-9,
     "view": lambda v: isinstance(v, str) and v in VIEWS,
+    "theme": lambda v: isinstance(v, str) and v in THEMES,
 }
 
 

@@ -1,0 +1,5 @@
+Log Source Type,Event Code,Events
+Microsoft Windows Security Event Log,1,500
+Microsoft Windows Security Event Log,4624,9000
+Microsoft Windows Security Event Log,10,40
+Linux OS,,30

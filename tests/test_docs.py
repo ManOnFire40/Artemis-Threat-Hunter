@@ -1,0 +1,76 @@
+"""The Docs tab: docs.html content, its screenshots, and how the exporter inlines them for offline use."""
+import html as htmllib
+import re
+from pathlib import Path
+
+import pytest
+
+from artemis.exporter import DOCS_MARK, render_docs, render_html
+
+UI = Path(__file__).resolve().parent.parent / "artemis" / "ui"
+DOCS = (UI / "docs.html").read_text(encoding="utf-8")
+
+
+def test_every_screenshot_exists_and_is_used():
+    used = set(re.findall(r'src="docs/([^"]+)"', DOCS))
+    on_disk = {p.name for p in (UI / "docs").iterdir()}
+    assert used, "the docs should show screenshots"
+    assert used == on_disk, f"missing: {used - on_disk}, unused: {on_disk - used}"
+    for name in used:
+        assert (UI / "docs" / name).stat().st_size > 10_000, f"{name} looks like a placeholder"
+
+
+def test_images_have_alt_text():
+    for tag in re.findall(r"<img[^>]*>", DOCS):
+        assert re.search(r'alt="[^"]{8,}"', tag), tag
+
+
+def test_sections_and_anchors():
+    ids = re.findall(r'id="([^"]+)"', DOCS)
+    assert len(ids) == len(set(ids)), "duplicate ids"
+    sections = re.findall(r'<section id="([^"]+)">\s*<h2>', DOCS)
+    assert len(sections) == DOCS.count("<section id="), "every section starts with an h2 (it becomes a TOC entry)"
+    for target in re.findall(r'href="#([^"]+)"', DOCS):
+        assert target in ids, f"link to missing anchor #{target}"
+
+
+@pytest.mark.parametrize("term", [
+    "KATA 7.1", "KATA 6.1", "5.1, 5.0", "KEDR Expert 8.0", "QRadar", "Splunk", "Elastic", "ES|QL",
+    "CrowdStrike", "Cortex XDR", "SentinelOne", "S1QL", "Connect SIEM", "offline", "Sigma", "YARA",
+    "My hunts", "Build once", "Rules tab", "Import", "Export hunt sheet", "Copy all", "Zoom",
+    "Open data folder", r"content\versions",
+    "Microsoft Defender XDR", "Microsoft Sentinel", "IOC hunting", "defanged", "Hunt campaigns", "Hunt sheet",
+    "ATT&CK coverage", "Navigator layer", "Compare platforms", "Check a Sigma rule", "Test on sample logs", ".evtx",
+    "Sync Sigma rules", "SigmaHQ", "Live connections", "Run", "Export", "Disconnect", "never saved", "disabled",
+    "saved search", "detection rule", "Copy sent query",
+    "Detection gaps", "Count disabled detections", "Gap report", "Alert only", "Hunt plan", "Data you need",
+    "Track as campaign", "Threat group", "Cases", "Save to case", "True positive", "False positive", "Timeline",
+    "Report (PDF)", "Report (Markdown)", "Share hunt pack", ".artemis-pack.yaml", "Keep both", "my-cases", "Sync YARA Forge rules", "Use the built-in rules again", "SIEM and EDR connections", "Sigma and YARA rules",
+    "Import, export and share hunts", "Analyst", "Tab description", "Small windows", "Appearance", "Terminal green", "High contrast", "SOC navy", "Threat actors", "Group-IB Threat Intelligence", "Pull threat actors", "Import JSON files", "tap.group-ib.com",
+])
+def test_covers_feature(term):
+    assert term.lower() in htmllib.unescape(DOCS).lower()
+
+
+def test_render_docs_inlines_every_image():
+    out = render_docs()
+    assert 'src="docs/' not in out
+    assert out.count('src="data:image/jpeg;base64,') == len(re.findall(r'src="docs/', DOCS))
+
+
+def test_render_html_embeds_docs_offline():
+    page = render_html({"app": {"name": "x"}})
+    assert DOCS_MARK not in page
+    assert '<template id="docs-source">' in page and 'id="doc-siem"' in page
+    assert not re.search(r'src="(?!data:)', page), "every image must be inlined"
+
+
+def test_missing_screenshot_is_an_error(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs.html").write_text('<img src="docs/nope.jpg" alt="nothing here">', encoding="utf-8")
+    with pytest.raises(FileNotFoundError):
+        render_docs(tmp_path)
+
+
+def test_no_docs_file_renders_empty(tmp_path):
+    assert render_docs(tmp_path) == ""

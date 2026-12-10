@@ -6,7 +6,8 @@ cover third-party content, which keeps its own terms.
 
 MITRE ATT&CK(R)
   The technique catalog is generated at build time from MITRE ATT&CK(R)
-  Enterprise data.
+  Enterprise data, and the bundled threat actor profiles
+  (content/threat_actors.json) are taken from its groups (Enterprise v20.1).
   (c) The MITRE Corporation. Used under the ATT&CK Terms of Use:
   https://attack.mitre.org/resources/terms-of-use/
   MITRE ATT&CK(R) is a registered trademark of The MITRE Corporation.

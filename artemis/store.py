@@ -118,6 +118,7 @@ class CardStore:
                  catalog: list[dict] | None = None):
         self._versions = list(versions)
         self.catalog_ids: set[str] | None = None  # set by build_payload when a real ATT&CK catalog is loaded
+        self.names = {c["id"]: c.get("name") or c["id"] for c in catalog or []}  # technique id -> name
         self._yara: dict[str, list[dict]] = {}
         yara_sorted = sorted(yara_rules or [], key=lambda r: (_YARA_ORDER.get(r.source, 9), r.name, r.rule_id))
         for r in yara_sorted:
@@ -138,6 +139,7 @@ class CardStore:
                         cd = c.to_dict()
                         rid = getattr(d, "rule_id", None)
                         cd["rule_id"], cd["note"] = rid, None
+                        cd["event"] = getattr(d, "event", None)  # the event kind it reads (hypothesis data sources)
                         if d.source == "mine" and rid and getattr(d, "hunt_id", None) is None:
                             cd["note"], cd["mode"] = MINE_SIGMA_NOTE.format(d.title), "sigma"
                         if rid and d.source in _DET_SIGMA_SOURCE and getattr(d, "raw_queries", None) is None:
@@ -210,6 +212,11 @@ class CardStore:
         return out
 
     # ------------------------------------------------------------ Sigma
+
+    def technique_list(self) -> list[dict]:
+        """[{id, name, tactics}] for every technique the store knows, sorted by id."""
+        ids = set(self.names) | set(self._tactics)
+        return [{"id": t, "name": self.names.get(t, t), "tactics": self._tactics.get(t, [])} for t in sorted(ids)]
 
     @staticmethod
     def _tactic_map(techniques, catalog) -> dict[str, list[str]]:

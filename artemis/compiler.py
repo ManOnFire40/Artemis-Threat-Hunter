@@ -62,7 +62,7 @@ def _compile_card(det, tech_id, version) -> Card | None:
     if not version.supported:
         card.unavailable_reason = version.unsupported_message
         return card
-    if version.group == "siem" or version.query_template is not None:
+    if version.group != "kaspersky" or version.query_template is not None:
         return _compile_templated(card, det, version)
     ast = det.ast
     event_type = version.event_types.get(det.event)
@@ -81,7 +81,7 @@ def _compile_card(det, tech_id, version) -> Card | None:
 
 
 def _compile_templated(card, det, version) -> Card:
-    """SIEM targets and KEDR Expert 8.0: `<event filter>` + `(<conditions>)` placed in the target's template.
+    """SIEM and EDR/XDR targets and KEDR Expert 8.0: `<event filter>` + `(<conditions>)` placed in the target's template.
     A kind without an event filter is never rendered (no filter-less queries)."""
     card.notes = list(version.caveats)
     event_filter = version.event_filters.get(det.event)
@@ -89,7 +89,8 @@ def _compile_templated(card, det, version) -> Card:
         card.unavailable_reason = (version.unmapped_reason or
                                    f"not collected: {det.event} events are not mapped for {version.label}")
         return card
-    field_map = {**version.fields, **version.field_overrides.get(det.event, {})}
+    # An override set to null removes a field for that event kind (the column does not exist there).
+    field_map = {k: v for k, v in {**version.fields, **version.field_overrides.get(det.event, {})}.items() if v}
     try:
         conditions = DIALECTS[version.dialect](det.ast, field_map)
     except LiteralCharError as err:

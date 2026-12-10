@@ -28,6 +28,20 @@
               aria-controls="techniques-view" title="Techniques (g t)">Techniques</button>
       <button id="view-rules" class="view-tab" type="button" role="tab" data-view="rules" aria-selected="false"
               aria-controls="rules-view" tabindex="-1" title="All YARA and Sigma rules (g r)">Rules</button>
+      <button id="view-coverage" class="view-tab" type="button" role="tab" data-view="coverage" aria-selected="false"
+              aria-controls="coverage-view" tabindex="-1" title="ATT&amp;CK coverage heatmap per platform (g m)">Coverage</button>
+      <button id="view-campaigns" class="view-tab" type="button" role="tab" data-view="campaigns" aria-selected="false"
+              aria-controls="campaigns-view" tabindex="-1" title="Hunt campaigns: packs of techniques with run tracking (g c)">Campaigns</button>
+      <button id="view-actors" class="view-tab" type="button" role="tab" data-view="actors" aria-selected="false"
+              aria-controls="actors-view" tabindex="-1" title="Threat actor profiles, their TTPs and a hunt plan for each (g a)">Threat actors</button>
+      <button id="view-plans" class="view-tab" type="button" role="tab" data-view="plans" aria-selected="false"
+              aria-controls="plans-view" tabindex="-1" title="Hunt plan: hypothesis, data sources and ordered queries (g h)">Hunt plan</button>
+      <button id="view-cases" class="view-tab" type="button" role="tab" data-view="cases" aria-selected="false"
+              aria-controls="cases-view" tabindex="-1" title="Cases: evidence, notes, timeline and the hunt report (g k)">Cases</button>
+      <button id="view-iocs" class="view-tab" type="button" role="tab" data-view="iocs" aria-selected="false"
+              aria-controls="iocs-view" tabindex="-1" title="Hunt for pasted hashes, IPs, domains and URLs (g i)">IOCs</button>
+      <button id="view-docs" class="view-tab" type="button" role="tab" data-view="docs" aria-selected="false"
+              aria-controls="docs-view" tabindex="-1" title="Documentation for every feature (g d)">Docs</button>
     </div>
     <div class="platform" id="platform">
       <span class="platform-label" id="platform-label">Platform</span>
@@ -53,6 +67,7 @@
     </button>
   </div>
 </header>
+<div id="view-intro" class="view-intro" role="note" aria-live="polite"></div>
 <div id="banner" class="banners"></div>
 <main class="layout" id="techniques-view">
   <nav class="sidebar" id="techniques-pane" aria-label="Techniques">
@@ -73,12 +88,27 @@
   </section>
 </main>
 <main class="rules-layout" id="rules-view" aria-label="Rules library" hidden></main>
+<main class="tool-layout" id="coverage-view" aria-label="ATT&amp;CK coverage" hidden></main>
+<main class="tool-layout" id="campaigns-view" aria-label="Hunt campaigns" hidden></main>
+<main class="tool-layout" id="actors-view" aria-label="Threat actors" hidden></main>
+<main class="tool-layout" id="plans-view" aria-label="Hunt plan" hidden></main>
+<main class="tool-layout" id="cases-view" aria-label="Cases" hidden></main>
+<main class="tool-layout" id="iocs-view" aria-label="IOC hunt" hidden></main>
+<main class="docs-layout" id="docs-view" aria-label="Documentation" hidden></main>
+<template id="docs-source"><!--__ARTEMIS_DOCS__--></template>
+<dialog id="docs-zoom" class="docs-zoom" aria-label="Screenshot"></dialog>
 <datalist id="technique-ids"></datalist>
 <dialog id="about" class="about" aria-labelledby="about-title"></dialog>
 <dialog id="editor" class="modal editor" aria-labelledby="editor-title" aria-modal="true"></dialog>
 <dialog id="yara-editor" class="modal yara-editor" aria-labelledby="yara-editor-title" aria-modal="true"></dialog>
 <dialog id="sigma-editor" class="modal sigma-editor" aria-labelledby="sigma-editor-title" aria-modal="true"></dialog>
 <dialog id="import-window" class="modal import-window" aria-labelledby="import-title" aria-modal="true"></dialog>
+<dialog id="sync-window" class="modal sync-window" aria-labelledby="sync-title" aria-modal="true"></dialog>
+<dialog id="live-window" class="modal live-window" aria-labelledby="live-title" aria-modal="true"></dialog>
+<dialog id="pack-window" class="modal pack-window" aria-labelledby="pack-title" aria-modal="true"></dialog>
+<dialog id="gib-window" class="modal live-window" aria-labelledby="gib-title" aria-modal="true"></dialog>
+<dialog id="yara-sync-window" class="modal sync-window" aria-labelledby="yara-sync-title" aria-modal="true"></dialog>
+<dialog id="siem-window" class="modal siem-window" aria-labelledby="siem-title" aria-modal="true"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script>
 window.__ARTEMIS_PAYLOAD__ = /*__ARTEMIS_PAYLOAD__*/null;

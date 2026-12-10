@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>ATT&amp;CK technique in, hunting query out.</b><br>
-  Kaspersky KATA/KEDR · QRadar · Splunk · Elastic · Sigma · YARA
+  Kaspersky KATA/KEDR · QRadar · Splunk · Elastic · Sentinel · Defender XDR · CrowdStrike · Cortex XDR · SentinelOne · Sigma · YARA
 </p>
 
 <p align="center">
@@ -17,12 +17,111 @@
 </p>
 
 Turns MITRE ATT&CK techniques into hunting queries for Kaspersky EDR (KATA) and
-for the SIEMs QRadar (AQL), Splunk (SPL) and Elastic (KQL, EQL and ES|QL). Pick
-a technique and a platform; Artemis shows ready-to-paste queries in the right
-dialect, with notes on false positives and what is not available.
+for the SIEMs QRadar (AQL), Splunk (SPL), Elastic (KQL, EQL and ES|QL) and
+Microsoft Sentinel (KQL), and for the EDR/XDR platforms CrowdStrike Falcon (CQL),
+Palo Alto Cortex XDR (XQL), SentinelOne Singularity (S1QL) and Microsoft Defender
+XDR (KQL). Pick a technique and a platform; Artemis shows ready-to-paste queries
+in the right dialect, with notes on false positives and what is not available.
+Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
 
 ## What's new
 
+- **Run hunts on your SIEM/EDR.** Next to **Copy**, query cards on Splunk,
+  QRadar, Elastic (EQL, ES|QL), Defender XDR and Sentinel get **Run**: pick a time
+  range and a row limit and the hits show in a table. Connect from
+  **Settings > SIEM and EDR connections > Run and export hunts on live platforms** or the first time you press Run. Connections
+  last for the session only: the token stays in memory, is never saved, logged
+  or shown again, and only https addresses are accepted (http for localhost).
+  Splunk searches that would write or send data are refused.
+- **Export hunts as detections.** **Export...** creates a Splunk saved search or
+  alert, or an Elastic Security detection rule (EQL, ES|QL or KQL) with the
+  technique's ATT&CK mapping. Artemis shows exactly what will be created and
+  writes nothing until you press **Create**; exports start disabled unless you
+  choose otherwise. QRadar's API cannot create a saved search from AQL, so its
+  export is a short guided step with the AQL to copy.
+- **Microsoft Defender XDR and Microsoft Sentinel.** Two new KQL targets:
+  Defender advanced hunting (`Device*` tables) in the `EDR / XDR` group and
+  Sentinel's ASIM parsers (`_Im_ProcessCreate`, `_Im_NetworkSession`, ...) in the
+  `SIEM` group. Curated hunts, Sigma rules and "Build once" hunts convert to both.
+- **IOC hunting.** The **IOCs** tab (`g i`) takes pasted hashes, IPs, domains
+  and URLs (defanged forms are refanged) and builds hunting queries for every
+  platform, split into batches that fit each platform's limits.
+- **Hunt campaigns.** The **Campaigns** tab (`g c`) groups techniques by threat
+  actor (load an ATT&CK group) or report (paste it; technique ids are picked
+  up), tracks a status and note per technique and exports a hunt sheet.
+- **ATT&CK coverage.** The **Coverage** tab (`g m`) shows the ATT&CK matrix
+  shaded by the queries each technique has on the current platform (for a
+  connected SIEM, only what it collects), compares all platforms, and saves an
+  ATT&CK Navigator layer.
+- **Sigma checks.** **Settings > Sigma and YARA rules > Test a Sigma rule on sample logs...** lints a rule and tests it
+  on sample logs: Windows event XML, JSON / JSON lines and `.evtx` files (read
+  with `wevtutil` on Windows), evaluated by Artemis with the Sigma modifiers.
+- **Sigma sync.** **Settings > Sigma and YARA rules > Update Sigma rules from SigmaHQ or Git...** pulls the latest SigmaHQ
+  Windows rules or your own GitHub / GitLab repository, `.zip` link or folder,
+  and shows what is new, changed or removed before installing anything.
+- **Detection gap analysis.** **Coverage > Detection gaps** lays the detections
+  you already run (read from a connected Splunk, Elastic or QRadar, or imported:
+  `savedsearches.conf`, Elastic rule exports, Sentinel analytics exports, Sigma,
+  or any list of technique ids) over what Artemis can hunt, and shows the
+  techniques that are huntable but not alerted on. **Gap report** saves it as
+  Markdown.
+- **Hunt plan.** The **Hunt plan** tab (`g h`) takes techniques or an ATT&CK
+  group and writes a testable hypothesis, the data sources each technique needs
+  (and whether the platform collects them) and the queries in tactic order,
+  each with Copy. Save it as Markdown or track it as a campaign.
+- **Cases, evidence and hunt reports.** **Save to case...** in a Run result keeps
+  the chosen rows as evidence. The **Cases** tab (`g k`) tags each item true
+  positive, false positive or not reviewed with a note, keeps the queries run
+  (with Copy) and a timeline of your notes and changes, and exports a hunt report
+  as **PDF** (written by Artemis, no extra dependency) or **Markdown**. The PDF
+  uses the app's dark colours: a cover with the analyst's name, verdict tiles
+  and a breakdown bar, finding cards, query blocks, an evidence table and a
+  timeline.
+- **Themes.** Settings > Appearance switches between Artemis dark, Light,
+  Terminal green, SOC navy and High contrast; the choice is remembered.
+- **Small windows.** When the header does not fit on one line the tabs move to
+  their own row, so nothing is cut off.
+- **Organized Settings menu.** The gear menu groups features under three
+  headings (Import, export and share hunts; SIEM and EDR connections; Sigma and
+  YARA rules), each option named for what it does.
+- **Team sharing.** **Settings > Import, export and share hunts > Share a hunt pack with your team...** exports any mix of hunts,
+  YARA and Sigma rules, SIEM environments and campaigns as one
+  `.artemis-pack.yaml` file, and imports one with a preview: choose the items,
+  then skip, replace or keep both for the ones you already have. Packs never
+  carry a token; server addresses and campaign notes stay out unless you ask.
+- **Threat actor profiles.** The **Threat actors** tab (`g a`) has 40 well-known
+  groups from MITRE ATT&CK (APT28, APT29, Sandworm, Volt Typhoon, Lazarus, FIN7,
+  Scattered Spider, ...) with aliases, attribution, motivation, targets, tools and
+  their techniques by tactic, marked where Artemis has queries. **Build hunt plan**
+  opens a ready hunt plan for the group.
+- **Group-IB Threat Intelligence.** Connect with your TI portal user name and API
+  key (kept in memory for the session only, https only, read-only) to pull more
+  threat actor profiles and the ATT&CK techniques of their threat reports, review
+  them and save the ones you want. Actor and report JSON exported from Group-IB can
+  be imported instead.
+- **YARA Forge sync.** **Settings > Sigma and YARA rules > Update YARA rules from YARA Forge...** downloads the
+  latest YARA Forge release (core, extended or full) and shows which rules are
+  new, changed or removed before installing it. Your own YARA rules are never
+  touched, and one click goes back to the rules built into Artemis.
+- **Docs tab updated** for every feature above, with screenshots.
+- **Docs tab.** The header switch is now **Techniques | Rules | Docs** (`g d`).
+  The Docs tab explains every feature with screenshots of the app: platforms,
+  query cards, Connect SIEM, My hunts, Sigma, YARA, the Rules tab, Import,
+  Settings and customizing platforms. It has a table of contents, a search box
+  (`/`) and click-to-zoom screenshots, and works offline: the screenshots are
+  inlined into the page from `artemis\ui\docs\`.
+- **Connect SIEM.** Point Artemis at your own Splunk, QRadar or Elastic and it
+  builds every hunt for *your* environment: your indexes, sourcetypes, log
+  source types or datasets, and your field names. See "Connect SIEM" below.
+- **SentinelOne.** The `EDR / XDR` group also renders S1QL 2.0, the query
+  language of Singularity Deep Visibility / Event Search on the Singularity Data
+  Lake (dotted fields such as `tgt.process.cmdline`, not the retired S1QL 1.0
+  names). Sigma rules and "Build once" hunts convert to it. Ships `docs-only`.
+- **CrowdStrike Falcon and Cortex XDR.** A new `EDR / XDR` group in the platform
+  menu renders hunting queries in CrowdStrike Query Language (CQL, the LogScale
+  syntax of Falcon Advanced Event Search / Next-Gen SIEM) and in Cortex XDR XQL.
+  Sigma rules convert to both as well (curated, SigmaHQ, generated and your own),
+  and "Build once" hunts compile to them. Both ship `docs-only`.
 - **KEDR Expert 8.0 (on-prem).** Now a supported `docs-only` platform with SQL
   queries for the 8.0 event model. The 8.0 help names no `EventType` values, so
   until you add them (see "KEDR Expert 8.0" below) its cards say
@@ -39,7 +138,7 @@ dialect, with notes on false positives and what is not available.
 - **My hunts.** Add your own hunts (paste a query or build one from fields),
   keep them next to the built-in cards and share them as one file.
 - **Sigma per technique.** Every technique can show Sigma rules from three
-  sources, with a conversion strip for all 12 platforms, plus Add/Edit Sigma
+  sources, with a conversion strip for all 17 platforms, plus Add/Edit Sigma
   for your own.
 - **Rules tab.** One list of every YARA and Sigma rule, with filters and
   multi-select download.
@@ -56,11 +155,17 @@ dialect, with notes on false positives and what is not available.
 | Splunk (SPL) | Sysmon through the Splunk Add-on for Sysmon |
 | Elastic (KQL, EQL, ES\|QL) | Elastic Agent or Winlogbeat, ECS fields |
 | QRadar (AQL) | Sysmon through WinCollect with the Microsoft Windows Security Event Log DSM |
+| Microsoft Sentinel (KQL) | ASIM parsers (`_Im_ProcessCreate`, `_Im_FileEvent`, `_Im_RegistryEvent`, `_Im_NetworkSession`, `_Im_Dns`) and `SecurityEvent` |
+| Microsoft Defender XDR (KQL) | Defender for Endpoint advanced hunting (`DeviceProcessEvents` and the other `Device*` tables) |
+| CrowdStrike Falcon (CQL) | Falcon sensor telemetry (`#event_simpleName` events) in Advanced Event Search |
+| Cortex XDR (XQL) | Cortex XDR agent data in the `xdr_data` dataset |
+| SentinelOne (S1QL) | Singularity agent telemetry in Deep Visibility / Event Search (`endpoint.os == "windows"`) |
 
 If your data differs, copy the shipped target file under the same name into
 `content\versions\` beside `Artemis.exe` and edit it; overrides match by file
 name. The files are `splunk_sysmon.yaml`, `qradar_wincollect.yaml`,
-`elastic_kql.yaml`, `elastic_eql.yaml`, `elastic_esql.yaml`, the shared Elastic
+`elastic_kql.yaml`, `elastic_eql.yaml`, `elastic_esql.yaml`, `sentinel_kql.yaml`,
+`defender_xdr_kql.yaml`, `crowdstrike_falcon.yaml`, `cortex_xdr_xql.yaml`, the shared Elastic
 field map `elastic_ecs_fields.yaml` and `kata_7_1.yaml` (also `kata_7_0`, `kata_6_1`, `kata_6_0`, `kata_5_1`,
 `kata_5_0`, `kedr_8_0`). Typical edits:
 
@@ -102,8 +207,8 @@ and zoom).
 Set the environment variable `ARTEMIS_DATA_DIR` to use another folder. The
 settings (gear) menu has **Open data folder**.
 
-**Sharing:** **Export my hunts** writes `.artemis-hunts.yaml`; a teammate uses
-**Import hunts…**. When an id already exists you choose keep both, replace or
+**Sharing:** **Export my hunts to a file** writes `.artemis-hunts.yaml`; a teammate uses
+**Import hunts from a file…**. When an id already exists you choose keep both, replace or
 skip, and nothing is overwritten silently. A broken file does not stop the app;
 the problems are listed and the other hunts still load. The exported HTML
 shows your hunts read-only.
@@ -147,8 +252,8 @@ Technique pages have a Sigma section under YARA. Each rule shows its source:
 
 Each card shows level, status, author, licence and how it was mapped to the
 technique, the highlighted rule text with Copy and Download .yml (bytes exactly
-as stored), and a strip of 12 dots, one per platform (Kaspersky versions and
-SIEMs). A dot says whether the rule converts to a query there; hover or read the
+as stored), and a strip of 17 dots, one per platform (Kaspersky versions,
+SIEMs and EDR/XDR). A dot says whether the rule converts to a query there; hover or read the
 reason when it does not.
 
 **Empty states.** A technique without a Sigma rule says why: `Sigma doesn't
@@ -158,7 +263,7 @@ macOS and cloud rules come with later phases`, or `No Sigma rules yet`.
 **Add / Edit Sigma.** `Add Sigma` on a technique (or in the Rules tab) opens an
 editor: paste the rule, pick the techniques, and a live preview shows parse
 errors with line numbers, any technique id that is not in the ATT&CK catalog,
-and the conversion for all 12 platforms plus the query for the platform in the
+and the conversion for all 17 platforms plus the query for the platform in the
 header. **The technique list you choose is authoritative:** it is what the rule
 is filed under, whatever its `attack.t...` tags say (the tags only pre-fill the
 list). If the rule id is already yours you choose Replace, Keep both or Cancel.
@@ -168,12 +273,12 @@ CRLF included, exactly.
 If you save a copy of a SigmaHQ rule it is stored as yours (`mine`). Mine rules
 also have Edit, Duplicate and Delete.
 
-**Try a Sigma folder (this session only)** in the gear menu converts a folder of
+**Preview a Sigma folder (this session only)** in the gear menu (Sigma and YARA rules) converts a folder of
 Sigma rules for this session. Nothing is saved; use Import (below) to keep them.
 
 ## Rules tab
 
-The **Techniques | Rules** switch in the header (or `g t` / `g r`) opens a
+The **Techniques | Rules | Docs** switch in the header (or `g t` / `g r` / `g d`) opens a
 library of every YARA and Sigma rule, whichever technique it is on.
 
 - **Tabs:** `YARA (n)` and `Sigma (n)`, with the source and counts.
@@ -187,7 +292,7 @@ library of every YARA and Sigma rule, whichever technique it is on.
   shared helper rules once) or **Download .zip** (Sigma, one `.yml` per rule plus
   `LICENSES.txt`). A rule whose name clashes with a different rule is left out of
   the `.yar` and listed in its header.
-- **Detail:** the rule, where it is mapped and why, and for Sigma the 12-platform
+- **Detail:** the rule, where it is mapped and why, and for Sigma the 17-platform
   conversion, each with an `Open` button that jumps to the technique on that
   platform.
 - Mine rules have Add / Edit / Duplicate / Delete. The exported HTML has the
@@ -198,7 +303,7 @@ query. An empty list says what filter to widen.
 
 ## Import (many hunts and rules)
 
-The gear menu has **Import…** and the Rules tab has an **Import** button. It reads from four sources
+The gear menu has **Import, export and share hunts > Bulk import hunts and rules…** and the Rules tab has an **Import** button. It reads from four sources
 and shows a preview table before anything is written:
 
 - **Spreadsheet:** `.csv` or `.xlsx` (sheet `hunts`, else the first sheet).
@@ -278,6 +383,37 @@ With a full bundle (built by `build_windows.bat`) that file can be large
 (the curated-only export measured about 3.6 MB; Sigma adds every converted rule for
 every platform), so it opens more slowly.
 
+## Connect SIEM
+
+Settings (gear) > SIEM and EDR connections > **Map SIEM fields and log sources…** (Connect SIEM) reads where your Windows, Sysmon and
+PowerShell events live and what their fields are called, then saves an
+*environment*: a new platform in the menu (e.g. `Production (SPL)`, status
+`your SIEM`) whose queries are ready to paste and run. Discovery only reads;
+nothing in your SIEM is changed.
+
+| SIEM | Live (read-only token) | Offline import |
+|---|---|---|
+| Splunk | REST API (port 8089), authentication token of a user whose role can search the Windows indexes. Runs one search: `stats count dc(*) AS * by index sourcetype source EventCode` over a sample | Run the search Artemis shows, Export > CSV, import the CSV |
+| QRadar | Authorized service token with a read-only profile. Reads `GET /api/ariel/databases/events` (property names) and runs one AQL count per log source type and Event ID | Save that API response (`/api_doc`) as JSON and export the AQL result as CSV; import both |
+| Elastic | Elasticsearch API key with `read` + `view_index_metadata`. Reads `_field_caps` (fields that hold data) and one `_search` with aggregations (`size: 0`) | Run the two Dev Tools requests Artemis shows, save both responses, import them |
+
+The token is used for that connection only: it is never written to disk or kept
+after the window closes. TLS certificates are checked by default; choose your
+CA file for a private CA, or untick the check for a lab server.
+
+**Review the mapping.** For each event type Artemis proposes the source that
+holds it (`Found`), the Sysmon/PowerShell source when the sample just had no
+such event (`Not in sample`), or `Not collected`. Each Artemis field gets the
+name your SIEM uses: kept from the shipped target when it exists, otherwise
+matched from known Sysmon, Windows, Splunk CIM, ECS and QRadar names
+(`content/siem_discovery.yaml`). Change any of them, `Preview` the filters and
+save. A field or event type you mark as not collected makes those hunts say so
+instead of returning a query that matches nothing.
+
+Environments are stored as ordinary target files in the data folder
+(`siem-profiles/env_*.yaml`, with the discovery result, so you can reopen and
+edit them without reconnecting). Re-run Connect SIEM when your sources change.
+
 ## Query dialects
 
 - KATA 7.x: `==` comparisons with `*` wildcards (e.g. `FileFullName == '*\cmd.exe'`).
@@ -286,6 +422,29 @@ every platform), so it opens more slowly.
   case-insensitive `ILIKE` with `%` wildcards. Escaping follows ClickHouse rules
   (KEDR Expert 8.0 runs on OSMP/KUMA): a backslash in a value is written `\\\\`,
   `%` as `\\%`, `_` as `\\_` and `'` as `\'`. Check one query in your console.
+- CrowdStrike Falcon (CQL): `#event_simpleName=<event> event_platform=Win (<conditions>) | table(...)`.
+  Plain `field=value` is case-sensitive in CQL, so every condition is a
+  case-insensitive regex such as `CommandLine=/\/create/i` (anchored with `^`/`$`
+  for equals, starts with and ends with; regex characters and `/` escaped). A
+  leading `C:\` also matches Falcon's `\Device\HarddiskVolumeN\` paths. Falcon
+  has only the parent's file name (`ParentBaseFileName`), so a parent "ends with
+  `\winword.exe`" becomes `ParentBaseFileName=/^winword\.exe$/i`; other parent path
+  or parent command line matches show as not available. This is the current
+  LogScale-based CQL, not the legacy Splunk-based Falcon Event Search.
+- Cortex XDR (XQL): `config case_sensitive = false | dataset = xdr_data | filter <event filter> and (<conditions>) | fields ...`,
+  with `=`, `contains`, and `in ("x*")` / `in ("*x")` for starts/ends with. A
+  value containing `*` is refused (it would be a wildcard). On process start the
+  new process is `action_process_*` and the parent `actor_process_*`.
+- Microsoft Defender XDR and Sentinel (KQL): `<table or parser> | where <conditions>`,
+  with the case-insensitive `=~`, `contains`, `startswith` and `endswith` (`!~` and
+  `!contains` ... when negated) and verbatim strings (`@"C:\Windows"`). Port,
+  event id and logon type fields compare as numbers.
+- SentinelOne (S1QL 2.0): `endpoint.os == "windows" AND <event filter> AND (<conditions>)`,
+  every match case-insensitive: `in:anycase ("x")` for equals, `contains:anycase "x"`,
+  and `matches "(?i)^x"` / `matches "(?i)x$"` (regex-escaped) for starts/ends with.
+  On process creation the new process is `tgt.process.*` and the parent `src.process.*`;
+  on other events the acting process is `src.process.*`. Unconfirmed event types
+  and fields are listed as UNVERIFIED in `content/versions/sentinelone_s1ql.yaml`.
 
 ### Version support
 
@@ -293,7 +452,9 @@ every platform), so it opens more slowly.
 |---|---|---|
 | KATA 7.1, 7.0, 6.1, 6.0, 5.1, 5.0 | docs-only | Some `EventType` values unverified (cards say so) |
 | KEDR Expert 8.0 (on-prem) | docs-only | No `EventType` value in the 8.0 help: every event kind is "not collected" until you add the values |
-| QRadar, Splunk, Elastic (KQL, EQL, ES\|QL) | docs-only | See "Assumed data per SIEM" |
+| QRadar, Splunk, Elastic (KQL, EQL, ES\|QL), Microsoft Sentinel (KQL) | docs-only | See "Assumed data per SIEM" |
+| Microsoft Defender XDR (KQL) | docs-only | Windows event log and DNS hunts are not mapped (no matching advanced hunting table) |
+| CrowdStrike Falcon (CQL), Cortex XDR (XQL), SentinelOne (S1QL) | docs-only | Windows event logs are not mapped on Falcon; process access, injection, WMI and pipe hunts are not mapped on either |
 
 ### KEDR Expert 8.0: add the event type values
 
@@ -340,9 +501,9 @@ repo's `content\techniques\` when running from source). A file with an existing
 technique ID overrides it; a new ID adds one. Invalid files are listed in the
 error banner instead of crashing the app.
 
-## Try a Sigma folder (this session only)
+## Preview a Sigma folder (this session only)
 
-Gear menu, **Try a Sigma folder (this session only)**: choose a folder of Sigma
+Gear menu, Sigma and YARA rules, **Preview a Sigma folder (this session only)**: choose a folder of Sigma
 rules. Rules tagged `attack.tNNNN` whose fields map through
 `content\sigma_taxonomy.yaml` are converted and merged into the technique list;
 the rest are listed with a reason. It lasts for the session and saves nothing;
@@ -414,6 +575,7 @@ the Windows rule folders with Windows' built-in `tar.exe`.
 The YARA step downloads the core rule set (a few MB) from
 `https://github.com/YARAHQ/yara-forge/releases/latest/download/yara-forge-rules-core.zip`
 the same way as SigmaHQ (`curl.exe`, then PowerShell and the Windows proxy).
+After install, **Settings > Sigma and YARA rules > Update YARA rules from YARA Forge...** updates it from inside the app.
 
 - Skip it entirely: `build_windows.bat noyara` (curated YARA rules only).
 - Build offline or behind a strict proxy: download
@@ -449,3 +611,9 @@ credited in `NOTICE`).
 - Importing 300 or more hunts for a single technique is slow (about 43 s for
   300), because that technique's file is rewritten for each hunt.
 - Generated Sigma rules are experimental: review them before deploying.
+- Run returns at most 1,000 rows per query. Elastic KQL, Kaspersky, CrowdStrike,
+  Cortex XDR and SentinelOne queries are copy-only (Elastic KQL can be exported).
+- QRadar export is a guided manual step: its REST API cannot create a saved
+  search from AQL.
+- Testing `.evtx` files needs Windows (`wevtutil`); elsewhere export the events
+  as XML or JSON first.

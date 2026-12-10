@@ -1,0 +1,77 @@
+id: sentinelone_s1ql
+label: "SentinelOne (S1QL)"
+order: 3
+group: edr
+dialect: s1ql
+status: docs-only
+supported: true
+unsupported_message: null
+# S1QL 2.0: the query language of Singularity Deep Visibility / Event Search on the Singularity Data Lake
+# (dotted field names such as tgt.process.cmdline). Not S1QL 1.0 (TgtProcCmdLine, containsCIS), which
+# SentinelOne has retired, and not a PowerQuery pipeline: the result is a filter that works in the Event Search bar.
+query_template: >-
+  endpoint.os == "windows" AND {event_filter} AND {conditions}
+event_filters:
+  process_start: 'event.type == "Process Creation"'
+  file_change: 'event.category == "file" AND event.type in:anycase ("File Creation", "File Modification", "File Rename")'
+  registry: 'event.category == "registry"'
+  network: 'event.category == "ip"'
+  dns: 'event.category == "dns"'
+  pipe: 'event.type == "Named Pipe Creation"'
+  script_scan: 'event.type == "Command Script"'
+  winlog: null
+  process_access: null
+  injection: null
+  wmi: null
+  console_input: null
+event_types: {}
+fields:
+  # The acting process of file, registry, network, DNS and pipe events is src.process.*.
+  host.name: endpoint.name
+  user.name: src.process.user
+  process.name: src.process.name
+  process.image: src.process.image.path
+  actor.image: src.process.image.path
+  process.command_line: src.process.cmdline
+  parent.image: src.process.parent.image.path
+  parent.command_line: src.process.parent.cmdline
+  file.name: tgt.file.name
+  file.path: tgt.file.path
+  file.full_name: tgt.file.path
+  registry.path: registry.keyPath
+  registry.value: registry.value
+  net.remote_ip: dst.ip.address
+  net.remote_port: dst.port.number
+  dns.query: event.dns.request
+  pipe.name: namedPipe.name
+  script.content: cmdScript.content
+  hash.md5: tgt.file.md5
+  hash.sha1: tgt.file.sha1
+  hash.sha256: tgt.file.sha256
+field_overrides:
+  # On a Process Creation event the new process is tgt.process.* and its parent is src.process.*.
+  process_start:
+    hash.md5: tgt.process.image.md5
+    hash.sha1: tgt.process.image.sha1
+    hash.sha256: tgt.process.image.sha256
+    user.name: tgt.process.user
+    process.name: tgt.process.name
+    process.image: tgt.process.image.path
+    actor.image: tgt.process.image.path
+    process.command_line: tgt.process.cmdline
+    parent.image: src.process.image.path
+    parent.command_line: src.process.cmdline
+caveats:
+  - "S1QL 2.0 for Singularity Deep Visibility / Event Search (Singularity Data Lake); paste it in the Event Search bar. Not the retired S1QL 1.0 field names (TgtProcCmdLine ...)."
+  - "Matches are case-insensitive: in:anycase for equality, contains:anycase for substrings and a (?i) regex (matches) for starts with / ends with."
+  - "Some event types and field names are unverified (see the target file's notes): check them in your console's field list before relying on an empty result."
+sources:
+  - https://pypi.org/project/pySigma-backend-sentinelone-pq/
+  - https://pypi.org/project/pySigma-backend-sentinelone/
+  - https://www.cyberengage.org/post/sentinelone-threat-hunting-series-p2-must-have-custom-detection-rules
+notes:
+  - "Version chosen: S1QL 2.0 (dotted fields), the current Deep Visibility / Singularity Data Lake language. S1QL 1.0 is the legacy syntax; PowerQuery adds pipes (| columns ...) on top of the same filter syntax, so these filters also start a PowerQuery."
+  - "CONFIRMED (pySigma SentinelOne PowerQuery backend 0.1.6, pipeline): event.type 'Process Creation' and 'Named Pipe Creation'; event.category 'file', 'registry', 'dns', 'ip'; endpoint.os 'windows'; fields tgt.process.image.path, tgt.process.cmdline, tgt.process.user, src.process.image.path, src.process.cmdline, src.process.user, src.process.parent.image.path, src.process.parent.cmdline, tgt.file.path, registry.keyPath (Sysmon TargetObject), registry.value (Sysmon Details), event.dns.request, namedPipe.name, dst.ip.address, dst.port.number."
+  - "CONFIRMED (published S1QL 2.0 hunting rules): contains:anycase, in:matchcase (...), == and numeric dst.port.number == 3389."
+  - "UNVERIFIED: in:anycase (...) for case-insensitive equality (same operator family as in:matchcase); the (?i) flag inside matches; event.type 'File Creation' (the backend names 'File Modification', 'File Rename', 'File Delete'); 'Command Script' with cmdScript.content for PowerShell script content; tgt.process.name, src.process.name, tgt.file.name and endpoint.name."
+  - "Not mapped on purpose: winlog (SentinelOne does not collect Windows event logs unless they are ingested separately), process_access, injection and wmi (no Sysmon-equivalent event with the same fields), console_input, registry.key and registry.value_name (only the full keyPath is known), net.remote_host, net.url, access.*, injection.dll_name."

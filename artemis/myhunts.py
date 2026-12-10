@@ -30,6 +30,14 @@ _DUP_MODES = ("keep_both", "replace", "skip")
 def data_dir() -> Path:
     """ARTEMIS_DATA_DIR, else %LOCALAPPDATA%\\ArtemisThreatHunter, else ~/.artemis-threat-hunter.
     Creates my-hunts/, my-yara/ and my-sigma/ inside it."""
+    base = data_base()
+    for sub in ("my-hunts", "my-yara", "my-sigma"):
+        (base / sub).mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def data_base() -> Path:
+    """Where data_dir() is, without creating anything."""
     env = os.environ.get("ARTEMIS_DATA_DIR")
     local = os.environ.get("LOCALAPPDATA")
     if env:
@@ -38,19 +46,19 @@ def data_dir() -> Path:
         base = Path(local) / APP_DIR
     else:
         base = Path.home() / FALLBACK_DIR
-    for sub in ("my-hunts", "my-yara", "my-sigma"):
-        (base / sub).mkdir(parents=True, exist_ok=True)
     return base
 
 
-def _bundled_defaults():
+def _bundled_defaults(profiles: Path | None = None):
     """(vocabulary, event_kinds, known target ids) from the bundled content dir, with target overrides
     beside the exe (override_dir) applied as build_payload applies them, so save accepts what the UI shows."""
     from artemis.bundle import override_dir, resource_path
     from artemis.versions import load_versions, load_vocabulary
     content = resource_path("content")
     vocabulary, kinds = load_vocabulary(content)
-    return vocabulary, kinds, {v.id for v in load_versions(content, override_dir())}
+    from artemis.siem import PROFILE_DIR
+    return vocabulary, kinds, {v.id for v in load_versions(content, override_dir(),
+                                                         profiles=profiles or data_base() / PROFILE_DIR)}
 
 
 # ---------------------------------------------------------------- yaml io
@@ -377,9 +385,11 @@ def _current_user() -> str | None:
     return name if isinstance(name, str) and name.strip() else None
 
 
-def _defaults(vocabulary, event_kinds, known_targets):
+def _defaults(vocabulary, event_kinds, known_targets, dirpath: Path | None = None):
+    """`dirpath`: the my-hunts folder; environment profiles beside it (Connect SIEM) count as known targets."""
     if vocabulary is None or event_kinds is None or known_targets is None:
-        v, k, t = _bundled_defaults()
+        from artemis.siem import PROFILE_DIR
+        v, k, t = _bundled_defaults(None if dirpath is None else Path(dirpath).parent / PROFILE_DIR)
         vocabulary = v if vocabulary is None else vocabulary
         event_kinds = k if event_kinds is None else event_kinds
         known_targets = t if known_targets is None else known_targets
@@ -405,7 +415,7 @@ def save_hunt(dirpath: Path, hunt: dict, *, vocabulary: set[str] | None = None,
     fail validation or whose age is unknown are left in place (load reports them). The new `modified`
     is always later than the shown copy's. The destination is written first, then stale copies are
     removed from other files, so a crash can leave a stale copy but never loses the hunt."""
-    vocabulary, event_kinds, known_targets = _defaults(vocabulary, event_kinds, known_targets)
+    vocabulary, event_kinds, known_targets = _defaults(vocabulary, event_kinds, known_targets, dirpath)
     dirpath = Path(dirpath)
     norm, _ = _validate(hunt, vocabulary, event_kinds, known_targets)
     hid = norm["hunt_id"]
@@ -487,16 +497,32 @@ def _export_form(raw: dict) -> dict:
     return out
 
 
+def export_hunt_entries(dirpath: Path, *, vocabulary: set[str] | None = None,
+                        event_kinds: set[str] | None = None) -> list[dict]:
+    """Every stored hunt in its shareable form: exactly one copy per hunt id, the one load_my_hunts shows."""
+    if not Path(dirpath).is_dir():
+        return []
+    vocabulary, event_kinds, _ = _defaults(vocabulary, event_kinds, set())
+    copies = _scan(dirpath, vocabulary, event_kinds)[0]
+    win = _winners(copies)
+    return [_export_form(c.raw) for c in copies if c.norm is not None and win[c.norm["hunt_id"]] is c]
+
+
+def stored_hunt_ids(dirpath: Path) -> set:
+    """Every hunt id with a stored copy (shown, stale or invalid): an imported hunt with one is a duplicate."""
+    if not Path(dirpath).is_dir():
+        return set()
+    copies = _scan(dirpath, None, None)[0]
+    return {c.raw.get("hunt_id") for c in copies if isinstance(c.raw, dict)}
+
+
 def export_hunts(dirpath: Path, out: Path, *, vocabulary: set[str] | None = None,
                  event_kinds: set[str] | None = None, yara_dir: Path | None = None,
                  sigma_dir: Path | None = None) -> int:
     """Write every stored hunt to a shareable file: exactly one copy per hunt id, the one
     load_my_hunts shows. `yara` carries one {technique_id, text} entry per my-yara file under `yara_dir`
     (empty when not given). Returns the number of hunts."""
-    vocabulary, event_kinds, _ = _defaults(vocabulary, event_kinds, set())
-    copies = _scan(dirpath, vocabulary, event_kinds)[0]
-    win = _winners(copies)
-    hunts = [_export_form(c.raw) for c in copies if c.norm is not None and win[c.norm["hunt_id"]] is c]
+    hunts = export_hunt_entries(dirpath, vocabulary=vocabulary, event_kinds=event_kinds)
     doc = {"format": FORMAT, "hunts": hunts, "yara": export_yara_entries(yara_dir) if yara_dir is not None else []}
     if sigma_dir is not None:  # `sigma` is optional in the file; old readers ignore it
         from artemis.mysigma import export_sigma_entries
@@ -518,26 +544,46 @@ def import_hunts(dirpath: Path, src: Path, on_duplicate: str, *, vocabulary: set
     so it keeps the stored one like skip)."""
     if on_duplicate not in _DUP_MODES:
         raise ValueError(f"on_duplicate must be one of {_DUP_MODES}")
+    try:
+        doc = yaml.safe_load(Path(src).read_text(encoding="utf-8"))
+    except Exception as e:
+        result = _import_result(yara_dir, sigma_dir)
+        result["errors"].append(f"{Path(src).name}: {(str(e).splitlines() or [type(e).__name__])[0]}")
+        return result
+    if not isinstance(doc, dict) or doc.get("format") != FORMAT or not isinstance(doc.get("hunts"), list):
+        result = _import_result(yara_dir, sigma_dir)
+        result["errors"].append(f"{Path(src).name}: not an {FORMAT} file")
+        return result
+    return import_doc(dirpath, doc, on_duplicate, vocabulary=vocabulary, event_kinds=event_kinds,
+                      known_targets=known_targets, yara_dir=yara_dir, sigma_dir=sigma_dir)
+
+
+def _import_result(yara_dir, sigma_dir) -> dict:
     result = {"imported": 0, "duplicates": [], "errors": []}
     if yara_dir is not None:
         result.update(yara_imported=0, yara_duplicates=[])
     if sigma_dir is not None:
         result.update(sigma_imported=0, sigma_duplicates=[])
-    try:
-        doc = yaml.safe_load(Path(src).read_text(encoding="utf-8"))
-    except Exception as e:
-        result["errors"].append(f"{Path(src).name}: {(str(e).splitlines() or [type(e).__name__])[0]}")
-        return result
-    if not isinstance(doc, dict) or doc.get("format") != FORMAT or not isinstance(doc.get("hunts"), list):
-        result["errors"].append(f"{Path(src).name}: not an {FORMAT} file")
-        return result
+    return result
+
+
+def import_doc(dirpath: Path, doc: dict, on_duplicate: str, *, vocabulary: set[str] | None = None,
+               event_kinds: set[str] | None = None, known_targets: set[str] | None = None,
+               yara_dir: Path | None = None, sigma_dir: Path | None = None) -> dict:
+    """import_hunts for a document already read: its `hunts`, `yara` and `sigma` lists (each optional here)."""
+    if on_duplicate not in _DUP_MODES:
+        raise ValueError(f"on_duplicate must be one of {_DUP_MODES}")
+    result = _import_result(yara_dir, sigma_dir)
+    if not isinstance(doc.get("hunts") or [], list):
+        result["errors"].append("hunts: expected a list")
+        doc = {**doc, "hunts": []}
     dirpath = Path(dirpath)
     dirpath.mkdir(parents=True, exist_ok=True)
     # Any stored copy of an id (shown, stale or invalid) makes an imported hunt a duplicate.
     # Corrupt files can't be parsed: imported ids are matched as exact tokens in their text.
     copies, _, unreadable, _ = _scan(dirpath, None, None)
     known = {c.raw.get("hunt_id") for c in copies if isinstance(c.raw, dict)}
-    for i, h in enumerate(doc["hunts"], 1):
+    for i, h in enumerate(doc.get("hunts") or [], 1):
         hid = h.get("hunt_id") if isinstance(h, dict) else None
         try:
             clash = next((n for n, text in unreadable.items() if hid and _id_in_text(hid, text)), None)

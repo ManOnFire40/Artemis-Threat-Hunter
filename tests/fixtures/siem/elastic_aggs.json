@@ -1,0 +1,1 @@
+{"aggregations":{"event.dataset":{"buckets":[{"key":"windows.sysmon_operational","doc_count":100,"code":{"buckets":[{"key":"1","doc_count":60},{"key":"22","doc_count":40}]}},{"key":"system.security","doc_count":50,"code":{"buckets":[{"key":"4624","doc_count":50}]}}]},"event.module":{"buckets":[{"key":"windows","doc_count":100,"code":{"buckets":[{"key":"1","doc_count":60}]}}]}}}

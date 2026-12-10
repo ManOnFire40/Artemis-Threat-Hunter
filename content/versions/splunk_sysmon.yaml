@@ -52,6 +52,12 @@ fields:
   winlog.sub_status: SubStatus
   winlog.channel: Channel
 field_overrides:
+  # Sysmon writes Hashes="MD5=...,SHA256=..." on process creation; the Splunk Add-on for Sysmon extracts each
+  # hash into its own field (MD5, SHA1, SHA256). File creation (event 11) carries no hash.
+  process_start:
+    hash.md5: MD5
+    hash.sha1: SHA1
+    hash.sha256: SHA256
   process_access:
     process.image: SourceImage
     actor.image: SourceImage
