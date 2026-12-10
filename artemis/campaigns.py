@@ -90,9 +90,11 @@ def validate(data: dict, existing: dict | None = None) -> dict:
             continue
         seen.add(tid)
         base = dict(old.get(tid) or {"id": tid, "status": "todo", "note": "", "platform": None, "updated": None})
-        for key in ("status", "note", "platform"):
+        for key in ("status", "note", "platform", "updated"):
             if key in entry:
                 base[key] = entry[key]
+        if base.get("updated") is not None and not (isinstance(base["updated"], str) and len(base["updated"]) <= 40):
+            raise ValueError("updated must be a date and time")
         if base["status"] not in STATUSES:
             raise ValueError(f"unknown status {base['status']!r}")
         base["note"] = _clean_text(base.get("note"), "note", 2000)

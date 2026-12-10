@@ -125,3 +125,14 @@ def test_api_round_trip(tmp_path):
     res = api2.pack_install(None, "skip")
     assert res["installed"]["hunts"] == 1 and "payload" in res
     assert "error" in api2.pack_open("format: nope\n")
+
+
+def test_campaign_progress_keeps_hunted_dates(tmp_path):
+    src, dst = tmp_path / "a", tmp_path / "b"
+    _fill(src)
+    when = campmod.load(src, campmod.list_all(src)[0][0]["id"])["techniques"][0]["updated"]
+    assert when
+    doc, _ = packs.build(src, None, {"campaigns": [campmod.list_all(src)[0][0]["id"]]}, keep_progress=True)
+    packs.install(dst, packs.parse(packs.dump(doc)), None, "skip")
+    t = campmod.load(dst, campmod.list_all(dst)[0][0]["id"])["techniques"][0]
+    assert t["status"] == "findings" and t["updated"] == when
