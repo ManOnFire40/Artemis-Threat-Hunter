@@ -653,6 +653,12 @@
   </ul>
   <p>Every tab, card, code block, badge and window follows the theme. The PDF hunt report keeps its own dark
     design whatever the theme.</p>
+  <h3 id="doc-docs-pdf">This documentation as a PDF</h3>
+  <p>Run <code>py -m artemis --docs-pdf "Artemis Threat Hunter — Documentation.pdf" --docs-author "Your name"</code>
+    to print every section of this tab, with its screenshots, as a dark PDF: a cover with the Artemis mark, a table
+    of contents, numbered sections and page numbers. It needs Playwright with Chromium on the machine that builds
+    it (<code>pip install playwright</code>, then <code>python -m playwright install chromium</code>); the app
+    itself does not.</p>
   <h3 id="doc-export-html">Share Artemis as one HTML file</h3>
   <p>Run <code>py -m artemis --export-html artemis.html</code> to write a standalone page that opens in any
     browser, with the Rules tab, Sigma section and this documentation. Add <code>--with-sigma</code> for the

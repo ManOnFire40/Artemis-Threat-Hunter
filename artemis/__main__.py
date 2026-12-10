@@ -1,6 +1,7 @@
 """Entry point: `python -m artemis` opens the desktop window;
 `python -m artemis --export-html PATH [--with-sigma] [--with-sigmahq-text] [--with-yara-forge]` writes the
 standalone HTML file;
+`--docs-pdf PATH [--docs-author NAME]` prints the documentation (the Docs tab) as a dark PDF (needs Playwright);
 `--build-catalog`, `--build-sigma-bundle` and `--build-yara-bundle` build the bundled content at build time."""
 import argparse
 import json
@@ -114,6 +115,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="convert Sigma rule folders into a bundle file and exit")
     parser.add_argument("--build-yara-bundle", nargs="+", metavar=("OUT_JSON", "YAR_FILE_OR_DIR"), type=Path,
                         help="parse and ATT&CK-map .yar files (or folders of them) into a bundle file and exit")
+    parser.add_argument("--docs-pdf", metavar="PATH", type=Path,
+                        help="write the documentation (the Docs tab, with screenshots) as a PDF and exit; needs Playwright")
+    parser.add_argument("--docs-author", metavar="NAME", default="",
+                        help="with --docs-pdf: the name on the cover and in the footer")
     parser.add_argument("--check-yara-curated", action="store_true",
                         help="compile every curated YARA rule with yara-python (warns only) and exit")
     args = parser.parse_args(argv)
@@ -121,6 +126,15 @@ def main(argv: list[str] | None = None) -> int:
         args.with_sigma = True
     if args.check_yara_curated:
         return _check_yara_curated()
+    if args.docs_pdf is not None:
+        from artemis.docs_pdf import render_pdf
+        try:
+            render_pdf(args.docs_pdf, author=args.docs_author)
+        except RuntimeError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        print(f"Wrote {args.docs_pdf}")
+        return 0
     if args.build_catalog:
         return _build_catalog(*args.build_catalog)
     if args.build_sigma_bundle:

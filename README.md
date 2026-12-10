@@ -77,6 +77,9 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
   uses the app's dark colours: a cover with the analyst's name, verdict tiles
   and a breakdown bar, finding cards, query blocks, an evidence table and a
   timeline.
+- **Documentation PDF.** `py -m artemis --docs-pdf PATH [--docs-author NAME]`
+  prints the Docs tab, with every screenshot, as a dark PDF with the Artemis
+  logo, a contents page and page numbers (needs Playwright at build time).
 - **Themes.** Settings > Appearance switches between Artemis dark, Light,
   Terminal green, SOC navy and High contrast; the choice is remembered.
 - **Small windows.** When the header does not fit on one line the tabs move to
