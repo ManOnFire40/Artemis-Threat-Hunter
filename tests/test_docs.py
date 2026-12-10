@@ -47,6 +47,7 @@ def test_sections_and_anchors():
     "Track as campaign", "Threat group", "Cases", "Save to case", "True positive", "False positive", "Timeline",
     "Report (PDF)", "Report (Markdown)", "Share hunt pack", ".artemis-pack.yaml", "Keep both", "my-cases", "Sync YARA Forge rules", "Use the built-in rules again", "SIEM and EDR connections", "Sigma and YARA rules",
     "Import, export and share hunts", "Analyst", "Tab description", "Small windows", "Appearance", "Terminal green", "High contrast", "SOC navy", "--docs-pdf", "Threat actors", "Group-IB Threat Intelligence", "Pull threat actors", "Import JSON files", "tap.group-ib.com",
+    "Video walkthrough", "https://youtu.be/q-vSnNs-37o",
 ])
 def test_covers_feature(term):
     assert term.lower() in htmllib.unescape(DOCS).lower()

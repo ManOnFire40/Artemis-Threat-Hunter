@@ -1769,6 +1769,23 @@ class Api:
         except Exception as exc:
             return {"error": str(exc)}
 
+    # Only these sites can be opened from the Docs tab, so page content can never launch an arbitrary URL.
+    LINK_HOSTS = ("youtu.be", "www.youtube.com", "youtube.com")
+
+    def open_link(self, url: str) -> dict:
+        """Open a documentation link (the video walkthrough) in the system browser."""
+        try:
+            import urllib.parse
+            import webbrowser
+            parts = urllib.parse.urlsplit(str(url))
+            if parts.scheme != "https" or parts.hostname not in self.LINK_HOSTS or parts.username or parts.port:
+                raise ValueError("only YouTube links can be opened from the docs")
+            if not webbrowser.open(parts.geturl(), new=2):
+                raise ValueError("no web browser found")
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
     def open_data_folder(self) -> dict:
         try:
             if self._data_dir is None:

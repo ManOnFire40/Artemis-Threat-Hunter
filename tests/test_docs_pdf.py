@@ -22,6 +22,7 @@ def test_page_has_cover_contents_every_section_and_screenshot():
     # Every screenshot of the Docs tab is in the PDF, inlined (no file paths left).
     assert page.count('src="data:image/') == len(re.findall(r"<img ", docs)) and 'src="docs/' not in page
     assert "background: var(--bg)" in page                                   # dark pages
+    assert 'href="https://youtu.be/q-vSnNs-37o"' in page                     # the video walkthrough link
 
 
 def test_toc_lists_subsections():

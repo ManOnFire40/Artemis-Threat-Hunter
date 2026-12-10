@@ -57,7 +57,9 @@ html, body { margin: 0; background: var(--bg); color: var(--text-2);
 .cover .meta { position: absolute; left: 20mm; bottom: 12mm; display: flex; gap: 14mm; }
 .cover .meta div { font-size: 8pt; letter-spacing: .14em; color: var(--muted); font-weight: 700; }
 .cover .meta b { display: block; margin-top: 3px; font-size: 10.5pt; letter-spacing: 0; color: var(--text); font-weight: 600; }
-.cover .pills { position: absolute; left: 20mm; top: 180mm; display: flex; flex-wrap: wrap; gap: 6px; max-width: 150mm; }
+.cover .video { top: 174mm; font-size: 11pt; }
+.cover .video a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.cover .pills { position: absolute; left: 20mm; top: 186mm; display: flex; flex-wrap: wrap; gap: 6px; max-width: 150mm; }
 .cover .pills span { border: 1px solid var(--border-strong); background: rgba(19,29,51,.8); color: var(--text-2);
   border-radius: 999px; padding: 2px 10px; font-size: 8.5pt; }
 
@@ -154,6 +156,9 @@ def toc(docs: str) -> list[dict]:
     return out
 
 
+VIDEO_URL = "https://youtu.be/q-vSnNs-37o"
+
+
 def build_html(ui_dir: Path = UI_DIR, author: str = "", date: str | None = None) -> str:
     """The whole documentation as one self-contained HTML page (screenshots inlined) ready to print."""
     docs = render_docs(ui_dir)
@@ -185,6 +190,7 @@ def build_html(ui_dir: Path = UI_DIR, author: str = "", date: str | None = None)
         + "<h1>Artemis <span>Threat Hunter</span><br>Documentation</h1>"
         + '<p class="sub">How every feature works: from a MITRE ATT&amp;CK technique to ready-to-copy hunting '
           "queries, rules, hunt plans, cases and reports.</p>"
+        + f'<p class="sub video">Video walkthrough: <a href="{VIDEO_URL}">{VIDEO_URL}</a></p>'
         + '<div class="pills">' + "".join(f"<span>{_html.escape(p)}</span>" for p in pills) + "</div>"
         + '<div class="bar"></div><div class="meta">'
         + "".join(f"<div>{k}<b>{_html.escape(v)}</b></div>" for k, v in meta) + "</div></div>"
