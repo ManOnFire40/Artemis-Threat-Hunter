@@ -362,3 +362,32 @@ def test_each_tab_has_a_usage_line_under_it(tmp_path):
             seen[name] = desc
         assert len(seen) == 9 and len(set(seen.values())) == 9
         assert not errors
+
+
+@pytest.mark.parametrize("width", [1000, 800, 640])
+def test_header_fits_small_windows(tmp_path, width):
+    with open_app(sync_api, tmp_path, viewport=(width, 760)) as (pg, api, data, errors):
+        for v in ("techniques", "actors", "cases", "docs"):
+            pg.click(f"#view-{v}")
+            res = pg.evaluate("""() => {
+              const W = document.documentElement.clientWidth, bad = [];
+              for (const e of document.querySelectorAll('.topbar *, .view-intro *')) {
+                const b = e.getBoundingClientRect();
+                if (b.width && e.offsetParent !== null && (b.right > W + 1 || b.left < -1)) bad.push(e.className || e.tagName);
+              }
+              const mark = document.querySelector('.wordmark'), pick = document.getElementById('platform-button');
+              return {row: document.documentElement.classList.contains('tabs-row'), bad: bad,
+                      page: document.documentElement.scrollWidth - W, cut: mark.scrollWidth > mark.clientWidth + 1,
+                      pick: pick.getBoundingClientRect().width};
+            }""")
+            assert res["row"] and res["bad"] == [] and res["page"] <= 0 and not res["cut"] and res["pick"] >= 150, (v, res)
+        assert not errors
+
+
+def test_header_stays_on_one_row_when_it_fits(tmp_path):
+    with open_app(sync_api, tmp_path, viewport=(1600, 900)) as (pg, api, data, errors):
+        assert not pg.evaluate("document.documentElement.classList.contains('tabs-row')")
+        pg.set_viewport_size({"width": 1000, "height": 760})
+        pg.wait_for_function("document.documentElement.classList.contains('tabs-row')")
+        pg.set_viewport_size({"width": 1600, "height": 900})
+        pg.wait_for_function("!document.documentElement.classList.contains('tabs-row')")

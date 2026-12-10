@@ -11626,12 +11626,29 @@
 
   /* html.narrow (technique list is a drawer) and html.stack (panes stack) from the zoom-adjusted width,
      so 150 % zoom on a 1366 px window lays out like a 910 px one. */
+  // When the brand, the nine tabs and the platform picker do not fit on one line, the tabs move to a second
+  // header row of their own (html.tabs-row), so nothing is cut off or overlaps.
+  function fitTopbar() {
+    var root = document.documentElement;
+    var bar = document.querySelector(".topbar");
+    if (!bar) return;
+    root.classList.remove("tabs-row");
+    var mark = bar.querySelector(".wordmark");
+    var pick = els.platformButton || document.getElementById("platform-button");
+    var u = parseFloat(getComputedStyle(root).getPropertyValue("--u")) || 1;
+    var tight = bar.scrollWidth > bar.clientWidth + 1 ||
+      (mark && mark.offsetParent && mark.scrollWidth > mark.clientWidth + 1) ||
+      (pick && pick.getBoundingClientRect().width < 190 * u);
+    root.classList.toggle("tabs-row", !!tight);
+  }
+
   function updateLayoutClasses() {
     var root = document.documentElement;
     var effective = (window.innerWidth || root.clientWidth || 0) / (state.zoom || 1);
     root.classList.toggle("narrow", effective < NARROW_BELOW);
     root.classList.toggle("stack", effective < STACK_BELOW);
     root.classList.toggle("tabs-compact", effective < 1560);   // nine view tabs: tighter below this width
+    fitTopbar();
     positionViewIntro();
     if (state.drawerOpen && !drawerMode() && els.drawerButton) setDrawer(false);
     rulesOnResize();
@@ -11913,6 +11930,7 @@
 
     updateLayoutClasses();
     window.addEventListener("resize", updateLayoutClasses);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateLayoutClasses);
     els.drawerButton.addEventListener("click", function () { setDrawer(!state.drawerOpen, els.drawerButton); });
     els.drawerScrim.addEventListener("click", function () { setDrawer(false, els.drawerButton); });
 

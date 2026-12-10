@@ -1878,6 +1878,15 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .stack .platform-menu { right: auto; left: 0; width: min(calc(380 * var(--u)), calc(100vw - var(--sp-5))); }
 .stack .build-grid, .stack .field-pair, .stack .platform-picks { grid-template-columns: minmax(0, 1fr); }
 .stack .preview { position: static; }
+
+/* Header on two rows when one is too narrow: brand and tools first, then the tabs across the full width. */
+.tabs-row .topbar { flex-wrap: wrap; height: auto; row-gap: calc(8 * var(--u)); column-gap: calc(10 * var(--u)); padding-top: calc(8 * var(--u)); padding-bottom: calc(8 * var(--u)); }
+.tabs-row .topbar-tools { display: contents; }
+.tabs-row .brand { margin-right: auto; }
+.tabs-row .platform, .tabs-row #status, .tabs-row .settings, .tabs-row #about-button { order: 1; }
+.tabs-row .view-switch { order: 2; flex: 1 1 100%; display: flex; overflow-x: auto; scrollbar-width: none; }
+.tabs-row .view-switch::-webkit-scrollbar { display: none; }
+.tabs-row .view-tab { flex: 1 0 auto; }
 .stack .cond-row { grid-template-columns: calc(40 * var(--u)) minmax(0, 1fr) calc(96 * var(--u)) calc(28 * var(--u)); }
 
 @media (prefers-reduced-motion: no-preference) {
