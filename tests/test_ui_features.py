@@ -356,10 +356,9 @@ def test_each_tab_has_a_usage_line_under_it(tmp_path):
             assert name == tab.inner_text()
             desc = pg.locator("#view-intro .view-intro-desc").inner_text()
             assert len(desc) > 30 and desc.endswith(".")
-            # The line starts under the open tab (or as far right as it fits).
-            t = tab.bounding_box()
+            # The line is centred in the window.
             line = pg.locator("#view-intro .view-intro-text").bounding_box()
-            assert line["x"] <= t["x"] + 1 and line["x"] + line["width"] <= 1400
+            assert abs(line["x"] + line["width"] / 2 - 700) <= 2
             seen[name] = desc
         assert len(seen) == 9 and len(set(seen.values())) == 9
         assert not errors

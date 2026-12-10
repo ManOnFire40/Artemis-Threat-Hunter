@@ -309,11 +309,12 @@ button { -webkit-tap-highlight-color: transparent; }
 
 .banners { flex: none; }
 
-/* Under the tab bar: what the open tab is for, starting under that tab. */
+/* Under the tab bar: what the open tab is for, centred in the window. */
 .view-intro {
   flex: none;
   position: relative;
-  padding: calc(7 * var(--u)) var(--sp-4) calc(7 * var(--u)) calc(20 * var(--u));
+  text-align: center;
+  padding: calc(7 * var(--u)) var(--sp-4);
   background: var(--panel);
   border-bottom: 1px solid var(--border);
   overflow: hidden;
@@ -334,6 +335,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .view-intro-name { flex: none; color: var(--accent-text); font-weight: 600; }
 .view-intro-desc { min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stack .view-intro-desc { white-space: normal; }
+.stack .view-intro-text { text-align: center; }
 
 .banner {
   display: flex;

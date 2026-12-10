@@ -5800,19 +5800,15 @@
     positionViewIntro();
   }
 
-  // Start the line under the open tab (moved left when it would not fit), with a caret pointing at the tab.
+  // The line is centred in the window; a short accent mark on its top edge points at the open tab.
   function positionViewIntro() {
     var box = els.viewIntro;
     if (!box || box.hidden || !box.firstChild) return;
-    var caret = box.firstChild, line = box.lastChild;
+    var caret = box.firstChild;
     var tab = document.querySelector("#view-switch .view-tab[aria-selected=true]");
-    line.style.marginLeft = "0px";
     var b = box.getBoundingClientRect();
     if (!tab || !b.width || document.documentElement.classList.contains("stack")) { caret.hidden = true; return; }
     var t = tab.getBoundingClientRect();
-    var pad = parseFloat(getComputedStyle(box).paddingLeft) || 0;
-    var room = b.width - 2 * pad - line.getBoundingClientRect().width;
-    line.style.marginLeft = Math.max(0, Math.min(t.left - b.left - pad, room)) + "px";
     caret.hidden = false;
     caret.style.left = (t.left - b.left + t.width / 2) + "px";
   }
