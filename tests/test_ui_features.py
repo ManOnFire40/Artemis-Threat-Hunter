@@ -343,3 +343,23 @@ def test_threat_actor_profile_to_hunt_plan_and_group_ib_pull(tmp_path):
         pg.locator("#actors-view .actor-item", has_text="NewGroup77").wait_for()
         assert "KEY-SECRET-1" not in pg.content()
         assert not errors
+
+
+def test_each_tab_has_a_usage_line_under_it(tmp_path):
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        seen = {}
+        for tab in pg.locator("#view-switch .view-tab").all():
+            tab.click()
+            intro = pg.locator("#view-intro")
+            assert intro.is_visible()
+            name = pg.locator("#view-intro .view-intro-name").inner_text()
+            assert name == tab.inner_text()
+            desc = pg.locator("#view-intro .view-intro-desc").inner_text()
+            assert len(desc) > 30 and desc.endswith(".")
+            # The line starts under the open tab (or as far right as it fits).
+            t = tab.bounding_box()
+            line = pg.locator("#view-intro .view-intro-text").bounding_box()
+            assert line["x"] <= t["x"] + 1 and line["x"] + line["width"] <= 1400
+            seen[name] = desc
+        assert len(seen) == 9 and len(set(seen.values())) == 9
+        assert not errors

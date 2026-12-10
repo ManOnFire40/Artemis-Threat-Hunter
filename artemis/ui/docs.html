@@ -16,10 +16,24 @@
     <li><b>Header:</b> the <b>Techniques | Rules | Coverage | Campaigns | Threat actors | Hunt plan | Cases | IOCs | Docs</b> switch, the <b>Platform</b> menu, the platform's status
       (<span class="doc-pill doc-verified">verified</span>, <span class="doc-pill doc-docs">docs-only</span> or
       <span class="doc-pill doc-env">your SIEM</span>), the <b>Settings</b> (gear) menu and <b>About</b>.</li>
+    <li><b>Tab description:</b> under the tabs, one line says what the open tab is for. It starts under that tab:
+      <ul>
+        <li><b>Techniques</b>: pick an ATT&amp;CK technique to get ready-to-copy hunt queries, YARA and Sigma rules for your platform.</li>
+        <li><b>Rules</b>: browse, search and export every YARA and Sigma rule in Artemis, your own included.</li>
+        <li><b>Coverage</b>: see which ATT&amp;CK techniques each platform can hunt, compare platforms and find detection gaps.</li>
+        <li><b>Campaigns</b>: group techniques into a hunt campaign and track what you hunted and when.</li>
+        <li><b>Threat actors</b>: look up well-known threat actors and their TTPs, then build a hunt plan against one.</li>
+        <li><b>Hunt plan</b>: turn a hypothesis or a threat actor into a plan: data sources to check and queries in order.</li>
+        <li><b>Cases</b>: keep an investigation's evidence, verdicts, notes and timeline, then export the hunt report.</li>
+        <li><b>IOCs</b>: paste hashes, IPs, domains or URLs and get hunt queries for them on your platform.</li>
+        <li><b>Docs</b>: how every feature works, with screenshots and keyboard shortcuts.</li>
+      </ul></li>
     <li><b>Technique list:</b> grouped by tactic, with a search box (<kbd>/</kbd>), filter chips and a count of
       techniques that have queries on the current platform.</li>
     <li><b>Detail:</b> the technique's queries, then its YARA and Sigma sections.</li>
   </ul>
+  <figure><img src="docs/tab-descriptions.jpg" alt="The line under the tab bar that describes the open tab, for six of the tabs">
+    <figcaption>The tab description line, shown here for six tabs: it starts under the open tab.</figcaption></figure>
   <h3 id="doc-first-hunt">Your first hunt in four steps</h3>
   <ol>
     <li>Open the <b>Platform</b> menu and choose your product and version (for example <i>KATA 7.1</i>,

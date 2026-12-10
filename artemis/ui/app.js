@@ -72,6 +72,18 @@
   var SIGMA_TEXT_MISSING = "Rule text not included in this export";
   var SIGMA_PICK_TECHNIQUE = "Pick at least one technique: add its ID here, or tag the rule with attack.tNNNN.";
   var SESSION_IMPORT_LABEL = "Preview a Sigma folder (this session only)";
+  // One line under the tab bar, under the open tab: what the tab is for.
+  var VIEW_INTROS = {
+    techniques: "Pick an ATT&CK technique to get ready-to-copy hunt queries, YARA and Sigma rules for your platform.",
+    rules: "Browse, search and export every YARA and Sigma rule in Artemis, your own included.",
+    coverage: "See which ATT&CK techniques each platform can hunt, compare platforms and find detection gaps.",
+    campaigns: "Group techniques into a hunt campaign and track what you hunted and when.",
+    actors: "Look up well-known threat actors and their TTPs, then build a hunt plan against one.",
+    plans: "Turn a hypothesis or a threat actor into a plan: data sources to check and queries in order.",
+    cases: "Keep an investigation's evidence, verdicts, notes and timeline, then export the hunt report.",
+    iocs: "Paste hashes, IPs, domains or URLs and get hunt queries for them on your platform.",
+    docs: "How every feature works, with screenshots and keyboard shortcuts."
+  };
   var TECHNIQUE_ID = /^T\d{4}(?:\.\d{3})?$/;
   var CATALOG_FALLBACK_TEXT = "Full ATT&CK catalog not bundled — showing techniques that have queries";
   var NO_BUNDLE_TEXT = "SigmaHQ rules not bundled — curated queries only";
@@ -5753,6 +5765,7 @@
       b.setAttribute("aria-selected", on ? "true" : "false");
       b.tabIndex = on ? 0 : -1;
     });
+    renderViewIntro();
     if (rules) {
       if (state.drawerOpen) setDrawer(false);
       fillTechniqueList();
@@ -5770,6 +5783,39 @@
   }
 
   function viewTabs() { return Array.prototype.slice.call(document.querySelectorAll("#view-switch .view-tab")); }
+
+  function renderViewIntro() {
+    var box = els.viewIntro;
+    if (!box) return;
+    var text = VIEW_INTROS[state.view] || "";
+    box.textContent = "";
+    box.hidden = !text;
+    if (!text) return;
+    var tab = document.querySelector("#view-switch .view-tab[aria-selected=true]");
+    box.appendChild(el("span", "view-intro-caret"));
+    var line = el("p", "view-intro-text");
+    line.appendChild(el("span", "view-intro-name", tab ? tab.textContent : ""));
+    line.appendChild(el("span", "view-intro-desc", text));
+    box.appendChild(line);
+    positionViewIntro();
+  }
+
+  // Start the line under the open tab (moved left when it would not fit), with a caret pointing at the tab.
+  function positionViewIntro() {
+    var box = els.viewIntro;
+    if (!box || box.hidden || !box.firstChild) return;
+    var caret = box.firstChild, line = box.lastChild;
+    var tab = document.querySelector("#view-switch .view-tab[aria-selected=true]");
+    line.style.marginLeft = "0px";
+    var b = box.getBoundingClientRect();
+    if (!tab || !b.width || document.documentElement.classList.contains("stack")) { caret.hidden = true; return; }
+    var t = tab.getBoundingClientRect();
+    var pad = parseFloat(getComputedStyle(box).paddingLeft) || 0;
+    var room = b.width - 2 * pad - line.getBoundingClientRect().width;
+    line.style.marginLeft = Math.max(0, Math.min(t.left - b.left - pad, room)) + "px";
+    caret.hidden = false;
+    caret.style.left = (t.left - b.left + t.width / 2) + "px";
+  }
 
   function setRulesFiltersQuiet(open) {
     rv.filtersOpen = open;
@@ -11590,6 +11636,7 @@
     root.classList.toggle("narrow", effective < NARROW_BELOW);
     root.classList.toggle("stack", effective < STACK_BELOW);
     root.classList.toggle("tabs-compact", effective < 1560);   // nine view tabs: tighter below this width
+    positionViewIntro();
     if (state.drawerOpen && !drawerMode() && els.drawerButton) setDrawer(false);
     rulesOnResize();
     if (imp && imp.dom && imp.dom.canvas && els.importWin && els.importWin.open) renderImportRows();
@@ -11842,6 +11889,7 @@
     els.settings = document.getElementById("settings");
     els.settingsButton = document.getElementById("settings-button");
     els.settingsMenu = document.getElementById("settings-menu");
+    els.viewIntro = document.getElementById("view-intro");
     els.drawerButton = document.getElementById("drawer-button");
     els.drawerScrim = document.getElementById("drawer-scrim");
     els.layout = document.getElementById("techniques-view");

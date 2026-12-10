@@ -309,6 +309,32 @@ button { -webkit-tap-highlight-color: transparent; }
 
 .banners { flex: none; }
 
+/* Under the tab bar: what the open tab is for, starting under that tab. */
+.view-intro {
+  flex: none;
+  position: relative;
+  padding: calc(7 * var(--u)) var(--sp-4) calc(7 * var(--u)) calc(20 * var(--u));
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+.view-intro[hidden] { display: none; }
+.view-intro-caret {
+  position: absolute;
+  top: -1px;
+  width: calc(28 * var(--u));
+  height: 2px;
+  margin-left: calc(-14 * var(--u));
+  border-radius: 0 0 2px 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
+}
+.view-intro-caret[hidden] { display: none; }
+.view-intro-text { display: inline-flex; gap: var(--sp-2); align-items: baseline; max-width: 100%; margin: 0; font-size: var(--fs-s); line-height: 1.4; }
+.view-intro-name { flex: none; color: var(--accent-text); font-weight: 600; }
+.view-intro-desc { min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stack .view-intro-desc { white-space: normal; }
+
 .banner {
   display: flex;
   gap: calc(10 * var(--u));
