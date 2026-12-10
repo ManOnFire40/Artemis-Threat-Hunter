@@ -11357,6 +11357,20 @@
         docsGo(a.getAttribute("href").slice(1));
         return;
       }
+      // Web links (the video walkthrough) open in the system browser; the app window never navigates away.
+      var ext = e.target.closest && e.target.closest("a[href^='https://']");
+      if (ext && root.contains(ext)) {
+        e.preventDefault();
+        var href = ext.getAttribute("href");
+        if (hasApi("open_link")) {
+          state.api.open_link(href).then(function (res) {
+            if (res && res.error) showToast("Couldn't open the link: " + res.error, true);
+          });
+        } else {
+          window.open(href, "_blank", "noopener");
+        }
+        return;
+      }
       var img = e.target.closest && e.target.closest(".docs-body img");
       if (img) docsZoom(img);
     });

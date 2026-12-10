@@ -1350,3 +1350,15 @@ def test_api_replace_yara_reports_a_clash_with_a_rule_already_under_the_target(m
     # Editing a rule in place replaces itself: that is not a clash.
     res = mine_api.replace_yara("Clash_B", ["T1105"], _yrule("Clash_B", "b3"), ["T1105"])
     assert res["clash"] == []
+
+
+def test_open_link_only_opens_youtube(mine_api, monkeypatch):
+    import webbrowser
+    opened = []
+    monkeypatch.setattr(webbrowser, "open", lambda url, new=0: opened.append(url) or True)
+    assert mine_api.open_link("https://youtu.be/q-vSnNs-37o") == {"ok": True}
+    assert opened == ["https://youtu.be/q-vSnNs-37o"]
+    for bad in ("http://youtu.be/x", "https://evil.example/x", "file:///etc/passwd", "https://u@youtu.be/x",
+                "https://youtu.be:8443/x", "javascript:alert(1)"):
+        assert "only YouTube links" in mine_api.open_link(bad)["error"], bad
+    assert len(opened) == 1

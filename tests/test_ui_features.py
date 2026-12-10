@@ -414,3 +414,24 @@ def test_theme_picker_applies_and_remembers_the_theme(tmp_path):
         pg.locator("#settings-menu [data-theme=dark]").click()
         assert pg.evaluate("document.documentElement.getAttribute('data-theme')") is None
         assert not errors
+
+
+def test_docs_video_link_opens_in_the_browser_not_the_app(tmp_path):
+    opened = []
+    from artemis.app import Api
+
+    class LinkApi(Api):
+        def open_link(self, url):
+            opened.append(url)
+            return {"ok": True}
+
+    with open_app(sync_api, tmp_path, api_factory=LinkApi) as (pg, api, data, errors):
+        pg.click("#view-docs")
+        pg.locator(".docs-toc-sublink", has_text="Video walkthrough").click()
+        start = pg.url
+        pg.locator(".docs-body a.doc-ext").first.click()
+        pg.wait_for_function("() => true")
+        pg.wait_for_timeout(200)
+        assert opened == ["https://youtu.be/q-vSnNs-37o"] and pg.url == start
+        assert pg.locator(".docs-body img[alt*='video walkthrough']").count() == 1
+        assert not errors
