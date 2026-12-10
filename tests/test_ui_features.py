@@ -270,3 +270,22 @@ def test_save_hits_to_a_case_tag_them_and_keep_a_timeline(tmp_path):
         assert "Saved 1 hit" in texts and "Marked evidence E1 as true positive" in texts and "Isolated WS-17" in texts
         assert "SECRET-TOKEN-123" not in (data / "my-cases").joinpath(next((data / "my-cases").iterdir()).name).read_text()
         assert not errors
+
+
+def test_sync_yara_forge_rules(tmp_path, monkeypatch):
+    from artemis import yara_sync
+    from tests.test_yara_sync import R1, R2, make_zip
+    monkeypatch.setattr(yara_sync, "download", lambda url, headers, opener=None, max_bytes=0:
+                        make_zip({"packages/core/yara-rules-core.yar": R1 + "\n" + R2}))
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        pg.click("#settings-button")
+        pg.get_by_role("menuitem", name="Sync YARA Forge rules").click()
+        win = pg.locator("#yara-sync-window")
+        win.get_by_role("radio", name="Extended").wait_for()
+        win.get_by_role("button", name="Check for updates").click()
+        win.locator(".sync-result").wait_for()
+        assert win.locator(".sync-count.is-new .camp-stat-num").inner_text() == "2"
+        win.get_by_role("button", name="Install 2 rules").click()
+        win.locator(".yara-sync-now", has_text="YARA Forge core, 2 rules").wait_for()
+        assert (data / "yara-sync" / "yara_forge_bundle.json").is_file()
+        assert not errors

@@ -79,6 +79,10 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
   `.artemis-pack.yaml` file, and imports one with a preview: choose the items,
   then skip, replace or keep both for the ones you already have. Packs never
   carry a token; server addresses and campaign notes stay out unless you ask.
+- **YARA Forge sync.** **Settings > Sync YARA Forge rules...** downloads the
+  latest YARA Forge release (core, extended or full) and shows which rules are
+  new, changed or removed before installing it. Your own YARA rules are never
+  touched, and one click goes back to the rules built into Artemis.
 - **Docs tab updated** for every feature above, with screenshots.
 - **Docs tab.** The header switch is now **Techniques | Rules | Docs** (`g d`).
   The Docs tab explains every feature with screenshots of the app: platforms,
@@ -551,6 +555,7 @@ the Windows rule folders with Windows' built-in `tar.exe`.
 The YARA step downloads the core rule set (a few MB) from
 `https://github.com/YARAHQ/yara-forge/releases/latest/download/yara-forge-rules-core.zip`
 the same way as SigmaHQ (`curl.exe`, then PowerShell and the Windows proxy).
+After install, **Settings > Sync YARA Forge rules...** updates it from inside the app.
 
 - Skip it entirely: `build_windows.bat noyara` (curated YARA rules only).
 - Build offline or behind a strict proxy: download

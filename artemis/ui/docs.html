@@ -457,13 +457,28 @@
     <figcaption>The YARA section: each rule with its source, licence and why it was mapped to the technique.</figcaption></figure>
   <ul>
     <li><b>Sources:</b> <code>curated</code> (written for Artemis), <code>yara-forge</code> (YARA Forge core set,
-      added at build time) and <code>mine</code>.</li>
+      added at build time and updated with <a href="#doc-yara-sync">Sync YARA Forge rules</a>) and <code>mine</code>.</li>
     <li><b>Why a rule is here:</b> <i>ATT&amp;CK id in rule</i> (its metadata names the technique),
       <i>keyword '…'</i> (a keyword match, a guess to review) or <i>curated</i> (mapped by hand).</li>
     <li><b>Where to run it:</b> a KATA YARA scan task, the <code>yara</code> command line, Velociraptor or THOR.
       Artemis gives you the text to copy; it does not run rules.</li>
     <li>Techniques with no file or memory artifact say <i>YARA doesn't apply</i> instead of showing an empty list.</li>
     <li><b>Add YARA</b> adds your own rule; it is compiled to check it before saving.</li>
+  </ul>
+  <h3 id="doc-yara-sync">Sync YARA Forge rules</h3>
+  <figure><img src="docs/yara-sync.jpg" alt="The Sync YARA Forge rules window with the package choice and new, changed and removed counts">
+    <figcaption><b>Settings › Sync YARA Forge rules…</b>: pick a package, check, and see what changed before
+      installing.</figcaption></figure>
+  <ul>
+    <li>Choose the package: <b>Core</b> (high accuracy, the set built into Artemis), <b>Extended</b> or <b>Full</b>,
+      and press <b>Check for updates</b>. Artemis downloads the latest release from the YARA Forge GitHub releases
+      (https only) and compares it, by rule name, with your last sync or with the built-in rules.</li>
+    <li>You see how many rules are <b>new</b>, <b>changed</b>, <b>removed</b> and unchanged, with their names.
+      Nothing is installed until you press <b>Install</b>.</li>
+    <li>Installing replaces the YARA Forge rules: each rule is checked and mapped to ATT&amp;CK the same way as at
+      build time. Your own YARA rules (<code>mine</code>) and the curated rules are never touched.</li>
+    <li><b>Use the built-in rules again</b> goes back to the set the app shipped with. The synced rules are kept in
+      the data folder (<code>yara-sync</code>).</li>
   </ul>
 </section>
 
@@ -536,11 +551,12 @@
     <li><b>Share hunt pack…</b>: see <a href="#doc-packs">Team sharing</a>.</li>
     <li><b>Connect SIEM…</b>: see <a href="#doc-siem">Connect SIEM</a>.</li>
     <li><b>Live connections…</b>: see <a href="#doc-live">Run and export hunts</a>.</li>
+    <li><b>Sync YARA Forge rules…</b>: see <a href="#doc-yara-sync">Sync YARA Forge rules</a>.</li>
     <li><b>Check a Sigma rule… / Sync Sigma rules…</b>: see <a href="#doc-sigma-check">Check and test a rule</a>
       and <a href="#doc-sigma-sync">Sync</a>.</li>
     <li><b>Open data folder</b>: your hunts (<code>my-hunts</code>), YARA (<code>my-yara</code>), Sigma
       (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), cases (<code>my-cases</code>), Sigma
-      sync state (<code>sigma-sync</code>) and window settings. Tokens are never stored there. The folder is
+      sync state (<code>sigma-sync</code>, <code>yara-sync</code>) and window settings. Tokens are never stored there. The folder is
       <code>%LOCALAPPDATA%\ArtemisThreatHunter</code>; set <code>ARTEMIS_DATA_DIR</code> to use another one.</li>
     <li><b>Try a Sigma folder (this session only)</b>: converts a folder of rules until you close Artemis.</li>
     <li><b>Zoom</b> 80–150 %, also with <kbd>Ctrl</kbd> <kbd>+</kbd>, <kbd>Ctrl</kbd> <kbd>-</kbd>,

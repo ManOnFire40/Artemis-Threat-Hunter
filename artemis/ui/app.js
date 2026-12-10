@@ -2677,7 +2677,8 @@
     return !!((els.editor && els.editor.open) || (els.yaraEditor && els.yaraEditor.open) ||
       (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open) ||
       (els.siemWin && els.siemWin.open) || (els.docsZoom && els.docsZoom.open) ||
-      (els.syncWin && els.syncWin.open) || (els.liveWin && els.liveWin.open) || (els.packWin && els.packWin.open));
+      (els.syncWin && els.syncWin.open) || (els.liveWin && els.liveWin.open) || (els.packWin && els.packWin.open) ||
+      (els.yaraSyncWin && els.yaraSyncWin.open));
   }
 
   function modalHead(idText, technique, titleText, onClose) {
@@ -10405,6 +10406,181 @@
     body.appendChild(row);
   }
 
+  /* ---------- YARA Forge sync (Settings > Sync YARA Forge rules) ---------- */
+
+  var ysn = null;
+
+  function openYaraSync(returnFocus) {
+    if (!hasApi("yara_sync_check")) return;
+    closePopover(false);
+    ysn = { info: null, pkg: "core", res: null, busy: false, error: null, returnFocus: returnFocus || document.activeElement };
+    if (!els.yaraSyncWin._wired) {
+      els.yaraSyncWin._wired = true;
+      els.yaraSyncWin.addEventListener("cancel", function (e) { e.preventDefault(); if (ysn && !ysn.busy) closeYaraSync(); });
+      els.yaraSyncWin.addEventListener("keydown", function (e) { if (e.key !== "Escape") trapTab(els.yaraSyncWin, e); });
+    }
+    showDialog(els.yaraSyncWin);
+    renderYaraSync();
+    yaraSyncLoad();
+  }
+
+  function yaraSyncLoad() {
+    Promise.resolve(state.api.yara_sync_info()).then(function (res) {
+      if (!ysn) return;
+      ysn.info = res && !res.error ? res : { packages: [] };
+      if (ysn.info.package) ysn.pkg = ysn.info.package;
+      renderYaraSync();
+    });
+  }
+
+  function closeYaraSync() {
+    if (!ysn) return;
+    var ret = ysn.returnFocus;
+    ysn = null;
+    hideDialog(els.yaraSyncWin);
+    els.yaraSyncWin.textContent = "";
+    if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
+  }
+
+  function yaraSyncBusy(on) {
+    ysn.busy = on;
+    els.yaraSyncWin.classList.toggle("is-busy", on);
+  }
+
+  function renderYaraSync() {
+    var d = els.yaraSyncWin;
+    d.textContent = "";
+    d.classList.toggle("is-busy", ysn.busy);
+    d.appendChild(modalHead("yara-sync-title", "YARA", "Sync YARA Forge rules", function () { if (!ysn.busy) closeYaraSync(); }));
+    var body = el("div", "modal-body sync-body");
+    body.appendChild(el("p", "field-hint", "Pull the latest YARA Forge release from GitHub. Artemis shows which rules " +
+      "are new, changed or removed before anything is installed. Your own YARA rules and the curated rules are never touched."));
+    var inf = ysn.info;
+    var now = el("p", "tool-note yara-sync-now");
+    if (!inf) now.textContent = "Reading what is installed…";
+    else if (inf.synced) now.textContent = "Installed: YARA Forge " + inf.package + ", " + plural(inf.rule_count || 0, "rule") +
+      ", synced " + String(inf.synced).slice(0, 10) + ".";
+    else now.textContent = "Installed: the YARA Forge rules built into Artemis" +
+      (inf.builtin && inf.builtin.rule_count ? " (" + plural(inf.builtin.rule_count, "rule") + ", " + String(inf.builtin.generated || "").slice(0, 10) + ")" : "") + ".";
+    body.appendChild(now);
+    if (inf && inf.synced) {
+      body.appendChild(button("button-ghost", "close", "Use the built-in rules again", function () {
+        yaraSyncBusy(true);
+        Promise.resolve(state.api.yara_sync_forget()).then(function (res) {
+          if (!ysn) return;
+          yaraSyncBusy(false);
+          if (res && res.payload) setPayload(res.payload);
+          if (res && res.error) showToast(res.error, true);
+          ysn.res = null;
+          yaraSyncLoad();
+        });
+      }));
+    }
+    var list = el("div", "sync-sources");
+    list.setAttribute("role", "radiogroup");
+    list.setAttribute("aria-label", "Package");
+    ((inf && inf.packages) || []).forEach(function (p) {
+      var lab = el("label", "sync-source" + (ysn.pkg === p.id ? " is-selected" : ""));
+      var r = el("input");
+      r.type = "radio";
+      r.name = "yara-sync-pkg";
+      r.checked = ysn.pkg === p.id;
+      r.addEventListener("change", function () { ysn.pkg = p.id; ysn.res = null; renderYaraSync(); });
+      lab.appendChild(r);
+      var txt = el("span", "sync-source-text");
+      var parts = p.label.split(": ");
+      txt.appendChild(el("span", "sync-source-name", parts[0]));
+      txt.appendChild(el("span", "sync-source-meta", parts.slice(1).join(": ")));
+      lab.appendChild(txt);
+      list.appendChild(lab);
+    });
+    body.appendChild(list);
+    var actions = el("div", "tool-actions");
+    var check = button("button-primary", "retry", ysn.busy ? "Checking…" : "Check for updates", yaraSyncCheck);
+    check.disabled = ysn.busy;
+    actions.appendChild(check);
+    body.appendChild(actions);
+    if (ysn.error) body.appendChild(el("p", "form-error", ysn.error));
+    if (ysn.res) body.appendChild(yaraSyncResult(ysn.res));
+    d.appendChild(body);
+    var foot = el("footer", "modal-foot");
+    var acts = el("div", "modal-actions");
+    acts.appendChild(button("", "close", "Close", function () { if (!ysn.busy) closeYaraSync(); }));
+    if (ysn.res) {
+      var apply = button("button-primary", "download", "Install " + plural(ysn.res.total, "rule"), yaraSyncApply);
+      apply.disabled = ysn.busy;
+      acts.appendChild(apply);
+    }
+    foot.appendChild(acts);
+    d.appendChild(foot);
+  }
+
+  function yaraSyncCheck() {
+    ysn.error = null;
+    ysn.res = null;
+    yaraSyncBusy(true);
+    renderYaraSync();
+    Promise.resolve(state.api.yara_sync_check(ysn.pkg)).then(function (res) {
+      if (!ysn) return;
+      yaraSyncBusy(false);
+      if (!res || res.error) ysn.error = (res && res.error) || "No answer";
+      else ysn.res = res;
+      renderYaraSync();
+    }, function (e) { if (ysn) { yaraSyncBusy(false); ysn.error = String(e); renderYaraSync(); } });
+  }
+
+  function yaraSyncResult(res) {
+    var box = el("section", "sync-result");
+    var dd = res.diff;
+    var head = el("div", "sync-counts");
+    [["new", "New", dd["new"].length], ["changed", "Changed", dd.changed.length],
+     ["removed", "Removed", dd.removed.length], ["same", "Unchanged", dd.unchanged]].forEach(function (c) {
+      var s = el("div", "camp-stat sync-count is-" + c[0]);
+      s.appendChild(el("span", "camp-stat-num", String(c[2])));
+      s.appendChild(el("span", "camp-stat-label", c[1]));
+      head.appendChild(s);
+    });
+    box.appendChild(head);
+    box.appendChild(el("p", "tool-note", plural(res.total, "rule") + " in the latest " + res.source.label + ", compared with " +
+      (res.first ? "the rules built into Artemis" : "your sync of " + String(res.synced || "").slice(0, 10) +
+        (res.previous_package && res.previous_package !== res.source.package ? " (" + res.previous_package + " package)" : "")) +
+      ". Installing replaces the YARA Forge rules (removed rules go away); you can go back to the built-in rules at any time."));
+    [["new", "New rules"], ["changed", "Changed rules"], ["removed", "Removed in this release"]].forEach(function (k) {
+      var items = dd[k[0]];
+      if (!items.length) return;
+      var det = el("details", "sync-list is-" + k[0]);
+      det.open = k[0] !== "new" && items.length <= 30;
+      det.appendChild(el("summary", null, k[1] + " (" + items.length + ")"));
+      var ul = el("ul");
+      items.slice(0, 500).forEach(function (it) {
+        var li = el("li");
+        li.appendChild(el("span", "sync-item-title mono", it.title));
+        if (it.path) li.appendChild(el("span", "sync-item-path mono", it.path));
+        ul.appendChild(li);
+      });
+      if (items.length > 500) ul.appendChild(el("li", "tool-note", "and " + (items.length - 500) + " more"));
+      det.appendChild(ul);
+      box.appendChild(det);
+    });
+    return box;
+  }
+
+  function yaraSyncApply() {
+    yaraSyncBusy(true);
+    renderYaraSync();
+    Promise.resolve(state.api.yara_sync_apply()).then(function (out) {
+      if (!ysn) return;
+      yaraSyncBusy(false);
+      if (!out || out.error) { ysn.error = (out && out.error) || "No answer"; renderYaraSync(); return; }
+      if (out.payload) setPayload(out.payload);
+      var msg = "Installed " + plural(out.installed || 0, "YARA Forge rule") + " (" + (out.mapped || 0) + " mapped to ATT&CK)";
+      if (out.skipped && out.skipped.length) msg += "; " + out.skipped.length + " left out (e.g. " + out.skipped[0][0] + ": " + out.skipped[0][1] + ")";
+      showToast(msg);
+      ysn.res = null;
+      yaraSyncLoad();
+    }, function (e) { if (ysn) { yaraSyncBusy(false); ysn.error = String(e); renderYaraSync(); } });
+  }
+
   /* ---------- Sigma repository sync (Settings > Sync Sigma rules) ---------- */
 
   var syn = null;
@@ -10867,6 +11043,11 @@
           syncItem.appendChild(el("span", "popover-sub", "Pull new and changed rules from SigmaHQ or your own Git repository"));
           menu.appendChild(syncItem);
         }
+        if (hasApi("yara_sync_check")) {
+          var ysItem = menuItem("retry", "Sync YARA Forge rules\u2026", function () { closePopover(false); openYaraSync(els.settingsButton); });
+          ysItem.appendChild(el("span", "popover-sub", "Pull the latest YARA Forge release (core, extended or full)"));
+          menu.appendChild(ysItem);
+        }
         menu.appendChild(el("div", "popover-sep"));
       }
       menu.appendChild(menuItem("folder", "Open data folder", function () { closePopover(true); runOpenFolder(); }));
@@ -11197,6 +11378,7 @@
     els.syncWin = document.getElementById("sync-window");
     els.liveWin = document.getElementById("live-window");
     els.packWin = document.getElementById("pack-window");
+    els.yaraSyncWin = document.getElementById("yara-sync-window");
     els.casesView = document.getElementById("cases-view");
     els.settings = document.getElementById("settings");
     els.settingsButton = document.getElementById("settings-button");

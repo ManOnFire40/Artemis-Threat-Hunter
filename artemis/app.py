@@ -23,6 +23,7 @@ from artemis import ioc as iocmod
 from artemis import sigma_check
 from artemis import campaigns as campmod
 from artemis import sigma_sync
+from artemis import yara_sync
 from artemis import gaps as gapsmod
 from artemis import hypothesis as hypmod
 from artemis import packs as packmod
@@ -1185,6 +1186,59 @@ class Api:
                         q.unlink()
                 if (sigma_sync.sync_dir(data) / "sigmahq").is_dir():
                     shutil.rmtree(sigma_sync.sync_dir(data) / "sigmahq")
+            return {"payload": self._rebuild()[0]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ YARA Forge sync
+
+    def yara_sync_info(self) -> dict:
+        """The installed YARA Forge rules (synced package or built-in) and the packages on offer."""
+        try:
+            out = yara_sync.info(self._data_dir)
+            try:
+                b = json.loads((resource_path("content") / "yara_bundle.json").read_text(encoding="utf-8"))
+                out["builtin"] = {"rule_count": b.get("rule_count"), "generated": b.get("generated")}
+            except Exception:
+                out["builtin"] = None
+            return out
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def yara_sync_check(self, package: str = "core") -> dict:
+        """Download the latest YARA Forge package and compare it; nothing is installed yet."""
+        try:
+            data = self._need_data()
+            answer, pending = yara_sync.check(data, package, resource_path("content") / "yara_bundle.json",
+                                              opener=getattr(self, "_yara_sync_opener", None))
+            self._yara_pending = pending
+            return answer
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def yara_sync_apply(self) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            data = self._need_data()
+            pending = getattr(self, "_yara_pending", None)
+            if not pending:
+                raise ValueError("check for updates first")
+            from artemis.catalog import load_catalog
+            content = resource_path("content")
+            techniques, source = load_catalog(content, [], [])
+            catalog_ids = {t["id"] for t in techniques} if source != "fallback" else None
+            result = yara_sync.apply(data, pending, content / "yara_attack_map.yaml", catalog_ids)
+            self._yara_pending = None
+            result["payload"] = self._rebuild()[0]
+            return result
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def yara_sync_forget(self) -> dict:
+        """Go back to the YARA Forge rules built into Artemis."""
+        try:
+            yara_sync.forget(self._need_data())
             return {"payload": self._rebuild()[0]}
         except Exception as exc:
             return {"error": str(exc)}

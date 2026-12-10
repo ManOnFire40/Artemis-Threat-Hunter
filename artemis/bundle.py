@@ -246,6 +246,9 @@ def build_payload(content_dir: Path, override: Path | None = None, sigma: Import
     catalog_ids = {c["id"] for c in catalog} if source != "fallback" else None
     yara_rules, yara_errors = _curated_yara(content_dir, catalog_ids)
     compile_check(yara_rules)  # my rules are checked as they load; forge rules at build time
+    if yara_bundle_path is None and my_dir is not None:  # YARA Forge synced into the data folder wins too
+        from artemis.yara_sync import bundle_path as synced_yara_bundle
+        yara_bundle_path = synced_yara_bundle(Path(my_dir))
     yara_bundle_path = Path(yara_bundle_path) if yara_bundle_path is not None else content_dir / "yara_bundle.json"
     yara_rules += load_yara_bundle(yara_bundle_path)
     if my_dir is not None:
