@@ -8520,7 +8520,7 @@
     var seg = el("div", "camp-seg cov-mode");
     seg.setAttribute("role", "radiogroup");
     seg.setAttribute("aria-label", "Coverage view");
-    [["matrix", "Matrix"], ["compare", "Compare platforms"]].forEach(function (m) {
+    [["matrix", "Matrix"], ["compare", "Compare platforms"]].concat(hasApi("gap_analyze") ? [["gaps", "Detection gaps"]] : []).forEach(function (m) {
       var b = el("button", "camp-seg-item", m[1]);
       b.type = "button";
       b.setAttribute("role", "radio");
@@ -8549,6 +8549,17 @@
       legend.appendChild(k);
     });
     parts.side.appendChild(legend);
+    covv.legend = legend;
+    var gl = el("div", "cov-legend gap-legend");
+    GAP_CATS.forEach(function (k) {
+      var key = el("span", "cov-key");
+      key.appendChild(el("span", "cov-swatch gap-" + k[0]));
+      key.appendChild(document.createTextNode(k[1]));
+      key.title = k[2];
+      gl.appendChild(key);
+    });
+    parts.side.appendChild(gl);
+    covv.gapLegend = gl;
     var nav = button("", "download", "ATT&CK Navigator layer", function () {
       var v = currentVersion();
       if (!v) return;
@@ -8587,7 +8598,10 @@
     var v = currentVersion();
     var sum = covv.summary;
     sum.textContent = "";
-    if (v) {
+    covv.legend.hidden = covv.mode === "gaps";
+    covv.gapLegend.hidden = covv.mode !== "gaps";
+    if (v && covv.mode === "gaps") renderGapSummary(sum, v);
+    else if (v) {
       var st = covStats(v.id);
       var big = el("p", "cov-big");
       big.appendChild(el("span", "cov-big-num", Math.round(100 * st.hit / Math.max(st.total, 1)) + " %"));
@@ -8612,6 +8626,7 @@
     body.textContent = "";
     if (!techniques().length) { body.appendChild(stateBox("No techniques loaded", "")); return; }
     if (covv.mode === "compare") renderCoverageCompare(body);
+    else if (covv.mode === "gaps") renderGaps(body, v);
     else renderCoverageMatrix(body, v);
   }
 
@@ -8714,6 +8729,216 @@
       total ? pct + "%" : "–");
     td.title = hit + " of " + total + " techniques";
     return td;
+  }
+
+  /* Detection gaps (Coverage > Detection gaps): deployed detections against what Artemis can hunt. */
+
+  var GAP_CATS = [["covered", "Covered", "a hunt query and an enabled detection"],
+                  ["gap", "Gap", "huntable here, but nothing alerts on it"],
+                  ["alert_only", "Alert only", "a detection, but no hunt query on this platform"],
+                  ["blind", "Neither", "no hunt query and no detection"]];
+
+  function gapState() {
+    return covv.gap || (covv.gap = { detections: null, source: "", files: [], res: null, resFor: null,
+                                     includeDisabled: false, filter: "gap", busy: false, error: null, paste: "" });
+  }
+
+  function gapAnalyze() {
+    var g = gapState(), v = currentVersion();
+    if (!g.detections || !v) return;
+    var key = v.id + "|" + g.includeDisabled;
+    if (g.resFor === key) return;
+    g.resFor = key;
+    g.res = null;
+    Promise.resolve(state.api.gap_analyze(v.id, g.detections, g.includeDisabled)).then(function (res) {
+      if (g.resFor !== key) return;
+      if (!res || res.error) { g.error = (res && res.error) || "No answer"; g.resFor = null; }
+      else g.res = res;
+      renderCoverage();
+    });
+  }
+
+  function gapLoaded(res) {
+    var g = gapState();
+    g.busy = false;
+    if (!res || res.cancelled) { renderCoverage(); return; }
+    if (res.error) { g.error = res.error; renderCoverage(); return; }
+    g.error = null;
+    g.detections = res.detections;
+    g.source = res.source || "";
+    g.files = res.files || [];
+    g.resFor = null;
+    renderCoverage();
+  }
+
+  function renderGapSource(body, v) {
+    var g = gapState();
+    var box = el("section", "gap-source");
+    box.appendChild(el("h2", "section-title", "Where are your detections?"));
+    box.appendChild(el("p", "tool-note", "Artemis reads the rules, alerts and saved searches already deployed (read-only), " +
+      "maps them to ATT&CK, and compares them with what it can hunt on " + (v ? v.label : "this platform") + "."));
+    var row = el("div", "tool-actions gap-source-actions");
+    var conns = (live.info && live.info.connections) || {};
+    ["splunk", "elastic", "qradar"].forEach(function (p) {
+      if (!conns[p]) return;
+      var b = button("button-primary", "target", "Read from " + livePlatform(p).label, function () {
+        g.busy = true; g.error = null; renderCoverage();
+        Promise.resolve(state.api.gap_live(p)).then(gapLoaded, function (e) { gapLoaded({ error: String(e) }); });
+      });
+      b.disabled = g.busy;
+      row.appendChild(b);
+    });
+    var imp = button(Object.keys(conns).length ? "" : "button-primary", "upload", "Import rule files…", function () {
+      g.busy = true; g.error = null; renderCoverage();
+      Promise.resolve(state.api.gap_import()).then(gapLoaded, function (e) { gapLoaded({ error: String(e) }); });
+    });
+    imp.disabled = g.busy;
+    row.appendChild(imp);
+    if (hasApi("live_info")) {
+      var lc = button("button-ghost", "play", "Live connections…", function () { openLive({ mode: "connections", returnFocus: lc }); });
+      lc.title = "Connect Splunk, Elastic (with the Kibana address) or QRadar to read their rules directly";
+      row.appendChild(lc);
+    }
+    box.appendChild(row);
+    var ul = el("ul", "gap-formats");
+    ["Splunk: savedsearches.conf, or the JSON of /services/saved/searches (alerts and correlation searches count; " +
+       "ES annotations give the ATT&CK ids)",
+     "Elastic: the rules export (.ndjson) or the _find JSON (the rule's MITRE ATT&CK mapping)",
+     "Microsoft Sentinel: an analytics rules export (ARM template JSON, techniques and sub-techniques)",
+     "Sigma rules (.yml, attack.t… tags), or any CSV / text that names technique ids, one detection per line"
+    ].forEach(function (t) { ul.appendChild(el("li", null, t)); });
+    box.appendChild(ul);
+    var ta = el("textarea", "input gap-paste");
+    ta.rows = 4;
+    ta.placeholder = "Or paste: one detection per line with its technique ids, e.g.  Encoded PowerShell, T1059.001";
+    ta.value = g.paste;
+    ta.setAttribute("aria-label", "Paste detections");
+    ta.addEventListener("input", function () { g.paste = ta.value; });
+    box.appendChild(ta);
+    var go = button("", "check", "Use pasted list", function () {
+      if (!g.paste.trim()) return;
+      g.busy = true; renderCoverage();
+      Promise.resolve(state.api.gap_import(g.paste)).then(gapLoaded, function (e) { gapLoaded({ error: String(e) }); });
+    });
+    go.disabled = g.busy;
+    box.appendChild(go);
+    if (g.busy) box.appendChild(el("p", "tool-note", "Reading detections…"));
+    if (g.error) box.appendChild(el("p", "form-error", g.error));
+    body.appendChild(box);
+  }
+
+  function renderGapSummary(sum, v) {
+    var g = gapState();
+    if (!g.res) return;
+    var c = g.res.counts;
+    var big = el("p", "cov-big");
+    big.appendChild(el("span", "cov-big-num gap-num", String(c.gap)));
+    big.appendChild(el("span", "tool-note", "techniques you can hunt on " + v.label + " but nothing alerts on"));
+    sum.appendChild(big);
+    sum.appendChild(el("p", "tool-note", plural(g.res.detections, "detection") + " read from " + g.source + ": " +
+      g.res.enabled + " enabled, " + g.res.mapped + " mapped to ATT&CK."));
+    if (g.res.unmapped_count) {
+      var d = el("details", "gap-unmapped");
+      d.appendChild(el("summary", null, plural(g.res.unmapped_count, "detection") + " without an ATT&CK mapping"));
+      var ul = el("ul");
+      g.res.unmapped.forEach(function (n) { ul.appendChild(el("li", null, n)); });
+      d.appendChild(ul);
+      sum.appendChild(d);
+    }
+  }
+
+  function renderGaps(body, v) {
+    var g = gapState();
+    if (!v) return;
+    if (!g.detections) { renderGapSource(body, v); return; }
+    gapAnalyze();
+    var head = el("div", "cards-head");
+    var h = el("h2", "section-title");
+    h.appendChild(document.createTextNode("Detection gaps on "));
+    h.appendChild(el("span", "section-target", v.label));
+    head.appendChild(h);
+    var acts = el("div", "gap-head-actions");
+    var lab = el("label", "cov-check");
+    var cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = g.includeDisabled;
+    cb.addEventListener("change", function () { g.includeDisabled = cb.checked; renderCoverage(); });
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(" Count disabled detections"));
+    acts.appendChild(lab);
+    var rep = button("", "download", "Gap report", function () {
+      Promise.resolve(state.api.gap_report(v.id, g.detections, g.includeDisabled)).then(function (res) {
+        if (res && res.error) showToast(res.error, true);
+        else if (res && res.path) showToast("Saved " + res.path);
+      });
+    });
+    rep.title = "Save the gaps by tactic as a Markdown report";
+    acts.appendChild(rep);
+    acts.appendChild(button("button-ghost", "retry", "Change source", function () {
+      g.detections = null; g.res = null; g.resFor = null; renderCoverage();
+    }));
+    head.appendChild(acts);
+    body.appendChild(head);
+    if (g.error) body.appendChild(el("p", "form-error", g.error));
+    if (!g.res) { body.appendChild(el("p", "tool-note", "Comparing…")); return; }
+    var chips = el("div", "gap-chips");
+    chips.setAttribute("role", "radiogroup");
+    chips.setAttribute("aria-label", "Show");
+    GAP_CATS.forEach(function (k) {
+      var b = el("button", "gap-chip gap-" + k[0]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", g.filter === k[0] ? "true" : "false");
+      b.appendChild(el("span", "gap-chip-num", String(g.res.counts[k[0]])));
+      b.appendChild(el("span", "gap-chip-label", k[1]));
+      b.title = k[1] + ": " + k[2];
+      b.addEventListener("click", function () { g.filter = g.filter === k[0] ? null : k[0]; renderCoverage(); });
+      chips.appendChild(b);
+    });
+    body.appendChild(chips);
+    body.appendChild(el("p", "tool-note gap-hint", g.filter ? "Highlighting " + GAP_CATS.filter(function (k) { return k[0] === g.filter; })[0][2] +
+      ". Click a technique to open its queries (Export turns one into a detection)." : "Click a technique to open its queries."));
+    var byId = {};
+    g.res.rows.forEach(function (r) { byId[r.id] = r; });
+    var grid = el("div", "cov-matrix gap-matrix");
+    var cells = covModel(v.id);
+    covTactics().forEach(function (tactic) {
+      var col = el("section", "cov-col");
+      var inTactic = cells.filter(function (c) { return (c.t.tactics || []).indexOf(tactic) !== -1; });
+      var ch = el("header", "cov-col-head");
+      ch.appendChild(el("span", "cov-col-name", tactic));
+      var nGap = 0;
+      var nodes = [];
+      inTactic.forEach(function (c) {
+        [c.t].concat(covv.subs ? c.subs : []).forEach(function (t) {
+          var r = byId[t.id];
+          if (!r) return;
+          if (r.category === "gap") nGap++;
+          nodes.push({ r: r, t: t, sub: t !== c.t });
+        });
+      });
+      ch.appendChild(el("span", "cov-col-num", nGap + " gap" + (nGap === 1 ? "" : "s")));
+      col.appendChild(ch);
+      var order = { gap: 0, covered: 1, alert_only: 2, blind: 3 };
+      if (!covv.subs) nodes.sort(function (a, b) { return order[a.r.category] - order[b.r.category] || b.r.hunts - a.r.hunts; });
+      nodes.forEach(function (n) { col.appendChild(gapCell(n.t, n.r, n.sub, g.filter)); });
+      grid.appendChild(col);
+    });
+    body.appendChild(grid);
+  }
+
+  function gapCell(t, r, sub, filter) {
+    var b = el("button", "cov-cell gap-cell gap-" + r.category + (sub ? " is-sub" : "") +
+      (filter && filter !== r.category ? " is-dim" : ""));
+    b.type = "button";
+    b.appendChild(el("span", "cov-cell-id", t.id));
+    b.appendChild(el("span", "cov-cell-name", t.name));
+    var meta = (r.hunts ? plural(r.hunts, "query", "queries") : "no query") + " · " +
+      (r.rule_count ? plural(r.rule_count, "rule") + (r.via_parent ? " (parent)" : "") : "no alert");
+    b.appendChild(el("span", "cov-cell-meta", meta));
+    b.title = t.id + " " + t.name + ": " + meta + (r.rules.length ? "\n" + r.rules.join("\n") : "");
+    b.addEventListener("click", function () { setView("techniques"); selectTechnique(t.id, true); });
+    return b;
   }
 
   EXTRA_VIEWS.coverage = {

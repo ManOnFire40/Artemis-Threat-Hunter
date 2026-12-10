@@ -294,6 +294,33 @@ class Connection:
         cols = [c.get("name") for c in tables[0].get("columns") or []]
         return cols, [list(r) for r in tables[0].get("rows") or []]
 
+    # ------------------------------------------------------------ deployed detections (gap analysis)
+
+    def list_detections(self) -> list[dict]:
+        """The detections deployed on this platform, read-only, as artemis.gaps detection dicts."""
+        from artemis import gaps
+        if self.platform == "splunk":
+            data = self.client.get_json("/services/saved/searches", {"output_mode": "json", "count": "0"})
+            return gaps.from_splunk_entries((data or {}).get("entry") or [])
+        if self.platform == "elastic":
+            if self.kibana is None:
+                raise ConnectError("add the Kibana address to this connection (detection rules live in Kibana)")
+            rules, page = [], 1
+            while page <= 50:
+                data = self.kibana.get_json("/api/detection_engine/rules/_find",
+                                            {"per_page": "500", "page": str(page)})
+                batch = (data or {}).get("data") or []
+                rules += batch
+                if len(batch) < 500 or len(rules) >= int((data or {}).get("total") or 0):
+                    break
+                page += 1
+            return gaps.from_elastic(rules)
+        if self.platform == "qradar":
+            data = self.client.get_json("/api/analytics/rules", {"fields": "id,name,enabled,type,origin"})
+            return gaps.from_qradar(data if isinstance(data, list) else [])
+        raise ConnectError(f"Artemis cannot list {PLATFORMS[self.platform]['label']} detections yet: export the "
+                           "rules and import the file")
+
     # ------------------------------------------------------------ export
 
     def export(self, spec: dict) -> dict:

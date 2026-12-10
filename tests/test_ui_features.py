@@ -175,3 +175,20 @@ def test_run_hunt_on_splunk_keeps_copy_and_never_shows_token(tmp_path):
         pg.wait_for_selector("#live-window .live-created")
         assert len([c for c in fake.calls if "saved/searches" in c.full_url]) == 1
         assert not errors
+
+
+def test_detection_gaps_from_pasted_list(tmp_path):
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        pg.click("#platform-button")
+        pg.get_by_role("option", name="Splunk").first.click()
+        pg.click("#view-coverage")
+        pg.get_by_role("radio", name="Detection gaps").click()
+        pg.fill("#coverage-view .gap-paste", "WMI exec alert, T1047\nPowerShell, T1059.001")
+        pg.get_by_role("button", name="Use pasted list").click()
+        pg.locator("#coverage-view .gap-cell").first.wait_for()
+        assert pg.locator("#coverage-view .gap-cell.gap-covered").count() == 2
+        assert pg.locator("#coverage-view .gap-cell.gap-gap").count() > 10
+        assert "2 detections read" in pg.locator("#coverage-view .cov-summary").inner_text()
+        pg.locator("#coverage-view .gap-cell.gap-covered", has_text="T1047").click()
+        assert pg.locator("#techniques-view").is_visible()
+        assert not errors

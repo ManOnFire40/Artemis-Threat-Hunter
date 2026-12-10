@@ -23,6 +23,7 @@ from artemis import ioc as iocmod
 from artemis import sigma_check
 from artemis import campaigns as campmod
 from artemis import sigma_sync
+from artemis import gaps as gapsmod
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -1114,6 +1115,74 @@ class Api:
             if conn is None:
                 return {"error": f"connect to {siem_live.PLATFORMS[platform]['label']} first", "need": platform}
             return conn.run(query, v.dialect, window, limit)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Detection gap analysis
+
+    def gap_live(self, platform: str) -> dict:
+        """The detections deployed on a connected platform (read-only)."""
+        try:
+            conn = self._live.get(platform)
+            if conn is None:
+                return {"error": f"connect to {siem_live.PLATFORMS.get(platform, {}).get('label', platform)} first",
+                        "need": platform}
+            dets = conn.list_detections()
+            return {"detections": dets, "source": f"{siem_live.PLATFORMS[platform]['label']} ({conn.client.base})"}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def gap_import(self, text: str | None = None) -> dict:
+        """Detections from exported files (a file dialog) or from pasted text."""
+        try:
+            files = []
+            if text is not None:
+                files.append(("pasted text", text))
+            else:
+                paths = self._ask_many("open_many")
+                if not paths:
+                    return {"cancelled": True}
+                for p in paths[:200]:
+                    p = Path(p)
+                    if p.stat().st_size > 50_000_000:
+                        raise ValueError(f"{p.name} is larger than 50 MB")
+                    files.append((p.name, p.read_text(encoding="utf-8", errors="replace")))
+            dets, report = [], []
+            for name, body in files:
+                try:
+                    got = gapsmod.parse_file(name, body)
+                    report.append({"name": name, "count": len(got)})
+                    dets += got
+                except Exception as e:
+                    report.append({"name": name, "count": 0, "error": str(e).splitlines()[0][:200]})
+            if not dets:
+                raise ValueError("no detections found: " + "; ".join(
+                    f"{r['name']}: {r.get('error') or 'nothing recognised'}" for r in report))
+            return {"detections": dets, "files": report,
+                    "source": files[0][0] if len(files) == 1 else f"{len(files)} files"}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def gap_analyze(self, target_id: str, detections: list, include_disabled: bool = False) -> dict:
+        """Deployed detections against the hunt coverage of `target_id`."""
+        try:
+            store = self._card_store()
+            clean = [gapsmod.detection(d.get("name"), [t for t in d.get("techniques") or []
+                                                       if isinstance(t, str) and gapsmod.TECH_RE.fullmatch(t)],
+                                       d.get("enabled", True), d.get("source", ""), d.get("mapped_by", "tagged"),
+                                       d.get("kind", "rule"))
+                     for d in (detections or []) if isinstance(d, dict)]
+            return gapsmod.analyze(clean, store.coverage(target_id), store.technique_list(), bool(include_disabled))
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def gap_report(self, target_id: str, detections: list, include_disabled: bool = False) -> dict:
+        try:
+            res = self.gap_analyze(target_id, detections, include_disabled)
+            if "error" in res:
+                return res
+            label = self._target(target_id).label
+            return self.save_text(f"detection-gaps-{target_id}.md", gapsmod.report(res, label))
         except Exception as exc:
             return {"error": str(exc)}
 

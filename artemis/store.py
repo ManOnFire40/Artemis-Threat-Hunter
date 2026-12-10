@@ -212,6 +212,11 @@ class CardStore:
 
     # ------------------------------------------------------------ Sigma
 
+    def technique_list(self) -> list[dict]:
+        """[{id, name, tactics}] for every technique the store knows, sorted by id."""
+        ids = set(self.names) | set(self._tactics)
+        return [{"id": t, "name": self.names.get(t, t), "tactics": self._tactics.get(t, [])} for t in sorted(ids)]
+
     @staticmethod
     def _tactic_map(techniques, catalog) -> dict[str, list[str]]:
         out: dict[str, list[str]] = {}
