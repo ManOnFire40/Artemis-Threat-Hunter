@@ -26,6 +26,7 @@ from artemis import sigma_sync
 from artemis import gaps as gapsmod
 from artemis import hypothesis as hypmod
 from artemis import packs as packmod
+from artemis import cases as casemod
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -841,6 +842,69 @@ class Api:
             self._store = build_payload(resource_path("content"), override_dir(), sigma=self._sigma,
                                         my_dir=self._data_dir)[1]
         return self._store
+
+    # ------------------------------------------------------------ Cases: notes, evidence and the hunt report
+
+    def _case(self, fn, *args) -> dict:
+        try:
+            return {"case": fn(self._need_data(), *args), "tags": casemod.TAG_LABELS}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def case_list(self) -> dict:
+        try:
+            cases, errors = casemod.list_all(self._data_dir)
+            return {"cases": cases, "errors": errors}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def case_get(self, case_id: str) -> dict:
+        return self._case(casemod.load, case_id)
+
+    def case_save(self, case: dict) -> dict:
+        return self._case(casemod.save, case)
+
+    def case_delete(self, case_id: str) -> dict:
+        try:
+            casemod.delete(self._need_data(), case_id)
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def case_note(self, case_id: str, text: str, at: str | None = None) -> dict:
+        return self._case(casemod.add_note, case_id, text, at)
+
+    def case_add_hits(self, case_id: str, run: dict) -> dict:
+        """Save Run result rows to a case as evidence (each row not reviewed yet)."""
+        return self._case(casemod.add_hits, case_id, run)
+
+    def case_add_evidence(self, case_id: str, text: str, note: str = "", tag: str = "unreviewed") -> dict:
+        return self._case(casemod.add_evidence, case_id, text, note, tag)
+
+    def case_tag(self, case_id: str, evidence_id: str, tag: str | None = None, note: str | None = None) -> dict:
+        return self._case(casemod.tag, case_id, evidence_id, tag, note)
+
+    def case_remove(self, case_id: str, kind: str, entry_id: str) -> dict:
+        return self._case(casemod.remove, case_id, kind, entry_id)
+
+    def case_report(self, case_id: str, fmt: str = "md", include_false_positives: bool = True) -> dict:
+        """Save the case as a hunt report: Markdown (fmt "md") or PDF (fmt "pdf")."""
+        try:
+            if fmt not in ("md", "pdf"):
+                raise ValueError("fmt must be md or pdf")
+            case = casemod.load(self._need_data(), case_id)
+            slug = re.sub(r"[^a-z0-9]+", "-", case["name"].lower()).strip("-")[:60] or "case"
+            name = f"hunt-report-{slug}.{fmt}"
+            if fmt == "md":
+                return self.save_text(name, casemod.markdown(case, bool(include_false_positives)))
+            data = casemod.pdf(case, bool(include_false_positives))
+            path = self._ask("save", name)
+            if path is None:
+                return {"cancelled": True}
+            _atomic_write_bytes(Path(path), data)
+            return {"path": str(path)}
+        except Exception as exc:
+            return {"error": str(exc)}
 
     # ------------------------------------------------------------ Team sharing (hunt packs)
 

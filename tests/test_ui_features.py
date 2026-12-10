@@ -231,3 +231,42 @@ def test_share_hunt_pack_export_then_import(tmp_path):
         assert "Installed 1 item" in win.locator(".pack-done").inner_text()
         assert len(campmod.list_all(data)[0]) == 2
         assert not errors
+
+
+def test_save_hits_to_a_case_tag_them_and_keep_a_timeline(tmp_path):
+    import json as _json
+    from tests.test_siem_live import Fake
+    rows = "\n".join(_json.dumps({"preview": False, "result": {"_time": "2026-12-09", "host": h, "Image": "wmic.exe"}})
+                     for h in ("WS-17", "SRV-02"))
+    fake = Fake({("GET", "/services/server/info"): {}, ("POST", "/services/search/jobs/export"): rows})
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        api._live_opener = fake
+        _pick(pg, "Splunk", "T1047")
+        card = pg.locator("#detail .card").filter(has=pg.locator(".run-button")).first
+        card.locator(".run-button").click()
+        pg.wait_for_selector("#live-window[open]")
+        pg.fill("#live-window input[type=password]", "SECRET-TOKEN-123")
+        pg.fill("#live-window .field[data-key=url] input", "https://splunk.example:8089")
+        pg.locator("#live-window .button-primary", has_text="Connect").click()
+        pg.wait_for_selector("#live-window .live-table td")
+        pg.get_by_label("Pick row 1 for a case").check()
+        pg.locator("#live-window .live-case .button", has_text="Save to case").click()
+        pg.get_by_label("New case name").fill("WMI on workstations")
+        pg.locator("#live-window .live-case .button-primary", has_text="Save 1 selected row").click()
+        pg.wait_for_function("/Saved 1 row to WMI on workstations/.test(document.getElementById('toast').textContent)")
+        pg.locator("#live-window .modal-foot .button", has_text="Close").click()
+
+        pg.click("#view-cases")
+        pg.locator("#cases-view .case-ev").first.wait_for()
+        assert pg.locator("#cases-view .case-ev").count() == 1
+        assert "WS-17" in pg.locator("#cases-view .case-ev").inner_text()
+        assert pg.locator("#cases-view .case-query .copy-button").count() == 1   # Copy stays on the saved query
+        pg.locator("#cases-view .case-ev").get_by_role("radio", name="True positive").click()
+        pg.locator("#cases-view .case-ev.is-true_positive").wait_for()
+        pg.get_by_label("Note", exact=True).fill("Isolated WS-17")
+        pg.locator("#cases-view .button", has_text="Add note").click()
+        pg.locator("#cases-view .case-t.is-note").wait_for()
+        texts = pg.locator("#cases-view .case-timeline").inner_text()
+        assert "Saved 1 hit" in texts and "Marked evidence E1 as true positive" in texts and "Isolated WS-17" in texts
+        assert "SECRET-TOKEN-123" not in (data / "my-cases").joinpath(next((data / "my-cases").iterdir()).name).read_text()
+        assert not errors

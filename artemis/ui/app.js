@@ -9074,8 +9074,8 @@
     var v = currentVersion();
     var head = el("div", "camp-head");
     var titles = el("div", "camp-titles");
-    titles.appendChild(el("h2", "camp-title", p.title));
-    titles.appendChild(el("p", "camp-meta", "On " + p.platform.label + " · " + plural(p.techniques.length, "technique") +
+    titles.appendChild(el("h2", "camp-name", p.title));
+    titles.appendChild(el("p", "camp-sub", "On " + p.platform.label + " · " + plural(p.techniques.length, "technique") +
       " · " + plural(p.steps.length, "query", "queries")));
     head.appendChild(titles);
     var acts = el("div", "camp-actions");
@@ -9175,6 +9175,405 @@
     onVersion: function () { if (hyp.built) renderHypothesis(); },
     onPayload: function () { if (hyp.built) renderHypothesis(); }
   };
+
+  /* ---------- Cases: case notes, evidence and the hunt report ---------- */
+
+  var CASE_TAGS = [["unreviewed", "Not reviewed"], ["true_positive", "True positive"], ["false_positive", "False positive"]];
+  var kv = { built: false, list: [], currentId: null, case: null, filter: "all", newName: "" };
+
+  function buildCasesView() {
+    var parts = toolLayout(els.casesView, { title: "Cases",
+      sub: "Keep the evidence, notes and timeline of an investigation, then hand the team a hunt report." });
+    kv.side = parts.side;
+    kv.body = parts.body;
+    kv.built = true;
+    if (!hasApi("case_list")) { desktopOnly(parts.body, "Cases"); return; }
+    var form = el("div", "case-new");
+    var inp = el("input", "input");
+    inp.type = "text";
+    inp.maxLength = 120;
+    inp.placeholder = "e.g. WMI lateral movement, Dec 10";
+    inp.addEventListener("input", function () { kv.newName = inp.value; });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); caseCreate(); } });
+    form.appendChild(field("New case", inp));
+    var row = el("div", "tool-actions");
+    row.appendChild(button("button-primary", "plus", "Open case", caseCreate));
+    form.appendChild(row);
+    kv.newInput = inp;
+    parts.side.appendChild(form);
+    kv.listEl = el("div", "camp-list case-list");
+    kv.listEl.setAttribute("role", "list");
+    parts.side.appendChild(kv.listEl);
+    caseRefresh();
+  }
+
+  function caseCreate() {
+    var name = kv.newName.trim();
+    if (!name) { showToast("Name the case first", true); kv.newInput.focus(); return; }
+    apiCall(function () { return state.api.case_save({ name: name }); }, function (res) {
+      kv.newName = "";
+      kv.newInput.value = "";
+      caseRefresh(res.case.id);
+    }, "Couldn't open the case");
+  }
+
+  function caseRefresh(selectId) {
+    apiCall(function () { return state.api.case_list(); }, function (res) {
+      kv.list = res.cases || [];
+      if (selectId) kv.currentId = selectId;
+      if (!kv.list.some(function (c) { return c.id === kv.currentId; })) kv.currentId = kv.list.length ? kv.list[0].id : null;
+      renderCaseList();
+      if (kv.currentId) caseOpen(kv.currentId);
+      else { kv.case = null; renderCase(); }
+    }, "Couldn't load cases");
+  }
+
+  function caseMeta(c) {
+    var n = c.counts || {};
+    return (c.status === "closed" ? "Closed" : "Open") + " · " + plural(n.evidence || 0, "evidence item", "evidence items") +
+      (n.true_positive ? " · " + n.true_positive + " true positive" : "");
+  }
+
+  function renderCaseList() {
+    var host = kv.listEl;
+    host.textContent = "";
+    if (!kv.list.length) {
+      host.appendChild(el("p", "tool-note", "No case yet. Open one here, or save hits to a new case from a Run result."));
+      return;
+    }
+    kv.list.forEach(function (c) {
+      var b = el("button", "camp-item case-item" + (c.id === kv.currentId ? " is-selected" : "") + (c.status === "closed" ? " is-closed" : ""));
+      b.type = "button";
+      b.setAttribute("role", "listitem");
+      b.appendChild(el("span", "camp-item-name", c.name));
+      b.appendChild(el("span", "camp-item-meta", caseMeta(c)));
+      b.addEventListener("click", function () { kv.currentId = c.id; renderCaseList(); caseOpen(c.id); });
+      host.appendChild(b);
+    });
+  }
+
+  function caseOpen(id) {
+    apiCall(function () { return state.api.case_get(id); }, function (res) { caseLoaded(res); }, "Couldn't open the case");
+  }
+
+  function caseLoaded(res) {
+    kv.case = res.case;
+    var row = kv.list.filter(function (c) { return c.id === res.case.id; })[0];
+    if (row) {
+      row.name = res.case.name;
+      row.status = res.case.status;
+      row.counts = caseCounts(res.case);
+      renderCaseList();
+    }
+    renderCase();
+  }
+
+  function caseCounts(c) {
+    var n = { evidence: c.evidence.length, queries: c.queries.length, unreviewed: 0, true_positive: 0, false_positive: 0 };
+    c.evidence.forEach(function (e) { n[e.tag] = (n[e.tag] || 0) + 1; });
+    return n;
+  }
+
+  // Every change goes through here: the answer is the whole case, so the view always shows what is stored.
+  function caseDo(fn, failText, after) {
+    apiCall(fn, function (res) { caseLoaded(res); if (after) after(res); }, failText);
+  }
+
+  function caseWhen(s) { return String(s || "").replace("T", " ").replace("Z", "").slice(0, 16); }
+
+  function renderCase() {
+    var body = kv.body;
+    if (!body) return;
+    var keep = body.scrollTop;
+    body.textContent = "";
+    var c = kv.case;
+    if (!c) {
+      body.appendChild(stateBox("No case open",
+        "A case holds one investigation: the hits you saved from Run results, whether each is a true or false " +
+        "positive, your notes and a timeline. Open one on the left, then save hits to it from any Run window."));
+      return;
+    }
+    var n = caseCounts(c);
+    var head = el("div", "camp-head");
+    var titles = el("div", "camp-titles");
+    titles.appendChild(el("h2", "camp-name", c.name));
+    titles.appendChild(el("p", "camp-sub", (c.status === "closed" ? "Closed" : "Open") + " · opened " + caseWhen(c.created) +
+      " UTC · " + plural(n.queries, "query", "queries") + " · " + plural(n.evidence, "evidence item", "evidence items")));
+    head.appendChild(titles);
+    var acts = el("div", "camp-actions");
+    acts.appendChild(button("button-primary", "download", "Report (PDF)", function () { caseReport("pdf"); }));
+    acts.appendChild(button("", "download", "Report (Markdown)", function () { caseReport("md"); }));
+    acts.appendChild(button("", c.status === "closed" ? "retry" : "check", c.status === "closed" ? "Reopen" : "Close case", function () {
+      caseDo(function () { return state.api.case_save({ id: c.id, status: c.status === "closed" ? "open" : "closed" }); }, "Couldn't change the case");
+    }));
+    var del = button("button-ghost", "trash", "Delete", function () {
+      if (!del.classList.contains("is-armed")) {
+        del.classList.add("is-armed");
+        setButtonContent(del, "trash", "Delete case?");
+        setTimeout(function () { del.classList.remove("is-armed"); setButtonContent(del, "trash", "Delete"); }, 4000);
+        return;
+      }
+      apiCall(function () { return state.api.case_delete(c.id); }, function () {
+        showToast("Deleted " + c.name);
+        kv.case = null;
+        kv.currentId = null;
+        caseRefresh();
+      }, "Couldn't delete the case");
+    });
+    acts.appendChild(del);
+    head.appendChild(acts);
+    body.appendChild(head);
+
+    var sum = el("section", "hyp-section");
+    sum.appendChild(el("h3", "hyp-h", "Summary"));
+    var ta = el("textarea", "input case-summary");
+    ta.rows = 3;
+    ta.value = c.summary || "";
+    ta.placeholder = "What triggered the hunt, what you found, what was done about it.";
+    ta.setAttribute("aria-label", "Summary");
+    ta.addEventListener("change", function () {
+      caseDo(function () { return state.api.case_save({ id: c.id, summary: ta.value }); }, "Couldn't save the summary");
+    });
+    sum.appendChild(ta);
+    body.appendChild(sum);
+
+    body.appendChild(caseEvidence(c, n));
+    body.appendChild(caseQueries(c));
+    body.appendChild(caseTimeline(c));
+    body.scrollTop = keep;
+  }
+
+  function caseReport(fmt) {
+    var c = kv.case;
+    apiCall(function () { return state.api.case_report(c.id, fmt, true); }, function (res) {
+      showToast("Saved the hunt report" + (res.path ? " to " + res.path : ""));
+    }, "Couldn't save the report");
+  }
+
+  function caseEvidence(c, n) {
+    var sec = el("section", "hyp-section case-evidence");
+    var h = el("div", "case-sec-head");
+    h.appendChild(el("h3", "hyp-h", "Evidence"));
+    var chips = el("div", "camp-seg");
+    chips.setAttribute("role", "radiogroup");
+    chips.setAttribute("aria-label", "Show");
+    [["all", "All " + n.evidence]].concat(CASE_TAGS.map(function (t) { return [t[0], t[1] + " " + (n[t[0]] || 0)]; })).forEach(function (o) {
+      var b = el("button", "camp-seg-item" + (o[0] === "true_positive" ? " is-findings" : o[0] === "false_positive" ? " is-clean" : ""), o[1]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", kv.filter === o[0] ? "true" : "false");
+      b.addEventListener("click", function () { kv.filter = o[0]; renderCase(); });
+      chips.appendChild(b);
+    });
+    h.appendChild(chips);
+    sec.appendChild(h);
+    var qs = {};
+    c.queries.forEach(function (q) { qs[q.id] = q; });
+    var list = el("div", "case-ev-list");
+    var shown = 0;
+    c.evidence.forEach(function (e, i) {
+      if (kv.filter !== "all" && e.tag !== kv.filter) return;
+      shown++;
+      list.appendChild(caseEvidenceItem(c, e, i + 1, qs[e.query_id]));
+    });
+    if (!c.evidence.length) {
+      list.appendChild(el("p", "tool-note", "No evidence yet. Run a hunt query, then press Save to case under its hits, or add evidence by hand below."));
+    } else if (!shown) list.appendChild(el("p", "tool-note", "Nothing with this tag."));
+    sec.appendChild(list);
+    var add = el("details", "case-add");
+    add.appendChild(el("summary", null, "Add evidence by hand"));
+    var ev = el("textarea", "input mono");
+    ev.rows = 3;
+    ev.placeholder = "Paste a log line, an EDR alert or an indicator with its context";
+    ev.setAttribute("aria-label", "Evidence");
+    add.appendChild(ev);
+    var row = el("div", "tool-actions");
+    row.appendChild(button("", "plus", "Add evidence", function () {
+      if (!ev.value.trim()) { ev.focus(); return; }
+      caseDo(function () { return state.api.case_add_evidence(c.id, ev.value, "", "unreviewed"); }, "Couldn't add the evidence");
+    }));
+    add.appendChild(row);
+    sec.appendChild(add);
+    return sec;
+  }
+
+  function caseEvidenceItem(c, e, num, q) {
+    var item = el("article", "case-ev is-" + e.tag);
+    var top = el("div", "case-ev-head");
+    top.appendChild(el("span", "case-ev-num", "E" + num));
+    top.appendChild(el("span", "case-ev-src", q ? q.title + (q.platform_label ? " · " + q.platform_label : "") : "Added by hand"));
+    var seg = el("div", "camp-seg case-tag");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", "Verdict for E" + num);
+    CASE_TAGS.forEach(function (t) {
+      var b = el("button", "camp-seg-item" + (t[0] === "true_positive" ? " is-findings" : t[0] === "false_positive" ? " is-clean" : ""), t[1]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", e.tag === t[0] ? "true" : "false");
+      b.addEventListener("click", function () {
+        if (e.tag === t[0]) return;
+        caseDo(function () { return state.api.case_tag(c.id, e.id, t[0], null); }, "Couldn't tag the evidence");
+      });
+      seg.appendChild(b);
+    });
+    top.appendChild(seg);
+    top.appendChild(iconButton("trash", "Remove E" + num, function () {
+      caseDo(function () { return state.api.case_remove(c.id, "evidence", e.id); }, "Couldn't remove the evidence");
+    }));
+    item.appendChild(top);
+    var grid = el("dl", "case-kv");
+    e.columns.forEach(function (col, i) {
+      var v = e.values[i];
+      if (v === undefined || v === "") return;
+      grid.appendChild(el("dt", null, col));
+      var dd = el("dd", "mono", v);
+      grid.appendChild(dd);
+    });
+    item.appendChild(grid);
+    var note = el("input", "input case-note");
+    note.type = "text";
+    note.maxLength = 2000;
+    note.placeholder = "Why: e.g. finance workstation, no admin task scheduled";
+    note.value = e.note || "";
+    note.setAttribute("aria-label", "Note for E" + num);
+    note.addEventListener("change", function () {
+      caseDo(function () { return state.api.case_tag(c.id, e.id, null, note.value); }, "Couldn't save the note");
+    });
+    item.appendChild(note);
+    return item;
+  }
+
+  function caseQueries(c) {
+    var sec = el("section", "hyp-section");
+    sec.appendChild(el("h3", "hyp-h", "Queries run"));
+    if (!c.queries.length) { sec.appendChild(el("p", "tool-note", "The queries whose hits you save show here.")); return sec; }
+    c.queries.forEach(function (q) {
+      var box = el("div", "case-query");
+      var h = el("div", "case-query-head");
+      var t = el("div", "case-query-title");
+      t.appendChild(el("strong", null, q.title));
+      t.appendChild(el("span", "camp-item-meta", [q.technique_id, q.platform_label, q.window_label, plural(q.count || 0, "hit") + " returned",
+        caseWhen(q.ran) + " UTC"].filter(Boolean).join(" · ")));
+      h.appendChild(t);
+      var cp = button("button-ghost copy-button", "copy", "Copy", function () { copyWithFeedback(cp, q.query, "copy", "Copy"); });
+      h.appendChild(cp);
+      box.appendChild(h);
+      box.appendChild(el("pre", "query case-query-text", q.query));
+      sec.appendChild(box);
+    });
+    return sec;
+  }
+
+  function caseTimeline(c) {
+    var sec = el("section", "hyp-section");
+    sec.appendChild(el("h3", "hyp-h", "Timeline"));
+    var form = el("div", "case-note-form");
+    var ta = el("textarea", "input");
+    ta.rows = 2;
+    ta.placeholder = "What happened or what you did: e.g. Isolated ws-17, asked IT about the WMI job";
+    ta.setAttribute("aria-label", "Note");
+    var when = el("input", "input case-when");
+    when.type = "datetime-local";
+    when.setAttribute("aria-label", "When it happened");
+    when.title = "When it happened (optional, your local time). Empty: now.";
+    var row = el("div", "case-note-row");
+    row.appendChild(when);
+    row.appendChild(button("", "plus", "Add note", function () {
+      if (!ta.value.trim()) { ta.focus(); return; }
+      var at = when.value ? new Date(when.value).toISOString() : null;
+      caseDo(function () { return state.api.case_note(c.id, ta.value, at); }, "Couldn't add the note");
+    }));
+    form.appendChild(ta);
+    form.appendChild(row);
+    sec.appendChild(form);
+    var ol = el("ol", "case-timeline");
+    c.timeline.slice().sort(function (a, b) { return (a.at + a.logged) < (b.at + b.logged) ? -1 : 1; }).forEach(function (t) {
+      var li = el("li", "case-t is-" + t.kind);
+      li.appendChild(el("time", "case-t-when", caseWhen(t.at)));
+      li.appendChild(el("span", "case-t-text", t.text));
+      if (t.kind === "note") {
+        li.appendChild(iconButton("trash", "Remove note", function () {
+          caseDo(function () { return state.api.case_remove(c.id, "note", t.id); }, "Couldn't remove the note");
+        }));
+      }
+      ol.appendChild(li);
+    });
+    sec.appendChild(ol);
+    return sec;
+  }
+
+  EXTRA_VIEWS.cases = {
+    key: "k",
+    main: function () { return els.casesView; },
+    show: function () { if (!kv.built) buildCasesView(); else caseRefresh(); }
+  };
+
+  // Run results > Save to case: the chosen rows (or all of them) become evidence in a case.
+  function liveSaveToCase(res) {
+    var box = el("div", "live-case");
+    if (!hasApi("case_add_hits")) return box;
+    var pick = lw.casePick || (lw.casePick = { open: false, id: "", name: "", cases: null });
+    var picked = lw.picked || {};
+    var nPicked = Object.keys(picked).filter(function (k) { return picked[k]; }).length;
+    if (!pick.open) {
+      box.appendChild(button("", "plus", "Save to case…", function () {
+        pick.open = true;
+        Promise.resolve(state.api.case_list()).then(function (r) {
+          pick.cases = ((r && r.cases) || []).filter(function (c) { return c.status !== "closed"; });
+          pick.id = pick.id || (pick.cases[0] ? pick.cases[0].id : "new");
+          if (lw) renderLive();
+        });
+        renderLive();
+      }));
+      return box;
+    }
+    if (!pick.cases) { box.appendChild(el("p", "tool-note", "Loading cases…")); return box; }
+    var sel = el("select", "input");
+    pick.cases.forEach(function (c) {
+      var o = el("option", null, c.name);
+      o.value = c.id;
+      sel.appendChild(o);
+    });
+    var on = el("option", null, "New case…");
+    on.value = "new";
+    sel.appendChild(on);
+    sel.value = pick.id;
+    sel.addEventListener("change", function () { pick.id = sel.value; renderLive(); });
+    box.appendChild(field("Case", sel));
+    if (pick.id === "new") {
+      var nm = el("input", "input");
+      nm.type = "text";
+      nm.maxLength = 120;
+      nm.value = pick.name || ((lw.technique && lw.technique.id ? lw.technique.id + " " : "") + (lw.card ? lw.card.title : "IOC hunt")).slice(0, 120);
+      pick.name = nm.value;
+      nm.addEventListener("input", function () { pick.name = nm.value; });
+      box.appendChild(field("New case name", nm));
+    }
+    var label = nPicked ? "Save " + plural(nPicked, "selected row") : "Save all " + plural(res.rows.length, "row");
+    box.appendChild(button("button-primary", "check", label, function () {
+      var rows = nPicked ? res.rows.filter(function (r, i) { return picked[i]; }) : res.rows;
+      var run = { title: lw.card ? lw.card.title : "IOC hunt", technique_id: lw.technique && lw.technique.id || "",
+                  technique_name: lw.technique && lw.technique.name || "", target_id: lw.version ? lw.version.id : "",
+                  platform_label: lw.version ? lw.version.label : livePlatform(lw.platform).label, query: res.query,
+                  window_label: res.window_label, count: res.count, columns: res.columns, rows: rows };
+      var go = function (cid) {
+        Promise.resolve(state.api.case_add_hits(cid, run)).then(function (r) {
+          if (!r || r.error) { showToast("Couldn't save to the case: " + ((r && r.error) || "no answer"), true); return; }
+          showToast("Saved " + plural(rows.length, "row") + " to " + r.case.name + ". Open the Cases tab to review them.");
+          if (lw) { lw.casePick = null; lw.picked = {}; renderLive(); }
+          if (kv.built) caseRefresh(kv.currentId);
+        });
+      };
+      if (pick.id !== "new") { go(pick.id); return; }
+      if (!(pick.name || "").trim()) { showToast("Name the new case", true); return; }
+      Promise.resolve(state.api.case_save({ name: pick.name.trim() })).then(function (r) {
+        if (!r || r.error) { showToast("Couldn't open the case: " + ((r && r.error) || "no answer"), true); return; }
+        go(r.case.id);
+      });
+    }));
+    box.appendChild(button("button-ghost", "close", "Cancel", function () { lw.casePick = null; renderLive(); }));
+    return box;
+  }
 
   /* ---------- Run hunts and export them (live connections; Copy always stays) ---------- */
 
@@ -9489,6 +9888,7 @@
     sent.title = "The query exactly as Artemis sent it, with the row limit and time range added";
     head.appendChild(sent);
     box.appendChild(head);
+    if (n) box.appendChild(liveSaveToCase(res));
     if (!n) {
       box.appendChild(el("p", "tool-note", "Nothing matched in " + res.window_label.toLowerCase() +
         ". Try a longer time range, or check that the data is collected (Coverage tab)."));
@@ -9502,12 +9902,25 @@
     var table = el("table", "live-table");
     var thead = el("thead");
     var tr = el("tr");
+    var withPick = hasApi("case_add_hits");
+    lw.picked = lw.picked || {};
+    if (withPick) tr.appendChild(el("th", "live-pick", ""));
     res.columns.forEach(function (c) { tr.appendChild(el("th", null, c)); });
     thead.appendChild(tr);
     table.appendChild(thead);
     var tbody = el("tbody");
-    res.rows.forEach(function (r) {
+    res.rows.forEach(function (r, ri) {
       var row = el("tr");
+      if (withPick) {
+        var pc = el("td", "live-pick");
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = !!lw.picked[ri];
+        cb.setAttribute("aria-label", "Pick row " + (ri + 1) + " for a case");
+        cb.addEventListener("change", function () { lw.picked[ri] = cb.checked; if (lw.casePick && lw.casePick.open) renderLive(); });
+        pc.appendChild(cb);
+        row.appendChild(pc);
+      }
       r.forEach(function (v) {
         var td = el("td", null, v);
         if (v.length > 80) td.title = v;
@@ -10782,6 +11195,7 @@
     els.syncWin = document.getElementById("sync-window");
     els.liveWin = document.getElementById("live-window");
     els.packWin = document.getElementById("pack-window");
+    els.casesView = document.getElementById("cases-view");
     els.settings = document.getElementById("settings");
     els.settingsButton = document.getElementById("settings-button");
     els.settingsMenu = document.getElementById("settings-menu");
