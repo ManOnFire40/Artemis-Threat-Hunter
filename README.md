@@ -59,6 +59,26 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
 - **Sigma sync.** **Settings > Sync Sigma rules...** pulls the latest SigmaHQ
   Windows rules or your own GitHub / GitLab repository, `.zip` link or folder,
   and shows what is new, changed or removed before installing anything.
+- **Detection gap analysis.** **Coverage > Detection gaps** lays the detections
+  you already run (read from a connected Splunk, Elastic or QRadar, or imported:
+  `savedsearches.conf`, Elastic rule exports, Sentinel analytics exports, Sigma,
+  or any list of technique ids) over what Artemis can hunt, and shows the
+  techniques that are huntable but not alerted on. **Gap report** saves it as
+  Markdown.
+- **Hunt plan.** The **Hunt plan** tab (`g h`) takes techniques or an ATT&CK
+  group and writes a testable hypothesis, the data sources each technique needs
+  (and whether the platform collects them) and the queries in tactic order,
+  each with Copy. Save it as Markdown or track it as a campaign.
+- **Cases, evidence and hunt reports.** **Save to case...** in a Run result keeps
+  the chosen rows as evidence. The **Cases** tab (`g k`) tags each item true
+  positive, false positive or not reviewed with a note, keeps the queries run
+  (with Copy) and a timeline of your notes and changes, and exports a hunt report
+  as **PDF** (written by Artemis, no extra dependency) or **Markdown**.
+- **Team sharing.** **Settings > Share hunt pack...** exports any mix of hunts,
+  YARA and Sigma rules, SIEM environments and campaigns as one
+  `.artemis-pack.yaml` file, and imports one with a preview: choose the items,
+  then skip, replace or keep both for the ones you already have. Packs never
+  carry a token; server addresses and campaign notes stay out unless you ask.
 - **Docs tab updated** for every feature above, with screenshots.
 - **Docs tab.** The header switch is now **Techniques | Rules | Docs** (`g d`).
   The Docs tab explains every feature with screenshots of the app: platforms,

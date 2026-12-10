@@ -10324,7 +10324,8 @@
     info.appendChild(el("p", "pack-by", by));
     if (p.pack.description) info.appendChild(el("p", "pack-desc-text", p.pack.description));
     body.appendChild(info);
-    if (!packPicker(body, p.sections, pk.isel, true)) {
+    var pickHost = el("div", "pack-body");
+    if (!packPicker(pickHost, p.sections, pk.isel, true)) {
       body.appendChild(stateBox("This pack is empty", "It holds no hunts, rules, environments or campaigns."));
       return;
     }
@@ -10344,6 +10345,7 @@
       });
       body.appendChild(dup);
     }
+    body.appendChild(pickHost);
   }
 
   function packPreviewLoaded(res) {

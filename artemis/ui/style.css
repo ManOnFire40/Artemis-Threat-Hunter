@@ -3277,7 +3277,7 @@ html.view-iocs .drawer-button, html.view-campaigns .drawer-button, html.view-cov
 
 /* ---------- Hunt plan (hypothesis builder) ---------- */
 .hyp-form { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-3); }
-.hyp-use { align-self: flex-start; text-align: left; }
+.hyp-use { align-self: stretch; text-align: left; white-space: normal; height: auto; min-height: calc(28 * var(--u)); justify-content: flex-start; }
 .hyp-section { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); }
 .hyp-h { margin: 0; font-size: var(--fs-m, 15px); font-weight: 600; color: var(--text); }
 .hyp-statement { width: 100%; resize: vertical; line-height: 1.5; }

@@ -43,6 +43,9 @@ def test_sections_and_anchors():
     "ATT&CK coverage", "Navigator layer", "Compare platforms", "Check a Sigma rule", "Test on sample logs", ".evtx",
     "Sync Sigma rules", "SigmaHQ", "Live connections", "Run", "Export", "Disconnect", "never saved", "disabled",
     "saved search", "detection rule", "Copy sent query",
+    "Detection gaps", "Count disabled detections", "Gap report", "Alert only", "Hunt plan", "Data you need",
+    "Track as campaign", "Threat group", "Cases", "Save to case", "True positive", "False positive", "Timeline",
+    "Report (PDF)", "Report (Markdown)", "Share hunt pack", ".artemis-pack.yaml", "Keep both", "my-cases",
 ])
 def test_covers_feature(term):
     assert term.lower() in htmllib.unescape(DOCS).lower()

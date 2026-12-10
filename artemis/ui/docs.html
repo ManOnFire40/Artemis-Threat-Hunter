@@ -13,7 +13,7 @@
       queries for the selected technique on the selected platform.</figcaption></figure>
   <h3 id="doc-layout">The window at a glance</h3>
   <ul>
-    <li><b>Header:</b> the <b>Techniques | Rules | Coverage | Campaigns | IOCs | Docs</b> switch, the <b>Platform</b> menu, the platform's status
+    <li><b>Header:</b> the <b>Techniques | Rules | Coverage | Campaigns | Hunt plan | Cases | IOCs | Docs</b> switch, the <b>Platform</b> menu, the platform's status
       (<span class="doc-pill doc-verified">verified</span>, <span class="doc-pill doc-docs">docs-only</span> or
       <span class="doc-pill doc-env">your SIEM</span>), the <b>Settings</b> (gear) menu and <b>About</b>.</li>
     <li><b>Technique list:</b> grouped by tactic, with a search box (<kbd>/</kbd>), filter chips and a count of
@@ -161,6 +161,8 @@
     <li>Choose the <b>Time range</b> (last hour, 24 hours, 7 days or 30 days) and <b>Max rows</b> (up to 1,000).
       Artemis adds the limit and the time range to the query; <b>Copy sent query</b> shows exactly what ran.</li>
     <li><b>Copy rows</b> copies the hits as tab-separated text that pastes into a spreadsheet.</li>
+    <li><b>Save to case…</b> keeps the hits as evidence in an investigation: tick the rows you want (or none for all of
+      them), pick a case or name a new one. See <a href="#doc-cases">Cases</a>.</li>
     <li>Running only reads. Splunk searches that would write or send data (<code>outputlookup</code>,
       <code>collect</code>, <code>sendemail</code>, <code>delete</code>, …) are refused.</li>
     <li>Run is offered for Splunk, QRadar, Elastic EQL and ES|QL, Defender XDR and Sentinel. Elastic KQL runs in
@@ -217,6 +219,66 @@
   </ul>
 </section>
 
+<section id="doc-plans">
+  <h2>Hunt plan (hypothesis builder)</h2>
+  <figure><img src="docs/hunt-plan.jpg" alt="A hunt plan with the hypothesis, the data you need and the queries in order">
+    <figcaption>The <b>Hunt plan</b> tab: a hypothesis you can edit, the data each technique needs and whether the
+      platform collects it, then the queries in the order to run them.</figcaption></figure>
+  <ul>
+    <li>Open <b>Hunt plan</b> (<kbd>g</kbd> <kbd>h</kbd>). Enter one or more technique ids, or switch to
+      <b>Threat group</b> and pick an ATT&amp;CK group, then press <b>Build hunt plan</b>.</li>
+    <li><b>Hypothesis</b>: a testable statement written for the techniques (or the group) and the platform. Edit it
+      to fit your environment.</li>
+    <li><b>Data you need</b>: the event types the queries read (process creation, network, registry, …), where
+      they usually come from, and whether the current platform collects them. A <i>not collected</i> row means the
+      hunt cannot see that behaviour: fix the logging first.</li>
+    <li><b>Queries, in order</b>: techniques follow the attack's tactic order, and for each one the best queries come
+      first (curated, then your own, then generated). Every card keeps <b>Copy</b> (and Run when connected);
+      <b>Copy all queries</b> copies them together.</li>
+    <li><b>Save plan</b> writes the plan as Markdown with your wording; <b>Track as campaign</b> turns it into a
+      <a href="#doc-campaigns">campaign</a> so you can mark each technique as you hunt it. The plan follows the
+      platform in the header.</li>
+  </ul>
+</section>
+
+<section id="doc-cases">
+  <h2>Cases: notes and evidence</h2>
+  <figure><img src="docs/case-save.jpg" alt="Run results with two rows ticked and the Save to case controls">
+    <figcaption>From a Run result: tick the rows, pick a case (or name a new one) and press <b>Save</b>.</figcaption></figure>
+  <figure><img src="docs/cases.jpg" alt="A case with its summary and three evidence items tagged true or false positive">
+    <figcaption>The <b>Cases</b> tab: each saved hit is an evidence item with its fields, a verdict and a note.</figcaption></figure>
+  <ul>
+    <li>Open <b>Cases</b> (<kbd>g</kbd> <kbd>k</kbd>) and name a new case, or create one straight from
+      <b>Save to case…</b> in a Run window. Every saved row becomes an evidence item (E1, E2, …) and the query that
+      found it is kept under <b>Queries run</b>, with <b>Copy</b>.</li>
+    <li>Give each item a verdict: <b>Not reviewed</b>, <b>True positive</b> or <b>False positive</b>, and a note
+      (why it is benign, which host was isolated). The chips above the list filter by verdict.</li>
+    <li><b>Add evidence by hand</b> keeps something that did not come from a Run: an EDR alert, a log line, an
+      indicator with its context.</li>
+    <li>Write a <b>Summary</b>, and <b>Close case</b> when the investigation ends (you can reopen it).</li>
+  </ul>
+  <h3 id="doc-timeline">Timeline</h3>
+  <figure><img src="docs/case-timeline.jpg" alt="The case timeline with analyst notes and the entries Artemis logged">
+    <figcaption>Notes you add sit next to what Artemis logs itself: hits saved, verdicts changed, case closed.</figcaption></figure>
+  <ul>
+    <li>Add a note with the time it happened (or leave the time empty for now). Notes are sorted by that time, so
+      you can rebuild the sequence of an intrusion after the fact.</li>
+    <li>Artemis adds an entry when the case opens, when hits are saved, when a verdict changes and when the case is
+      closed or reopened. Only your notes can be removed.</li>
+    <li>Cases are saved in the data folder (<code>my-cases</code>). Tokens are never part of a case.</li>
+  </ul>
+  <h3 id="doc-report">Hunt report (PDF or Markdown)</h3>
+  <figure><img src="docs/hunt-report.jpg" alt="The first two pages of a hunt report PDF">
+    <figcaption><b>Report (PDF)</b>: the case as a report for the team or for the incident ticket.</figcaption></figure>
+  <ul>
+    <li><b>Report (PDF)</b> and <b>Report (Markdown)</b> save the case as a hunt report: status and counts, your
+      summary, <b>Findings</b> (the true positives with their notes), every query run with its platform, time range
+      and hit count, all evidence with its verdict, and the timeline.</li>
+    <li>The PDF is written by Artemis itself (no other program is needed) and the Markdown pastes into a wiki,
+      a ticket or a Git repository.</li>
+  </ul>
+</section>
+
 <section id="doc-coverage">
   <h2>ATT&amp;CK coverage</h2>
   <figure><img src="docs/coverage.jpg" alt="The ATT&amp;CK coverage matrix for Splunk">
@@ -233,6 +295,29 @@
   <figure><img src="docs/coverage-compare.jpg" alt="Coverage compared across every platform">
     <figcaption><b>Compare platforms</b>: one row per platform with its coverage per tactic. Click a platform to
       switch to it.</figcaption></figure>
+</section>
+
+<section id="doc-gaps">
+  <h2>Detection gap analysis</h2>
+  <figure><img src="docs/detection-gaps.jpg" alt="Detection gaps on Splunk: covered, gap, alert-only and neither cells in the ATT&amp;CK matrix">
+    <figcaption><b>Coverage › Detection gaps</b>: your deployed detections laid over what Artemis can hunt. Red cells
+      are huntable on the platform but nothing alerts on them.</figcaption></figure>
+  <ul>
+    <li>Open the <b>Coverage</b> tab and choose <b>Detection gaps</b>. Give Artemis your detections in one of three
+      ways: <b>Read from</b> a connected Splunk, Elastic or QRadar (read-only: saved searches and correlation
+      searches, Elastic Security rules, QRadar rules), <b>Import rule files…</b>, or paste a list.</li>
+    <li>Files it reads: Splunk <code>savedsearches.conf</code> or the saved-searches JSON (ES annotations give the
+      ATT&amp;CK ids), the Elastic rules export (<code>.ndjson</code>), a Microsoft Sentinel analytics rules export
+      (ARM template), Sigma rules (<code>attack.t…</code> tags), or any CSV or text that names technique ids.</li>
+    <li>Each technique lands in one of four groups: <b>Covered</b> (a hunt query and an enabled detection),
+      <b>Gap</b> (huntable here, nothing alerts on it), <b>Alert only</b> (a detection, no hunt query on this
+      platform) and <b>Neither</b>. A rule on a parent technique covers its sub-techniques. Click a count to
+      highlight that group; click a cell to open the technique and its queries.</li>
+    <li>Disabled detections don't count unless you tick <b>Count disabled detections</b>. Detections without an
+      ATT&amp;CK id are listed so you can map them.</li>
+    <li><b>Gap report</b> saves the result as Markdown, gaps first, for the detection engineering backlog. From a
+      gap, <b>Export…</b> on the technique's query turns the hunt into a detection.</li>
+  </ul>
 </section>
 
 <section id="doc-siem">
@@ -417,6 +502,30 @@
     was imported, skipped and rejected.</p>
 </section>
 
+<section id="doc-packs">
+  <h2>Team sharing: hunt packs</h2>
+  <figure><img src="docs/pack-export.jpg" alt="The Share hunt pack window: pack name, author, description and the items to include">
+    <figcaption><b>Settings › Share hunt pack… › Export a pack</b>: name the pack and tick what goes in it.</figcaption></figure>
+  <ul>
+    <li>A hunt pack is one <code>.artemis-pack.yaml</code> file with any mix of your hunts, YARA rules, Sigma rules,
+      SIEM environments (from <a href="#doc-siem">Connect SIEM</a>) and campaigns, plus a name, author and
+      description. Share it by mail, a file share or a Git repository.</li>
+    <li>A pack never holds a token or password: Artemis keeps them in memory only. A SIEM environment's server
+      address and discovery details stay out unless you tick <i>Include server addresses</i>, and campaigns travel
+      as technique lists unless you tick <i>Include campaign progress and notes</i>.</li>
+  </ul>
+  <figure><img src="docs/pack-import.jpg" alt="Importing a hunt pack: what it holds, which items are already here and how to handle them">
+    <figcaption><b>Import a pack</b>: see everything in it, choose what to install, and what to do with items you
+      already have.</figcaption></figure>
+  <ul>
+    <li><b>Open pack file…</b> shows the pack before anything is written: its name and author, and every item with
+      <i>already here</i> when you have it. Untick what you don't want.</li>
+    <li>For items already here choose <b>Skip them</b> (keep yours), <b>Replace mine with the pack's</b> or
+      <b>Keep both</b>. Then press <b>Install</b>; the summary lists what was installed and anything refused.</li>
+    <li>Files from <b>Export my hunts</b> (<code>.artemis-hunts.yaml</code>) open here too.</li>
+  </ul>
+</section>
+
 <section id="doc-settings">
   <h2>Settings, data and sharing</h2>
   <figure><img src="docs/settings-menu.jpg" alt="The Settings menu">
@@ -424,12 +533,13 @@
   <ul>
     <li><b>Export my hunts / Import hunts… / Import…</b>: see <a href="#doc-my-hunts">My hunts</a> and
       <a href="#doc-import">Importing</a>.</li>
+    <li><b>Share hunt pack…</b>: see <a href="#doc-packs">Team sharing</a>.</li>
     <li><b>Connect SIEM…</b>: see <a href="#doc-siem">Connect SIEM</a>.</li>
     <li><b>Live connections…</b>: see <a href="#doc-live">Run and export hunts</a>.</li>
     <li><b>Check a Sigma rule… / Sync Sigma rules…</b>: see <a href="#doc-sigma-check">Check and test a rule</a>
       and <a href="#doc-sigma-sync">Sync</a>.</li>
     <li><b>Open data folder</b>: your hunts (<code>my-hunts</code>), YARA (<code>my-yara</code>), Sigma
-      (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), Sigma
+      (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), cases (<code>my-cases</code>), Sigma
       sync state (<code>sigma-sync</code>) and window settings. Tokens are never stored there. The folder is
       <code>%LOCALAPPDATA%\ArtemisThreatHunter</code>; set <code>ARTEMIS_DATA_DIR</code> to use another one.</li>
     <li><b>Try a Sigma folder (this session only)</b>: converts a folder of rules until you close Artemis.</li>
@@ -446,7 +556,7 @@
     <tbody>
       <tr><td><kbd>/</kbd></td><td>Search techniques (or rules in the Rules tab)</td></tr>
       <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next technique</td></tr>
-      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, IOCs, Docs</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Hunt plan, Cases, IOCs, Docs</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in, out, reset</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close a menu, window or the technique drawer</td></tr>
     </tbody>

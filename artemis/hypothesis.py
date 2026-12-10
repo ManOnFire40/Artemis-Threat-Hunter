@@ -122,7 +122,7 @@ def build(technique_ids: list[str], version, store, actor: dict | None = None, m
                        for t, n in zip(ids, names)],
         "data_sources": data_sources, "steps": steps, "no_query": missing,
         "checks": [
-            "Confirm the data sources below are collected for the hosts in scope and the time range.",
+            "Confirm the data sources above are collected for the hosts in scope and the time range.",
             "Run the queries in order; note each result as hits or nothing found.",
             "For each hit, rule out the false positives listed on the query before escalating.",
             "Record the outcome: hypothesis supported, refuted, or inconclusive (data missing).",
