@@ -48,3 +48,10 @@ def open_app(sync_api, tmp_path, dialog=None, api_factory=None, viewport=(1400, 
             yield pg, api, data, errors
         finally:
             browser.close()
+
+
+def open_setting(pg, group: str, item: str):
+    """Open the gear menu, then a group, then one of its items (the menu groups related features)."""
+    pg.click("#settings-button")
+    pg.get_by_role("menuitem", name=group).click()
+    pg.get_by_role("menuitem", name=item).click()

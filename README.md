@@ -29,7 +29,7 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
 - **Run hunts on your SIEM/EDR.** Next to **Copy**, query cards on Splunk,
   QRadar, Elastic (EQL, ES|QL), Defender XDR and Sentinel get **Run**: pick a time
   range and a row limit and the hits show in a table. Connect from
-  **Settings > Live connections** or the first time you press Run. Connections
+  **Settings > SIEM and EDR connections > Run and export hunts on live platforms** or the first time you press Run. Connections
   last for the session only: the token stays in memory, is never saved, logged
   or shown again, and only https addresses are accepted (http for localhost).
   Splunk searches that would write or send data are refused.
@@ -53,10 +53,10 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
   shaded by the queries each technique has on the current platform (for a
   connected SIEM, only what it collects), compares all platforms, and saves an
   ATT&CK Navigator layer.
-- **Sigma checks.** **Settings > Check a Sigma rule...** lints a rule and tests it
+- **Sigma checks.** **Settings > Sigma and YARA rules > Test a Sigma rule on sample logs...** lints a rule and tests it
   on sample logs: Windows event XML, JSON / JSON lines and `.evtx` files (read
   with `wevtutil` on Windows), evaluated by Artemis with the Sigma modifiers.
-- **Sigma sync.** **Settings > Sync Sigma rules...** pulls the latest SigmaHQ
+- **Sigma sync.** **Settings > Sigma and YARA rules > Update Sigma rules from SigmaHQ or Git...** pulls the latest SigmaHQ
   Windows rules or your own GitHub / GitLab repository, `.zip` link or folder,
   and shows what is new, changed or removed before installing anything.
 - **Detection gap analysis.** **Coverage > Detection gaps** lays the detections
@@ -73,8 +73,14 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
   the chosen rows as evidence. The **Cases** tab (`g k`) tags each item true
   positive, false positive or not reviewed with a note, keeps the queries run
   (with Copy) and a timeline of your notes and changes, and exports a hunt report
-  as **PDF** (written by Artemis, no extra dependency) or **Markdown**.
-- **Team sharing.** **Settings > Share hunt pack...** exports any mix of hunts,
+  as **PDF** (written by Artemis, no extra dependency) or **Markdown**. The PDF
+  uses the app's dark colours: a cover with the analyst's name, verdict tiles
+  and a breakdown bar, finding cards, query blocks, an evidence table and a
+  timeline.
+- **Organized Settings menu.** The gear menu groups features under three
+  headings (Import, export and share hunts; SIEM and EDR connections; Sigma and
+  YARA rules), each option named for what it does.
+- **Team sharing.** **Settings > Import, export and share hunts > Share a hunt pack with your team...** exports any mix of hunts,
   YARA and Sigma rules, SIEM environments and campaigns as one
   `.artemis-pack.yaml` file, and imports one with a preview: choose the items,
   then skip, replace or keep both for the ones you already have. Packs never
@@ -89,7 +95,7 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
   threat actor profiles and the ATT&CK techniques of their threat reports, review
   them and save the ones you want. Actor and report JSON exported from Group-IB can
   be imported instead.
-- **YARA Forge sync.** **Settings > Sync YARA Forge rules...** downloads the
+- **YARA Forge sync.** **Settings > Sigma and YARA rules > Update YARA rules from YARA Forge...** downloads the
   latest YARA Forge release (core, extended or full) and shows which rules are
   new, changed or removed before installing it. Your own YARA rules are never
   touched, and one click goes back to the rules built into Artemis.
@@ -197,8 +203,8 @@ and zoom).
 Set the environment variable `ARTEMIS_DATA_DIR` to use another folder. The
 settings (gear) menu has **Open data folder**.
 
-**Sharing:** **Export my hunts** writes `.artemis-hunts.yaml`; a teammate uses
-**Import hunts…**. When an id already exists you choose keep both, replace or
+**Sharing:** **Export my hunts to a file** writes `.artemis-hunts.yaml`; a teammate uses
+**Import hunts from a file…**. When an id already exists you choose keep both, replace or
 skip, and nothing is overwritten silently. A broken file does not stop the app;
 the problems are listed and the other hunts still load. The exported HTML
 shows your hunts read-only.
@@ -263,7 +269,7 @@ CRLF included, exactly.
 If you save a copy of a SigmaHQ rule it is stored as yours (`mine`). Mine rules
 also have Edit, Duplicate and Delete.
 
-**Try a Sigma folder (this session only)** in the gear menu converts a folder of
+**Preview a Sigma folder (this session only)** in the gear menu (Sigma and YARA rules) converts a folder of
 Sigma rules for this session. Nothing is saved; use Import (below) to keep them.
 
 ## Rules tab
@@ -293,7 +299,7 @@ query. An empty list says what filter to widen.
 
 ## Import (many hunts and rules)
 
-The gear menu has **Import…** and the Rules tab has an **Import** button. It reads from four sources
+The gear menu has **Import, export and share hunts > Bulk import hunts and rules…** and the Rules tab has an **Import** button. It reads from four sources
 and shows a preview table before anything is written:
 
 - **Spreadsheet:** `.csv` or `.xlsx` (sheet `hunts`, else the first sheet).
@@ -375,7 +381,7 @@ every platform), so it opens more slowly.
 
 ## Connect SIEM
 
-Settings (gear) > **Connect SIEM…** reads where your Windows, Sysmon and
+Settings (gear) > SIEM and EDR connections > **Map SIEM fields and log sources…** (Connect SIEM) reads where your Windows, Sysmon and
 PowerShell events live and what their fields are called, then saves an
 *environment*: a new platform in the menu (e.g. `Production (SPL)`, status
 `your SIEM`) whose queries are ready to paste and run. Discovery only reads;
@@ -491,9 +497,9 @@ repo's `content\techniques\` when running from source). A file with an existing
 technique ID overrides it; a new ID adds one. Invalid files are listed in the
 error banner instead of crashing the app.
 
-## Try a Sigma folder (this session only)
+## Preview a Sigma folder (this session only)
 
-Gear menu, **Try a Sigma folder (this session only)**: choose a folder of Sigma
+Gear menu, Sigma and YARA rules, **Preview a Sigma folder (this session only)**: choose a folder of Sigma
 rules. Rules tagged `attack.tNNNN` whose fields map through
 `content\sigma_taxonomy.yaml` are converted and merged into the technique list;
 the rest are listed with a reason. It lasts for the session and saves nothing;
@@ -565,7 +571,7 @@ the Windows rule folders with Windows' built-in `tar.exe`.
 The YARA step downloads the core rule set (a few MB) from
 `https://github.com/YARAHQ/yara-forge/releases/latest/download/yara-forge-rules-core.zip`
 the same way as SigmaHQ (`curl.exe`, then PowerShell and the Windows proxy).
-After install, **Settings > Sync YARA Forge rules...** updates it from inside the app.
+After install, **Settings > Sigma and YARA rules > Update YARA rules from YARA Forge...** updates it from inside the app.
 
 - Skip it entirely: `build_windows.bat noyara` (curated YARA rules only).
 - Build offline or behind a strict proxy: download

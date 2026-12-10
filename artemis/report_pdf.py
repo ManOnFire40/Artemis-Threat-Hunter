@@ -9,28 +9,33 @@ L = MARGIN
 W = PAGE_W - 2 * MARGIN
 R = L + W
 
-NAVY = "#0b1220"
-NAVY_RING = "#1c2840"
-INDIGO = "#4f46e5"
+# The Artemis app's own dark palette (artemis/ui/style.css), so the report looks like the app.
+PAGE_BG = "#0a0f1c"     # --bg
+BAND = "#070b15"        # --well: cover band, running header, code blocks
+PANEL = "#0f1729"       # --panel: zebra rows, cards
+RAISED = "#131d33"      # --raised: tiles, callouts, table header
+ROW = "#0c1324"         # the other zebra row
+NAVY_RING = "#1a2640"
+INDIGO = "#3b82f6"      # --accent
+ACCENT_TEXT = "#8ab8ff"  # --accent-text
 CYAN = "#22d3ee"
-INK = "#111827"
-BODY = "#374151"
-MUTED = "#6b7280"
-FAINT = "#9ca3af"
-LINE = "#e5e7eb"
-ZEBRA = "#f8fafc"
-TINT = "#f3f4ff"
-WHITE = "#ffffff"
-CODE_BG = "#0f172a"
-CODE_INK = "#e2e8f0"
+INK = "#e5e9f0"         # --text
+BODY = "#c3cad6"        # --text-2
+MUTED = "#8b95a7"       # --muted
+FAINT = "#7a869c"       # --faint
+LINE = "#1e2a44"        # --border
+LINE_STRONG = "#2b3b5e"  # --border-strong
+ON_COLOR = "#0a0f1c"    # text on a bright pill
+CODE_BG = BAND
+CODE_INK = BODY
 
-TAG_COLORS = {  # stroke/text, tint
-    "true_positive": ("#dc2626", "#fef2f2"),
-    "false_positive": ("#16a34a", "#f0fdf4"),
-    "unreviewed": ("#d97706", "#fffbeb"),
+TAG_COLORS = {  # colour, tint (the colour at about 12 % over the page)
+    "true_positive": ("#f87171", "#22171f"),
+    "false_positive": ("#34d399", "#0f2128"),
+    "unreviewed": ("#f5b544", "#221f1e"),
 }
-KIND_COLORS = {"opened": INDIGO, "note": "#8b5cf6", "evidence": "#0891b2", "status": "#475569",
-               "renamed": "#64748b", "removed": "#64748b"}
+KIND_COLORS = {"opened": "#60a5fa", "note": "#a78bfa", "evidence": CYAN, "status": MUTED,
+               "renamed": MUTED, "removed": MUTED}
 KIND_LABELS = {"opened": "CASE OPENED", "note": "ANALYST NOTE", "evidence": "EVIDENCE", "status": "STATUS",
                "renamed": "RENAMED", "removed": "REMOVED", "tag": "VERDICT"}
 
@@ -47,10 +52,11 @@ def _fit(text: str, font: str, size: float, width: float) -> str:
     return text.rstrip() + "..."
 
 
-def _blend(color: str, amount: float) -> str:
-    """Mix a #rrggbb colour with white (amount 0 = colour, 1 = white)."""
+def _blend(color: str, amount: float, base: str = PAGE_BG) -> str:
+    """Mix a #rrggbb colour into base (amount 0 = colour, 1 = base)."""
     c = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#" + "".join(f"{round(v + (255 - v) * amount):02x}" for v in c)
+    b = [int(base[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(v + (w - v) * amount):02x}" for v, w in zip(c, b))
 
 
 class _Report:
@@ -71,18 +77,20 @@ class _Report:
 
     def _decorate(self, n: int, total: int):
         d = self.doc
+        d.rect(0, 0, PAGE_W, PAGE_H, fill=PAGE_BG)
         if n > 1:
-            d.rect(0, PAGE_H - HEADER_H, PAGE_W, HEADER_H, fill=NAVY)
+            d.rect(0, PAGE_H - HEADER_H, PAGE_W, HEADER_H, fill=BAND)
             self._gradient(0, PAGE_H - HEADER_H - 2, PAGE_W, 2)
             d.circle(L + 4, PAGE_H - HEADER_H / 2, 3.6, stroke=CYAN, line_width=1)
             d.circle(L + 4, PAGE_H - HEADER_H / 2, 1.2, fill=CYAN)
             w = d.text(L + 13, PAGE_H - HEADER_H / 2 - 2.8, "ARTEMIS", "bold", 7.5, CYAN, spacing=1.4)
             d.text(L + 19 + w, PAGE_H - HEADER_H / 2 - 2.8, "HUNT REPORT", "bold", 7.5, FAINT, spacing=1.4)
             d.text(R, PAGE_H - HEADER_H / 2 - 2.8, _fit(self.case.get("name"), "regular", 8, W * 0.55),
-                   "regular", 8, "#cbd5e1", align="right")
+                   "regular", 8, BODY, align="right")
         d.line(L, MARGIN - 6, R, MARGIN - 6, LINE, 0.6)
         d.rect(L, MARGIN - 19, 6, 6, fill=INDIGO, radius=1.2)
-        d.text(L + 11, MARGIN - 18.5, f"Artemis Threat Hunter  ·  Hunt report  ·  Generated {self.generated}",
+        who = f"  ·  Prepared by {_fit(self.case['analyst'], 'regular', 7.2, 150)}" if self.case.get("analyst") else ""
+        d.text(L + 11, MARGIN - 18.5, f"Artemis Threat Hunter  ·  Hunt report{who}  ·  Generated {self.generated}",
                "regular", 7.2, MUTED)
         d.text(R, MARGIN - 18.5, f"Page {n} of {total}", "bold", 7.2, INK, align="right")
 
@@ -95,7 +103,7 @@ class _Report:
             col = "#" + "".join(f"{round(p + (q - p) * t):02x}" for p, q in zip(a, b))
             self.doc.rect(x + i * sw, y, sw + 0.4, h, fill=col)
 
-    def _pill(self, x, y, text, fill, color=WHITE, size=7, font="bold", pad=5, h=13, stroke=None) -> float:
+    def _pill(self, x, y, text, fill, color=ON_COLOR, size=7, font="bold", pad=5, h=13, stroke=None) -> float:
         """A rounded label with its lower-left at (x, y); returns its width."""
         w = text_width(text, font, size) + 2 * pad + (len(text) - 1) * 0.5
         self.doc.rect(x, y, w, h, fill=fill, stroke=stroke, radius=h / 2, line_width=0.6)
@@ -111,8 +119,9 @@ class _Report:
         if len(lines) > 3:
             lines = lines[:2] + [_fit(" ".join(lines[2:]), "bold", 24, W - 150)]
         # The band grows with the title so the stat tiles never cover the subtitle lines.
-        base = PAGE_H - max(COVER_H, 98 + 27 * len(lines) + 20 + (13 if case.get("campaign") else 0) + 44)
-        d.rect(0, base, PAGE_W, PAGE_H - base, fill=NAVY)
+        base = PAGE_H - max(COVER_H, 98 + 27 * len(lines) + 20 + (13 if case.get("campaign") else 0)
+                            + (20 if case.get("analyst") else 0) + 44)
+        d.rect(0, base, PAGE_W, PAGE_H - base, fill=BAND)
         # A target and an arrow: the Artemis mark, drawn large and faint on the right.
         cx, cy = PAGE_W - 78, top - 96
         d.clip(0, base, PAGE_W - 0.5, PAGE_H - base)
@@ -121,7 +130,7 @@ class _Report:
         d.line(cx - 104, cy, cx + 104, cy, NAVY_RING, 0.8)
         d.line(cx, cy - 104, cx, cy + 104, NAVY_RING, 0.8)
         d.circle(cx, cy, 5, fill=CYAN)
-        tail = (cx - 150, cy + 70)  # the arrow flies in from the upper left, clear of the title
+        tail = (cx - 150, cy + 58)  # the arrow flies in from the upper left, clear of the title
         dist = math.hypot(cx - tail[0], cy - tail[1])
         ux, uy = (cx - tail[0]) / dist, (cy - tail[1]) / dist
         tip = (cx - ux * 6, cy - uy * 6)
@@ -146,22 +155,27 @@ class _Report:
         w = d.text(L, y, "HUNT REPORT", "bold", 9, FAINT, spacing=2.2)
         closed = case.get("status") == "closed"
         self._pill(L + w + 12, y - 3.5, "CLOSED" if closed else "OPEN",
-                   "#334155" if closed else "#059669", size=6.8, h=13)
+                   MUTED if closed else TAG_COLORS["false_positive"][0], size=6.8, h=13)
 
         # Title
         y -= 14
         for ln in lines:
             y -= 27
-            d.text(L, y, ln, "bold", 24, WHITE)
+            d.text(L, y, ln, "bold", 24, INK)
         y -= 20
         meta = [f"Opened {casemod._when(case.get('created', ''))}", f"Generated {self.generated}"]
-        d.text(L, y, "   ·   ".join(meta), "regular", 8.5, "#cbd5e1")
+        if case.get("analyst"):
+            y -= 4
+            w = d.text(L, y, "ANALYST", "bold", 7, FAINT, spacing=1.2)
+            d.text(L + w + 8, y, _fit(case["analyst"], "bold", 10.5, W - 160 - w), "bold", 10.5, ACCENT_TEXT)
+            y -= 16
+        d.text(L, y, "   ·   ".join(meta), "regular", 8.5, BODY)
         if case.get("campaign"):
             y -= 13
             d.text(L, y, _fit(f"Campaign: {case['campaign']}", "regular", 8.5, W - 150), "regular", 8.5, CYAN)
 
         # Stat tiles, straddling the band's lower edge
-        tiles = [("QUERIES RUN", c["queries"], INDIGO), ("EVIDENCE", c["evidence"], "#0f172a"),
+        tiles = [("QUERIES RUN", c["queries"], INDIGO), ("EVIDENCE", c["evidence"], INK),
                  ("TRUE POSITIVE", c["true_positive"], TAG_COLORS["true_positive"][0]),
                  ("FALSE POSITIVE", c["false_positive"], TAG_COLORS["false_positive"][0]),
                  ("NOT REVIEWED", c["unreviewed"], TAG_COLORS["unreviewed"][0])]
@@ -170,8 +184,8 @@ class _Report:
         ty = base - th + 26
         for i, (label, value, col) in enumerate(tiles):
             x = L + i * (tw + gap)
-            d.rect(x + 1.2, ty - 2.2, tw, th, fill="#cfd5df", radius=7)
-            d.rect(x, ty, tw, th, fill=WHITE, stroke=LINE, radius=7)
+            d.rect(x + 1.2, ty - 2.2, tw, th, fill="#04070e", radius=7)
+            d.rect(x, ty, tw, th, fill=RAISED, stroke=LINE_STRONG, radius=7)
             d.clip(x, ty, tw, th, 7)
             d.rect(x, ty + th - 3.5, tw, 3.5, fill=col)
             d.unclip()
@@ -189,7 +203,7 @@ class _Report:
         parts = [("true_positive", c["true_positive"]), ("false_positive", c["false_positive"]),
                  ("unreviewed", c["unreviewed"])]
         bar_y, bh = y - 16, 9
-        d.rect(L, bar_y, W, bh, fill="#eef0f4", radius=bh / 2)
+        d.rect(L, bar_y, W, bh, fill=RAISED, radius=bh / 2)
         if c["evidence"]:
             d.clip(L, bar_y, W, bh, bh / 2)
             x = L
@@ -210,7 +224,7 @@ class _Report:
         d, case = self.doc, self.case
         cells = [("OPENED", casemod._when(case.get("created", ""))),
                  ("LAST CHANGE", casemod._when(case.get("modified", ""))),
-                 ("ANALYST NOTES", str(self.c["notes"])),
+                 ("ANALYST", case.get("analyst") or "Not set"),
                  ("CAMPAIGN", case.get("campaign") or "None")]
         cw = W / len(cells)
         y = d.y
@@ -231,14 +245,14 @@ class _Report:
         d.y -= 26
         num = f"{self.section_no:02d}"
         d.rect(L, d.y - 4, 22, 18, fill=INDIGO, radius=4)
-        d.text(L + 11, d.y + 1, num, "bold", 8.5, WHITE, align="center")
+        d.text(L + 11, d.y + 1, num, "bold", 8.5, "#ffffff", align="center")
         tw = d.text(L + 31, d.y, title, "bold", 15, INK)
         if subtitle:
             tw += 8 + d.text(L + 39 + tw, d.y + 0.5, subtitle, "regular", 8.5, MUTED)
         d.line(L + 41 + tw, d.y + 5, R, d.y + 5, LINE, 0.8)
         d.y -= 16
 
-    def callout(self, text: str, color=INDIGO, tint=TINT, size=10, font="regular", ink=BODY):
+    def callout(self, text: str, color=INDIGO, tint=RAISED, size=10, font="regular", ink=BODY):
         d = self.doc
         lead = size * 1.5
         lines = wrap(text, font, size, W - 30)
@@ -278,7 +292,7 @@ class _Report:
         d.rect(L, top - hh, 3.5, hh, fill=col)
         d.unclip()
         x = L + 14
-        x += self._pill(x, top - hh / 2 - 6.5, self.labels.get(e["id"], "E"), NAVY, size=7) + 6
+        x += self._pill(x, top - hh / 2 - 6.5, self.labels.get(e["id"], "E"), LINE_STRONG, INK, size=7) + 6
         x += self._pill(x, top - hh / 2 - 6.5, casemod.TAG_LABELS[tag].upper(), col, size=6.6) + 9
         title = q["title"] if q else "Added by hand"
         d.text(x, top - hh / 2 - 3.3, _fit(title, "bold", 9.5, R - x - 10), "bold", 9.5, INK)
@@ -306,7 +320,7 @@ class _Report:
                 room = max(int((d.y - d.bottom - 8) // lead), 1)
                 chunk = lines[j:j + room]
                 h = len(chunk) * lead + 8
-                fill = "#ffffff" if note else (ZEBRA if i % 2 == 0 else WHITE)
+                fill = ROW if note else (PANEL if i % 2 == 0 else ROW)
                 d.rect(L, d.y - h, W, h, fill=fill)
                 d.rect(L, d.y - h, 3.5, h, fill=_blend(col, 0.55))
                 d.line(R, d.y, R, d.y - h, LINE, 0.6)
@@ -331,7 +345,7 @@ class _Report:
             room = max(int((d.y - d.bottom - 20 - head) // lead), 1)
             chunk = lines[i:i + room]
             h = len(chunk) * lead + 18 + head
-            d.rect(L, d.y - h, W, h, fill=CODE_BG, radius=6)
+            d.rect(L, d.y - h, W, h, fill=CODE_BG, stroke=LINE, radius=6)
             y = d.y - 8
             if first:
                 d.circle(L + 14, y - 3, 2.4, fill="#f87171")
@@ -358,7 +372,7 @@ class _Report:
         tps = [e for e in self.evidence if e.get("tag") == "true_positive"]
         self.section("Key findings", f"{len(tps)} confirmed" if tps else "")
         if not tps:
-            self.callout("No evidence is marked as a true positive.", MUTED, ZEBRA, 9.5, "italic", MUTED)
+            self.callout("No evidence is marked as a true positive.", MUTED, PANEL, 9.5, "italic", MUTED)
         for e in tps:
             self.evidence_card(e, 12)
 
@@ -367,15 +381,15 @@ class _Report:
         qs = self.case.get("queries", [])
         self.section("Queries run", f"{len(qs)} {'query' if len(qs) == 1 else 'queries'}")
         if not qs:
-            self.callout("No query results were saved to this case.", MUTED, ZEBRA, 9.5, "italic", MUTED)
+            self.callout("No query results were saved to this case.", MUTED, PANEL, 9.5, "italic", MUTED)
         for q in qs:
             saved = sum(1 for e in self.evidence if e.get("query_id") == q["id"])
             d.need(110)
             d.y -= 8
             x = L
             if q.get("technique_id"):
-                x += self._pill(L, d.y - 3.5, q["technique_id"], TINT, INDIGO, 7.4, "mono-bold", h=14,
-                                stroke=_blend(INDIGO, 0.7)) + 8
+                x += self._pill(L, d.y - 3.5, q["technique_id"], "#14233f", ACCENT_TEXT, 7.4, "mono-bold", h=14,
+                                stroke=LINE_STRONG) + 8
             d.text(x, d.y, _fit(q.get("title"), "bold", 11.5, R - x), "bold", 11.5, INK)
             if q.get("technique_name"):
                 d.y -= 14
@@ -397,16 +411,16 @@ class _Report:
         shown = [e for e in self.evidence if self.include_fp or e.get("tag") != "false_positive"]
         self.section("Evidence", f"{len(shown)} item{'s' if len(shown) != 1 else ''}")
         if not shown:
-            self.callout("No evidence saved.", MUTED, ZEBRA, 9.5, "italic", MUTED)
+            self.callout("No evidence saved.", MUTED, PANEL, 9.5, "italic", MUTED)
             return
         cols = [("ID", 34), ("VERDICT", 92), ("SOURCE", 128), ("DETAIL", W - 254)]
 
         def header():
-            d.rect(L, d.y - 20, W, 20, fill=NAVY, radius=5)
-            d.rect(L, d.y - 20, W, 5, fill=NAVY)
+            d.rect(L, d.y - 20, W, 20, fill=RAISED, radius=5)
+            d.rect(L, d.y - 20, W, 5, fill=RAISED)
             x = L
             for name, w in cols:
-                d.text(x + 9, d.y - 13, name, "bold", 6.6, "#cbd5e1", spacing=0.9)
+                d.text(x + 9, d.y - 13, name, "bold", 6.6, MUTED, spacing=0.9)
                 x += w
             d.y -= 20
 
@@ -421,7 +435,7 @@ class _Report:
             h = max(len(dl) * 11 + 10, 24)
             if d.need(h):
                 header()
-            d.rect(L, d.y - h, W, h, fill=ZEBRA if i % 2 == 0 else WHITE)
+            d.rect(L, d.y - h, W, h, fill=PANEL if i % 2 == 0 else ROW)
             d.line(L, d.y - h, R, d.y - h, LINE, 0.5)
             tag = e.get("tag") if e.get("tag") in TAG_COLORS else "unreviewed"
             col, tint = TAG_COLORS[tag]
@@ -454,7 +468,7 @@ class _Report:
         entries = casemod.timeline(self.case)
         self.section("Timeline", f"{len(entries)} event{'s' if len(entries) != 1 else ''}")
         if not entries:
-            self.callout("Nothing yet.", MUTED, ZEBRA, 9.5, "italic", MUTED)
+            self.callout("Nothing yet.", MUTED, PANEL, 9.5, "italic", MUTED)
             return
         rail = L + 86
         tx, tw = rail + 16, R - rail - 16
@@ -466,7 +480,7 @@ class _Report:
                 tag = next((k for k, v in casemod.TAG_LABELS.items() if text.endswith(v.lower())), "unreviewed")
                 col = TAG_COLORS[tag][0]
             else:
-                col = KIND_COLORS.get(kind, "#64748b")
+                col = KIND_COLORS.get(kind, MUTED)
             lines = wrap(text, "regular", 8.8, tw)[:6]
             h = 12 + len(lines) * 12.5 + 10
             d.need(h)
@@ -476,8 +490,8 @@ class _Report:
             d.text(rail - 14, top - 19.5, (at[11:16] + " UTC") if len(at) >= 16 else "", "regular", 7.4, MUTED,
                    align="right")
             last = i == len(entries) - 1
-            d.line(rail, top + (0 if i else -6), rail, top - (8 if last else h), "#d6dae3", 1.4)
-            d.circle(rail, top - 6.5, 4.6, fill=col, stroke=WHITE, line_width=1.6)
+            d.line(rail, top + (0 if i else -6), rail, top - (8 if last else h), LINE_STRONG, 1.4)
+            d.circle(rail, top - 6.5, 4.6, fill=col, stroke=PAGE_BG, line_width=1.6)
             d.text(tx, top - 9, KIND_LABELS.get(kind, kind.upper() or "EVENT"), "bold", 6.4, col, spacing=0.9)
             y = top - 12
             for ln in lines:

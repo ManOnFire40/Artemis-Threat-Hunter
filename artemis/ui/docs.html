@@ -132,7 +132,7 @@
     <figcaption>On a platform Artemis can reach, each query has <b>Copy</b>, <b>Run</b> and <b>Export…</b>.</figcaption></figure>
   <h3 id="doc-live-connect">Connect</h3>
   <figure><img src="docs/live-connections.jpg" alt="The Live connections window with one row per platform and the connect form">
-    <figcaption><b>Settings › Live connections…</b> lists the platforms; Run and Export also ask you to connect the
+    <figcaption><b>Settings › SIEM and EDR connections › Run and export hunts on live platforms…</b> lists the platforms; Run and Export also ask you to connect the
       first time.</figcaption></figure>
   <table>
     <thead><tr><th>Platform</th><th>Address</th><th>Token</th><th>Runs</th></tr></thead>
@@ -313,7 +313,9 @@
     <li><b>Report (PDF)</b> and <b>Report (Markdown)</b> save the case as a hunt report: status and counts, your
       summary, <b>Findings</b> (the true positives with their notes), every query run with its platform, time range
       and hit count, all evidence with its verdict, and the timeline.</li>
-    <li>The PDF opens with a cover that gives the verdict at a glance: the case status, tiles with the number of
+    <li><b>Analyst</b>, above the summary, is the name shown on the report cover and in its footer. A new case
+      starts with the last name you used.</li>
+    <li>The PDF uses the same dark colours as Artemis and opens with a cover that gives the verdict at a glance: the case status, tiles with the number of
       queries, evidence, true positives, false positives and items not reviewed, and a verdict breakdown bar. Each
       finding is a card with its verdict badge and your note, queries are shown in dark code blocks, the evidence
       is listed in one table, and the timeline is drawn as a colour-coded line of events.</li>
@@ -367,7 +369,7 @@
   <h2>Connect SIEM</h2>
   <p class="doc-lead">Connect Artemis to your own Splunk, QRadar or Elastic. It discovers where your Windows,
     Sysmon and PowerShell events live and what your fields are called, then builds every hunt for your environment.</p>
-  <p>Open it from <b>Settings (gear) › Connect SIEM…</b>. Discovery only reads: nothing in your SIEM is changed.</p>
+  <p>Open it from <b>Settings (gear) › SIEM and EDR connections › Map SIEM fields and log sources…</b> (the Connect SIEM window). Discovery only reads: nothing in your SIEM is changed.</p>
   <h3 id="doc-siem-live">Connect live with a read-only token</h3>
   <figure><img src="docs/siem-connect.jpg" alt="The Connect SIEM window with the live connection form">
     <figcaption>Choose the SIEM, enter the server address and a read-only token, then press Discover.</figcaption></figure>
@@ -435,8 +437,8 @@
       why. Artemis also generates a Sigma rule from it.</li>
   </ul>
   <h3 id="doc-hunt-share">Sharing hunts</h3>
-  <p><b>Settings › Export my hunts</b> writes one <code>.artemis-hunts.yaml</code> file (with your YARA and Sigma
-    rules). A teammate uses <b>Import hunts…</b> and chooses what happens when a hunt already exists: keep both,
+  <p><b>Settings › Import, export and share hunts › Export my hunts to a file</b> writes one <code>.artemis-hunts.yaml</code> file (with your YARA and Sigma
+    rules). A teammate uses <b>Import hunts from a file…</b> and chooses what happens when a hunt already exists: keep both,
     replace or skip. Nothing is overwritten silently.</p>
 </section>
 
@@ -461,13 +463,13 @@
       line numbers and the conversion for every platform.</figcaption></figure>
   <p>The technique list you choose is what the rule is filed under (the rule's <code>attack.t…</code> tags only
     pre-fill it). If the rule id already exists you choose Replace, Keep both or Cancel.
-    <b>Settings › Try a Sigma folder (this session only)</b> converts a folder of rules without saving them.</p>
+    <b>Settings › Sigma and YARA rules › Preview a Sigma folder (this session only)</b> converts a folder of rules without saving them.</p>
   <h3 id="doc-sigma-check">Check and test a rule</h3>
   <figure><img src="docs/sigma-check.jpg" alt="The Sigma editor with the check panel and a test on pasted events">
     <figcaption>The check panel: lint findings with line numbers, then a test on sample events showing which events
       matched and why.</figcaption></figure>
   <ul>
-    <li>Open <b>Settings › Check a Sigma rule…</b>, or use the check panel in any Sigma editor. <b>Lint</b> flags
+    <li>Open <b>Settings › Sigma and YARA rules › Test a Sigma rule on sample logs…</b> (the Check a Sigma rule window), or use the check panel in any Sigma editor. <b>Lint</b> flags
       errors (missing detection or condition, unknown modifiers, bad ids) and warnings or hints (no tags, no level,
       unusual fields). Click a finding to jump to its line.</li>
     <li><b>Test on sample logs</b>: choose files or paste events. Artemis reads Windows event XML (Event Viewer
@@ -477,7 +479,7 @@
   </ul>
   <h3 id="doc-sigma-sync">Sync from SigmaHQ or your own repository</h3>
   <figure><img src="docs/sigma-sync.jpg" alt="The Sync Sigma rules window with new, changed and removed counts">
-    <figcaption><b>Settings › Sync Sigma rules…</b>: check a source and see what is new, changed or removed before
+    <figcaption><b>Settings › Sigma and YARA rules › Update Sigma rules from SigmaHQ or Git…</b> (Sync Sigma rules): check a source and see what is new, changed or removed before
       anything is installed.</figcaption></figure>
   <ul>
     <li><b>SigmaHQ</b> pulls the latest Windows rules from GitHub and replaces the set built into Artemis
@@ -510,7 +512,7 @@
   </ul>
   <h3 id="doc-yara-sync">Sync YARA Forge rules</h3>
   <figure><img src="docs/yara-sync.jpg" alt="The Sync YARA Forge rules window with the package choice and new, changed and removed counts">
-    <figcaption><b>Settings › Sync YARA Forge rules…</b>: pick a package, check, and see what changed before
+    <figcaption><b>Settings › Sigma and YARA rules › Update YARA rules from YARA Forge…</b> (Sync YARA Forge rules): pick a package, check, and see what changed before
       installing.</figcaption></figure>
   <ul>
     <li>Choose the package: <b>Core</b> (high accuracy, the set built into Artemis), <b>Extended</b> or <b>Full</b>,
@@ -545,7 +547,7 @@
   <h2>Importing many hunts and rules</h2>
   <figure><img src="docs/import.jpg" alt="The Import window">
     <figcaption>The Import window: choose a source, check the preview, decide about duplicates, then import.</figcaption></figure>
-  <p>Open <b>Settings › Import…</b> (or <b>Import</b> in the Rules tab). Nothing is written before you confirm the preview.</p>
+  <p>Open <b>Settings › Import, export and share hunts › Bulk import hunts and rules…</b> (or <b>Import</b> in the Rules tab). Nothing is written before you confirm the preview.</p>
   <ul>
     <li><b>Spreadsheet</b> (<code>.csv</code> or <code>.xlsx</code>): columns <code>technique_id</code>,
       <code>platform</code>, <code>title</code>, <code>query</code>, optionally <code>description</code>,
@@ -563,7 +565,7 @@
 <section id="doc-packs">
   <h2>Team sharing: hunt packs</h2>
   <figure><img src="docs/pack-export.jpg" alt="The Share hunt pack window: pack name, author, description and the items to include">
-    <figcaption><b>Settings › Share hunt pack… › Export a pack</b>: name the pack and tick what goes in it.</figcaption></figure>
+    <figcaption><b>Settings › Import, export and share hunts › Share a hunt pack with your team… › Export a pack</b> (Share hunt pack): name the pack and tick what goes in it.</figcaption></figure>
   <ul>
     <li>A hunt pack is one <code>.artemis-pack.yaml</code> file with any mix of your hunts, YARA rules, Sigma rules,
       SIEM environments (from <a href="#doc-siem">Connect SIEM</a>) and campaigns, plus a name, author and
@@ -586,22 +588,37 @@
 
 <section id="doc-settings">
   <h2>Settings, data and sharing</h2>
-  <figure><img src="docs/settings-menu.jpg" alt="The Settings menu">
-    <figcaption>The Settings (gear) menu.</figcaption></figure>
+  <p>The gear menu groups related features under three headings. Pick a heading to see its options, each named
+    for what it does with a line on how; <b>Back</b> (or <kbd>←</kbd>) returns to the headings and <kbd>→</kbd> opens one.</p>
+  <figure><img src="docs/settings-menu.jpg" alt="The Settings menu with its three groups, Open data folder and Zoom">
+    <figcaption>The Settings (gear) menu: three groups, then <b>Open data folder</b> and <b>Zoom</b>.</figcaption></figure>
+  <figure><img src="docs/settings-menu-share.jpg" alt="The Import, export and share hunts group of the Settings menu">
+    <figcaption><b>Import, export and share hunts</b>: export, import, bulk import and hunt packs.</figcaption></figure>
+  <figure><img src="docs/settings-menu-rules.jpg" alt="The Sigma and YARA rules group of the Settings menu">
+    <figcaption><b>Sigma and YARA rules</b>: test a Sigma rule, update Sigma and YARA rules, preview a Sigma folder.</figcaption></figure>
   <ul>
-    <li><b>Export my hunts / Import hunts… / Import…</b>: see <a href="#doc-my-hunts">My hunts</a> and
-      <a href="#doc-import">Importing</a>.</li>
-    <li><b>Share hunt pack…</b>: see <a href="#doc-packs">Team sharing</a>.</li>
-    <li><b>Connect SIEM…</b>: see <a href="#doc-siem">Connect SIEM</a>.</li>
-    <li><b>Live connections…</b>: see <a href="#doc-live">Run and export hunts</a>.</li>
-    <li><b>Sync YARA Forge rules…</b>: see <a href="#doc-yara-sync">Sync YARA Forge rules</a>.</li>
-    <li><b>Check a Sigma rule… / Sync Sigma rules…</b>: see <a href="#doc-sigma-check">Check and test a rule</a>
-      and <a href="#doc-sigma-sync">Sync</a>.</li>
+    <li><b>Import, export and share hunts</b>
+      <ul>
+        <li><b>Export my hunts to a file</b> and <b>Import hunts from a file…</b>: see <a href="#doc-my-hunts">My hunts</a>.</li>
+        <li><b>Bulk import hunts and rules…</b>: see <a href="#doc-import">Importing</a>.</li>
+        <li><b>Share a hunt pack with your team…</b>: see <a href="#doc-packs">Team sharing</a>.</li>
+      </ul></li>
+    <li><b>SIEM and EDR connections</b>
+      <ul>
+        <li><b>Map SIEM fields and log sources…</b>: see <a href="#doc-siem">Connect SIEM</a>.</li>
+        <li><b>Run and export hunts on live platforms…</b> (Live connections): see <a href="#doc-live">Run and export hunts</a>.</li>
+      </ul></li>
+    <li><b>Sigma and YARA rules</b>
+      <ul>
+        <li><b>Test a Sigma rule on sample logs…</b>: see <a href="#doc-sigma-check">Check and test a rule</a>.</li>
+        <li><b>Update Sigma rules from SigmaHQ or Git…</b>: see <a href="#doc-sigma-sync">Sync</a>.</li>
+        <li><b>Update YARA rules from YARA Forge…</b>: see <a href="#doc-yara-sync">Sync YARA Forge rules</a>.</li>
+        <li><b>Preview a Sigma folder (this session only)</b>: converts a folder of rules until you close Artemis.</li>
+      </ul></li>
     <li><b>Open data folder</b>: your hunts (<code>my-hunts</code>), YARA (<code>my-yara</code>), Sigma
       (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), cases (<code>my-cases</code>), threat actors pulled from Group-IB (<code>threat-actors</code>), Sigma
       sync state (<code>sigma-sync</code>, <code>yara-sync</code>) and window settings. Tokens are never stored there. The folder is
       <code>%LOCALAPPDATA%\ArtemisThreatHunter</code>; set <code>ARTEMIS_DATA_DIR</code> to use another one.</li>
-    <li><b>Try a Sigma folder (this session only)</b>: converts a folder of rules until you close Artemis.</li>
     <li><b>Zoom</b> 80–150 %, also with <kbd>Ctrl</kbd> <kbd>+</kbd>, <kbd>Ctrl</kbd> <kbd>-</kbd>,
       <kbd>Ctrl</kbd> <kbd>0</kbd> and <kbd>Ctrl</kbd> + mouse wheel. The window remembers its size and place.</li>
   </ul>

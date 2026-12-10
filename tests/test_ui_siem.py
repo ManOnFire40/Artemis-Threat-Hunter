@@ -11,6 +11,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 from artemis.app import Api  # noqa: E402
 from artemis.bundle import build_payload  # noqa: E402
 from artemis.exporter import render_html  # noqa: E402
+from tests.ui_harness import open_setting  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FIX = Path(__file__).parent / "fixtures" / "siem"
@@ -54,8 +55,7 @@ def page(tmp_path):
 
 def test_import_map_save_and_use(page):
     pg, data, errors = page
-    pg.click("#settings-button")
-    pg.get_by_role("menuitem", name="Connect SIEM…").click()
+    open_setting(pg, "SIEM and EDR connections", "Map SIEM fields and log sources…")
     win = pg.locator("#siem-window")
     win.get_by_role("radio", name="Import an export (offline)").click()
     assert "dc(*) AS *" in win.locator("textarea.siem-code").input_value()
@@ -74,8 +74,7 @@ def test_import_map_save_and_use(page):
     saved = (data / "siem-profiles" / "env_prod_splunk_spl.yaml").read_text(encoding="utf-8")
     assert "host.name: ComputerName" in saved
     # Reopen: the saved environment is listed and can be deleted.
-    pg.click("#settings-button")
-    pg.get_by_role("menuitem", name="Connect SIEM…").click()
+    open_setting(pg, "SIEM and EDR connections", "Map SIEM fields and log sources…")
     win.get_by_text("Saved environments").wait_for()
     pg.once("dialog", lambda d: d.accept())
     win.get_by_role("button", name="Delete").click()
@@ -86,8 +85,7 @@ def test_import_map_save_and_use(page):
 
 def test_live_form_validates_before_calling(page):
     pg, _, errors = page
-    pg.click("#settings-button")
-    pg.get_by_role("menuitem", name="Connect SIEM…").click()
+    open_setting(pg, "SIEM and EDR connections", "Map SIEM fields and log sources…")
     win = pg.locator("#siem-window")
     win.get_by_role("radio", name="Elastic").click()
     win.get_by_role("button", name="Discover").click()

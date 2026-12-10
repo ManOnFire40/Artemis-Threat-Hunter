@@ -111,6 +111,27 @@ def test_api_report_and_hits(tmp_path):
     assert api.case_delete(cid) == {"ok": True} and api.case_list()["cases"] == []
 
 
+def test_analyst_name_on_the_case_and_report(tmp_path):
+    c = cases.save(tmp_path, {"name": "First", "analyst": "  Mohamed Ehab "})
+    assert c["analyst"] == "Mohamed Ehab"
+    c2 = cases.save(tmp_path, {"name": "Second"})  # a new case starts with the last analyst used
+    assert c2["analyst"] == "Mohamed Ehab"
+    assert "| Analyst | Mohamed Ehab |" in cases.markdown(c2)
+    text = _pdf_text(cases.pdf(c2))
+    assert "Mohamed Ehab" in text and "Prepared by Mohamed Ehab" in text
+    c2 = cases.save(tmp_path, {"id": c2["id"], "analyst": ""})
+    assert "Analyst" not in cases.markdown(c2).split("## Summary")[0]
+    with pytest.raises(ValueError, match="analyst"):
+        cases.save(tmp_path, {"id": c2["id"], "analyst": "x" * 121})
+
+
+def test_report_uses_the_app_dark_theme(tmp_path):
+    c = cases.save(tmp_path, {"name": "Dark"})
+    page = _pdf_text(cases.pdf(c)).split("\n")
+    # The first thing drawn on every page is a full-page rectangle in the app background colour (#0a0f1c).
+    assert re.search(r"0\.039 0\.059 0\.110 rg 0\.00 0\.00 595\.28 841\.89 re f", "\n".join(page[:3]))
+
+
 def test_designed_report_handles_empty_and_large_cases(tmp_path):
     empty = cases.save(tmp_path, {"name": "Nothing found yet"})
     text = _pdf_text(cases.pdf(empty))

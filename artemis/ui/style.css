@@ -1136,7 +1136,7 @@ mark.hl { background: rgba(245, 181, 68, 0.22); color: #ffe2a8; border-radius: 2
 
 .settings { position: relative; }
 
-.settings-menu { width: calc(268 * var(--u)); max-width: calc(100vw - var(--sp-5)); }
+.settings-menu { width: calc(340 * var(--u)); max-width: calc(100vw - var(--sp-5)); }
 
 /* Zoom row in the gear menu: label, then − 100 % + as one stepper. */
 .zoom-row { display: grid; grid-template-columns: calc(14 * var(--u)) minmax(0, 1fr) auto; align-items: center; column-gap: calc(10 * var(--u)); padding: var(--sp-1) var(--sp-1) var(--sp-1) calc(9 * var(--u)); }
@@ -1203,6 +1203,13 @@ mark.hl { background: rgba(245, 181, 68, 0.22); color: #ffe2a8; border-radius: 2
 .popover-item.is-danger .icon { color: var(--red); }
 
 .popover-item.is-back .icon { transform: rotate(180deg); }
+
+/* A group in the gear menu: title, chevron, and what is inside on the line below. */
+.popover-item.has-sub { grid-template-columns: calc(14 * var(--u)) minmax(0, 1fr) auto; }
+.popover-item.has-sub > span:first-of-type { font-weight: 600; }
+.popover-item.has-sub > .icon:last-of-type { grid-column: 3; grid-row: 1; color: var(--muted); }
+.popover-item.has-sub .popover-sub { grid-column: 2 / 4; }
+.popover-group-title { color: var(--text); font-size: var(--fs-m); }
 
 .popover-sep { height: 1px; margin: calc(5 * var(--u)) var(--sp-1); background: var(--border); }
 
@@ -3327,6 +3334,7 @@ html.view-iocs .drawer-button, html.view-campaigns .drawer-button, html.view-cov
 .case-new { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-3); }
 .case-item.is-closed .camp-item-name { color: var(--muted); }
 .case-summary { width: 100%; resize: vertical; }
+.case-analyst-field { max-width: calc(360 * var(--u)); margin-bottom: var(--sp-3); }
 .case-sec-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
 .case-ev-list { display: flex; flex-direction: column; gap: var(--sp-2); }
 .case-ev { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-left-width: 3px; border-radius: var(--radius); background: var(--bg); }

@@ -3,7 +3,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from tests.ui_harness import open_app  # noqa: E402
+from tests.ui_harness import open_app, open_setting  # noqa: E402
 
 MD5 = "44d88612fea8a8f36de82e1278abb02f"
 
@@ -46,8 +46,7 @@ level: low
 
 def test_sigma_check_lints_and_tests_pasted_events(tmp_path):
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
-        pg.click("#settings-button")
-        pg.get_by_role("menuitem", name="Check a Sigma rule…").click()
+        open_setting(pg, "Sigma and YARA rules", "Test a Sigma rule on sample logs…")
         ed = pg.locator("#sigma-editor")
         ed.locator("textarea.sigma-input").fill(RULE.replace("condition: selection", "condition: selection and sel2"))
         ed.locator(".lint-item.is-error", has_text="sel2").wait_for()
@@ -115,8 +114,7 @@ def test_sigma_sync_from_a_local_folder(tmp_path):
         "  product: windows\ndetection:\n  sel:\n    Image|endswith: '\\\\evil.exe'\n  condition: sel\n"
         "tags:\n  - attack.t1059.001\n", encoding="utf-8")
     with open_app(sync_api, tmp_path, dialog=lambda kind, name="": str(tmp_path / "repo")) as (pg, api, data, errors):
-        pg.click("#settings-button")
-        pg.get_by_role("menuitem", name="Sync Sigma rules…").click()
+        open_setting(pg, "Sigma and YARA rules", "Update Sigma rules from SigmaHQ or Git…")
         win = pg.locator("#sync-window")
         win.get_by_text("Add a repository…").click()
         win.get_by_role("button", name="Choose a local folder…").click()
@@ -212,8 +210,7 @@ def test_share_hunt_pack_export_then_import(tmp_path):
     out = tmp_path / "team.artemis-pack.yaml"
     with open_app(sync_api, tmp_path, dialog=lambda kind, name="": str(out)) as (pg, api, data, errors):
         campmod.save(data, {"name": "APT pack test", "techniques": ["T1047"]})
-        pg.click("#settings-button")
-        pg.get_by_role("menuitem", name="Share hunt pack").click()
+        open_setting(pg, "Import, export and share hunts", "Share a hunt pack with your team…")
         win = pg.locator("#pack-window")
         win.locator(".pack-item").first.wait_for()
         assert win.locator(".pack-item", has_text="APT pack test").count() == 1
@@ -269,6 +266,33 @@ def test_save_hits_to_a_case_tag_them_and_keep_a_timeline(tmp_path):
         texts = pg.locator("#cases-view .case-timeline").inner_text()
         assert "Saved 1 hit" in texts and "Marked evidence E1 as true positive" in texts and "Isolated WS-17" in texts
         assert "SECRET-TOKEN-123" not in (data / "my-cases").joinpath(next((data / "my-cases").iterdir()).name).read_text()
+        pg.get_by_label("Analyst", exact=True).fill("Mohamed Ehab")
+        pg.get_by_label("Analyst", exact=True).press("Tab")
+        pg.wait_for_function("/by Mohamed Ehab/.test(document.querySelector('#cases-view .camp-sub').textContent)")
+        assert api.case_list()["cases"] and api.case_get(api.case_list()["cases"][0]["id"])["case"]["analyst"] == "Mohamed Ehab"
+        assert not errors
+
+
+def test_settings_menu_groups_related_features(tmp_path):
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        pg.click("#settings-button")
+        groups = pg.locator("#settings-menu .popover-item.has-sub")
+        assert groups.all_inner_texts()[0].startswith("Import, export and share hunts")
+        assert [t.split("\n")[0] for t in groups.all_inner_texts()] == [
+            "Import, export and share hunts", "SIEM and EDR connections", "Sigma and YARA rules"]
+        pg.keyboard.press("ArrowDown")  # focus moves within the menu; ArrowRight opens a group, ArrowLeft goes back
+        pg.get_by_role("menuitem", name="SIEM and EDR connections").focus()
+        pg.keyboard.press("ArrowRight")
+        pg.get_by_role("menuitem", name="Run and export hunts on live platforms…").wait_for()
+        assert pg.evaluate("document.activeElement.textContent").startswith("Map SIEM fields")
+        pg.keyboard.press("ArrowLeft")
+        pg.get_by_role("menuitem", name="Sigma and YARA rules").wait_for()
+        assert pg.evaluate("document.activeElement.textContent").startswith("SIEM and EDR connections")
+        pg.get_by_role("menuitem", name="Import, export and share hunts").click()
+        pg.get_by_role("menuitem", name="Import hunts from a file…").click()
+        pg.get_by_role("menuitem", name="Keep both").wait_for()
+        pg.get_by_role("menuitem", name="Back").click()
+        pg.get_by_role("menuitem", name="Export my hunts to a file").wait_for()
         assert not errors
 
 
@@ -278,8 +302,7 @@ def test_sync_yara_forge_rules(tmp_path, monkeypatch):
     monkeypatch.setattr(yara_sync, "download", lambda url, headers, opener=None, max_bytes=0:
                         make_zip({"packages/core/yara-rules-core.yar": R1 + "\n" + R2}))
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
-        pg.click("#settings-button")
-        pg.get_by_role("menuitem", name="Sync YARA Forge rules").click()
+        open_setting(pg, "Sigma and YARA rules", "Update YARA rules from YARA Forge…")
         win = pg.locator("#yara-sync-window")
         win.get_by_role("radio", name="Extended").wait_for()
         win.get_by_role("button", name="Check for updates").click()

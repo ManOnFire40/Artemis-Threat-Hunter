@@ -71,7 +71,7 @@
   var SIGMA_NA_PREFIX = "Sigma doesn't apply: ";
   var SIGMA_TEXT_MISSING = "Rule text not included in this export";
   var SIGMA_PICK_TECHNIQUE = "Pick at least one technique: add its ID here, or tag the rule with attack.tNNNN.";
-  var SESSION_IMPORT_LABEL = "Try a Sigma folder (this session only)";
+  var SESSION_IMPORT_LABEL = "Preview a Sigma folder (this session only)";
   var TECHNIQUE_ID = /^T\d{4}(?:\.\d{3})?$/;
   var CATALOG_FALLBACK_TEXT = "Full ATT&CK catalog not bundled — showing techniques that have queries";
   var NO_BUNDLE_TEXT = "SigmaHQ rules not bundled — curated queries only";
@@ -1871,6 +1871,12 @@
     } else if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
       if (items.length) items[e.key === "Home" ? 0 : items.length - 1].focus();
+    } else if (e.key === "ArrowRight" && document.activeElement && document.activeElement.classList.contains("has-sub")) {
+      e.preventDefault();
+      document.activeElement.click();
+    } else if (e.key === "ArrowLeft" && p.menu.querySelector(".is-back")) {
+      e.preventDefault();
+      p.menu.querySelector(".is-back").click();
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -9699,7 +9705,7 @@
     var titles = el("div", "camp-titles");
     titles.appendChild(el("h2", "camp-name", c.name));
     titles.appendChild(el("p", "camp-sub", (c.status === "closed" ? "Closed" : "Open") + " · opened " + caseWhen(c.created) +
-      " UTC · " + plural(n.queries, "query", "queries") + " · " + plural(n.evidence, "evidence item", "evidence items")));
+      " UTC" + (c.analyst ? " by " + c.analyst : "") + " · " + plural(n.queries, "query", "queries") + " · " + plural(n.evidence, "evidence item", "evidence items")));
     head.appendChild(titles);
     var acts = el("div", "camp-actions");
     acts.appendChild(button("button-primary", "download", "Report (PDF)", function () { caseReport("pdf"); }));
@@ -9726,6 +9732,18 @@
     body.appendChild(head);
 
     var sum = el("section", "hyp-section");
+    var who = el("input", "input case-analyst");
+    who.type = "text";
+    who.maxLength = 120;
+    who.value = c.analyst || "";
+    who.placeholder = "Your name or team";
+    who.autocomplete = "name";
+    who.addEventListener("change", function () {
+      caseDo(function () { return state.api.case_save({ id: c.id, analyst: who.value }); }, "Couldn't save the analyst name");
+    });
+    var whoField = field("Analyst", who, "Shown on the hunt report. New cases start with the last name you used.");
+    whoField.classList.add("case-analyst-field");
+    sum.appendChild(whoField);
     sum.appendChild(el("h3", "hyp-h", "Summary"));
     var ta = el("textarea", "input case-summary");
     ta.rows = 3;
@@ -11377,11 +11395,86 @@
 
   /* ---------- Settings (gear) menu ---------- */
 
+  // The gear menu: related features grouped under one heading each, opened as a sub-menu. Every title says
+  // what the feature does; the line under it says how.
+  function settingsGroups() {
+    function item(iconName, label, sub, run) { return { icon: iconName, label: label, sub: sub, run: run }; }
+    var groups = [];
+    var share = [];
+    if (hasApi("export_hunts")) {
+      share.push(item("download", "Export my hunts to a file", "Save your hunts with their YARA and Sigma rules as one .artemis-hunts.yaml file",
+        function () { closePopover(true); runExport(); }));
+      share.push(item("upload", "Import hunts from a file\u2026", "Load an .artemis-hunts.yaml file and choose what happens to hunts you already have",
+        function () { renderSettingsMenu("import"); focusMenuItem(0); }, true));
+    }
+    if (hasApi("bulk_parse")) {
+      share.push(item("upload", "Bulk import hunts and rules\u2026", "Many at once from a spreadsheet, a folder, pasted text or Artemis files",
+        function () { closePopover(false); openImport(els.settingsButton); }));
+    }
+    if (hasApi("pack_contents")) {
+      share.push(item("send", "Share a hunt pack with your team\u2026", "Export or install hunts, rules, SIEM environments and campaigns as one pack",
+        function () { closePopover(false); openPack("export", els.settingsButton); }));
+    }
+    if (share.length) {
+      groups.push({ key: "share", icon: "send", title: "Import, export and share hunts",
+                    sub: "Move your hunts and rules in and out of Artemis, or share them with your team", items: share });
+    }
+    var conn = [];
+    if (hasApi("siem_info")) {
+      conn.push(item("target", "Map SIEM fields and log sources\u2026", "Read your Splunk, QRadar or Elastic indexes, log sources and field names so queries fit them",
+        function () { closePopover(false); openSiem(els.settingsButton); }));
+    }
+    if (hasApi("live_info")) {
+      conn.push(item("play", "Run and export hunts on live platforms\u2026", "Connect Splunk, QRadar, Elastic, Defender XDR or Sentinel for this session",
+        function () { closePopover(false); openLive({ mode: "connections", returnFocus: els.settingsButton }); }));
+    }
+    if (conn.length) {
+      groups.push({ key: "connect", icon: "target", title: "SIEM and EDR connections",
+                    sub: "Fit queries to your data, then run and export hunts on your platforms", items: conn });
+    }
+    var rules = [];
+    if (hasApi("sigma_lint")) {
+      rules.push(item("scan", "Test a Sigma rule on sample logs\u2026", "Lint a rule and test it on EVTX, XML or JSON logs before you deploy it",
+        function () {
+          closePopover(false);
+          openSigmaEditor({ technique: findTechnique(state.techniqueId) || { id: "", name: "" }, returnFocus: els.settingsButton });
+        }));
+    }
+    if (hasApi("sync_sources")) {
+      rules.push(item("retry", "Update Sigma rules from SigmaHQ or Git\u2026", "See the new, changed and removed rules before you install them",
+        function () { closePopover(false); openSync(els.settingsButton); }));
+    }
+    if (hasApi("yara_sync_check")) {
+      rules.push(item("retry", "Update YARA rules from YARA Forge\u2026", "Download the latest core, extended or full release",
+        function () { closePopover(false); openYaraSync(els.settingsButton); }));
+    }
+    if (hasApi("import_sigma")) {
+      rules.push(item("folder", SESSION_IMPORT_LABEL, "Convert a folder of Sigma rules until you close Artemis; nothing is saved",
+        function () { closePopover(true); importSigma(); }));
+    }
+    if (rules.length) {
+      groups.push({ key: "rules", icon: "scan", title: "Sigma and YARA rules",
+                    sub: "Test Sigma rules and keep Sigma and YARA rules up to date", items: rules });
+    }
+    return groups;
+  }
+
+  function focusMenuItem(i) {
+    var items = popoverItems(els.settingsMenu);
+    if (items[i]) items[i].focus();
+  }
+
+  function menuBack(onPick) {
+    els.settingsMenu.appendChild(el("div", "popover-sep"));
+    els.settingsMenu.appendChild(menuItem("chevron", "Back", onPick, "is-back"));
+  }
+
   function renderSettingsMenu(view) {
     var menu = els.settingsMenu;
     menu.textContent = "";
+    var groups = settingsGroups();
     if (view === "import") {
-      menu.appendChild(el("p", "popover-label", "When a hunt in the file is already yours"));
+      menu.appendChild(el("p", "popover-label", "Import hunts: when a hunt in the file is already yours"));
       [["keep_both", "Keep both", "Add the file's copy next to yours"],
        ["replace", "Replace", "The file's copy wins"],
        ["skip", "Skip", "Keep yours, ignore the file's copy"]].forEach(function (o) {
@@ -11392,71 +11485,34 @@
         item.appendChild(el("span", "popover-sub", o[2]));
         menu.appendChild(item);
       });
-      menu.appendChild(el("div", "popover-sep"));
-      menu.appendChild(menuItem("chevron", "Back", function () {
-        renderSettingsMenu();
-        var items = popoverItems(menu);
-        if (items[1]) items[1].focus();
-      }, "is-back"));
+      menuBack(function () { renderSettingsMenu("share"); focusMenuItem(1); });
       return;
     }
-    if (hasApi("export_hunts")) {
-      menu.appendChild(el("p", "popover-label", "My hunts and YARA"));
-      menu.appendChild(menuItem("download", "Export my hunts", function () { closePopover(true); runExport(); }));
-      menu.appendChild(menuItem("upload", "Import hunts…", function () {
-        renderSettingsMenu("import");
-        var items = popoverItems(menu);
-        if (items[0]) items[0].focus();
-      }));
-      if (hasApi("bulk_parse")) {
-        var bulkItem = menuItem("upload", "Import…", function () { closePopover(false); openImport(els.settingsButton); });
-        bulkItem.appendChild(el("span", "popover-sub", "Many hunts and rules from a spreadsheet, folder, pasted text or Artemis files"));
-        menu.appendChild(bulkItem);
-      }
-      if (hasApi("pack_contents")) {
-        var packItem = menuItem("send", "Share hunt pack\u2026", function () { closePopover(false); openPack("export", els.settingsButton); });
-        packItem.appendChild(el("span", "popover-sub", "Export or import hunts, rules, SIEM environments and campaigns for your team"));
-        menu.appendChild(packItem);
-      }
-      menu.appendChild(el("div", "popover-sep"));
-      if (hasApi("siem_info")) {
-        var siemItem = menuItem("target", "Connect SIEM…", function () { closePopover(false); openSiem(els.settingsButton); });
-        siemItem.appendChild(el("span", "popover-sub", "Map your Splunk, QRadar or Elastic indexes, log sources and fields"));
-        menu.appendChild(siemItem);
-        if (hasApi("live_info")) {
-          var liveItem = menuItem("play", "Live connections\u2026", function () { closePopover(false); openLive({ mode: "connections", returnFocus: els.settingsButton }); });
-          liveItem.appendChild(el("span", "popover-sub", "Connect Splunk, QRadar, Elastic, Defender XDR or Sentinel to run and export hunts"));
-          menu.appendChild(liveItem);
-        }
-        menu.appendChild(el("div", "popover-sep"));
-      }
-      if (hasApi("sigma_lint")) {
-        menu.appendChild(el("p", "popover-label", "Sigma"));
-        var checkItem = menuItem("scan", "Check a Sigma rule\u2026", function () {
-          closePopover(false);
-          openSigmaEditor({ technique: findTechnique(state.techniqueId) || { id: "", name: "" }, returnFocus: els.settingsButton });
-        });
-        checkItem.appendChild(el("span", "popover-sub", "Lint a rule and test it on sample logs (EVTX, XML, JSON) before you deploy it"));
-        menu.appendChild(checkItem);
-        if (hasApi("sync_sources")) {
-          var syncItem = menuItem("retry", "Sync Sigma rules\u2026", function () { closePopover(false); openSync(els.settingsButton); });
-          syncItem.appendChild(el("span", "popover-sub", "Pull new and changed rules from SigmaHQ or your own Git repository"));
-          menu.appendChild(syncItem);
-        }
-        if (hasApi("yara_sync_check")) {
-          var ysItem = menuItem("retry", "Sync YARA Forge rules\u2026", function () { closePopover(false); openYaraSync(els.settingsButton); });
-          ysItem.appendChild(el("span", "popover-sub", "Pull the latest YARA Forge release (core, extended or full)"));
-          menu.appendChild(ysItem);
-        }
-        menu.appendChild(el("div", "popover-sep"));
-      }
-      menu.appendChild(menuItem("folder", "Open data folder", function () { closePopover(true); runOpenFolder(); }));
-      menu.appendChild(el("div", "popover-sep"));
+    var open = groups.filter(function (g) { return g.key === view; })[0];
+    if (open) {
+      menu.appendChild(el("p", "popover-label popover-group-title", open.title));
+      open.items.forEach(function (it) {
+        var b = menuItem(it.icon, it.label, it.run);
+        b.appendChild(el("span", "popover-sub", it.sub));
+        menu.appendChild(b);
+      });
+      var at = groups.indexOf(open);
+      menuBack(function () { renderSettingsMenu(); focusMenuItem(at); });
+      return;
     }
-    if (hasApi("import_sigma")) {
-      var trySigma = menuItem("folder", SESSION_IMPORT_LABEL, function () { closePopover(true); importSigma(); });
-      trySigma.appendChild(el("span", "popover-sub", "Shows its queries until you close Artemis; nothing is saved"));
-      menu.appendChild(trySigma);
+    groups.forEach(function (g, i) {
+      var b = menuItem(g.icon, g.title, function () { renderSettingsMenu(g.key); focusMenuItem(0); }, "has-sub");
+      b.setAttribute("aria-haspopup", "menu");
+      b.dataset.group = g.key;
+      b.appendChild(icon("chevron"));
+      b.appendChild(el("span", "popover-sub", g.sub));
+      menu.appendChild(b);
+    });
+    if (groups.length) menu.appendChild(el("div", "popover-sep"));
+    if (hasApi("export_hunts")) {
+      var folder = menuItem("folder", "Open data folder", function () { closePopover(true); runOpenFolder(); });
+      folder.appendChild(el("span", "popover-sub", "Where your hunts, rules, cases, campaigns and SIEM environments are kept (never tokens)"));
+      menu.appendChild(folder);
       menu.appendChild(el("div", "popover-sep"));
     }
     menu.appendChild(zoomRow());
