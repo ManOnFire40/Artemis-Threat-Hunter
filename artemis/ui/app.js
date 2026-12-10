@@ -2678,7 +2678,7 @@
       (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open) ||
       (els.siemWin && els.siemWin.open) || (els.docsZoom && els.docsZoom.open) ||
       (els.syncWin && els.syncWin.open) || (els.liveWin && els.liveWin.open) || (els.packWin && els.packWin.open) ||
-      (els.yaraSyncWin && els.yaraSyncWin.open));
+      (els.yaraSyncWin && els.yaraSyncWin.open) || (els.gibWin && els.gibWin.open));
   }
 
   function modalHead(idText, technique, titleText, onClose) {
@@ -9017,7 +9017,7 @@
       g.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); runHypothesis(); } });
       var dl = el("datalist");
       dl.id = "hyp-groups";
-      f.appendChild(field("Threat group", g, "Groups and their techniques come from the bundled ATT&CK catalog."));
+      f.appendChild(field("Threat group", g, "Built-in threat actor profiles, ATT&CK groups and the actors you pulled from Group-IB."));
       f.appendChild(dl);
       var fill = function () {
         (hyp.groups || []).forEach(function (x) {
@@ -9026,13 +9026,13 @@
           o.label = (x.aliases || []).slice(0, 4).join(", ");
           dl.appendChild(o);
         });
-        if (hyp.groups && !hyp.groups.length) f.appendChild(el("p", "tool-note is-warning", "This build has no ATT&CK group list (the full catalog is added when the app is built)."));
+        if (hyp.groups && !hyp.groups.length) f.appendChild(el("p", "tool-note is-warning", "No threat group is available."));
       };
       if (hyp.groups) fill();
-      else apiCall(function () { return state.api.campaign_groups(); }, function (res) { hyp.groups = res.groups || []; fill(); }, "Couldn't load ATT&CK groups");
+      else apiCall(function () { return state.api.campaign_groups(); }, function (res) { hyp.groups = res.groups || []; fill(); }, "Couldn't load threat groups");
     }
     var row = el("div", "tool-actions");
-    row.appendChild(button("button-primary", "zoom", "Build hunt plan", runHypothesis));
+    row.appendChild(button("button-primary", "zoom", "Build hunt plan", function () { runHypothesis(); }));
     f.appendChild(row);
   }
 
@@ -9049,8 +9049,8 @@
     return ids.length ? { ids: ids, actor: null } : null;
   }
 
-  function runHypothesis() {
-    var a = hypothesisArgs();
+  function runHypothesis(given) {
+    var a = given && given.actor ? given : hypothesisArgs();
     if (!a) { showToast(hyp.mode === "group" ? "Pick a group from the list" : "Enter at least one technique id", true); return; }
     var vid = state.versionId, seq = ++hyp.seq;
     Promise.resolve(state.api.hypothesis_build(vid, a.ids, a.actor)).then(function (res) {
@@ -9176,6 +9176,406 @@
     onVersion: function () { if (hyp.built) renderHypothesis(); },
     onPayload: function () { if (hyp.built) renderHypothesis(); }
   };
+
+  /* ---------- Threat actor profiles (and Group-IB Threat Intelligence) ---------- */
+
+  var av = { built: false, list: [], q: "", src: "all", currentId: null, actor: null };
+
+  function buildActorsView() {
+    var parts = toolLayout(els.actorsView, { title: "Threat actors",
+      sub: "Well-known groups, what they target and the ATT&CK techniques they use, with a hunt plan for each." });
+    av.side = parts.side;
+    av.body = parts.body;
+    av.built = true;
+    if (!hasApi("actors_list")) { desktopOnly(parts.body, "Threat actor profiles"); return; }
+    var search = el("input", "input actor-search");
+    search.type = "search";
+    search.placeholder = "Name, alias or country";
+    search.setAttribute("aria-label", "Search threat actors");
+    search.addEventListener("input", function () { av.q = search.value; renderActorList(); });
+    parts.side.appendChild(search);
+    av.seg = el("div", "camp-seg actor-src");
+    av.seg.setAttribute("role", "radiogroup");
+    av.seg.setAttribute("aria-label", "Source");
+    parts.side.appendChild(av.seg);
+    var gibBtn = button("", "target", "Group-IB Threat Intelligence…", function () { openGib(gibBtn); });
+    gibBtn.classList.add("actor-gib-button");
+    parts.side.appendChild(gibBtn);
+    av.listEl = el("div", "camp-list actor-list");
+    av.listEl.setAttribute("role", "list");
+    parts.side.appendChild(av.listEl);
+    actorsRefresh();
+  }
+
+  function actorsRefresh(selectId) {
+    apiCall(function () { return state.api.actors_list(state.versionId); }, function (res) {
+      av.list = res.actors || [];
+      av.builtinSource = res.builtin_source || "";
+      av.gib = res.gib || {};
+      if (selectId) av.currentId = selectId;
+      if (!av.list.some(function (a) { return a.id === av.currentId; })) av.currentId = av.list.length ? av.list[0].id : null;
+      renderActorList();
+      if (av.currentId) actorOpen(av.currentId); else renderActor();
+    }, "Couldn't load threat actors");
+  }
+
+  function actorSourceLabel(src) { return src === "mitre" ? "MITRE ATT&CK" : src === "group-ib" ? "Group-IB" : src; }
+
+  function renderActorList() {
+    var srcs = ["all"];
+    av.list.forEach(function (a) { if (srcs.indexOf(a.source) < 0) srcs.push(a.source); });
+    if (srcs.indexOf(av.src) < 0) av.src = "all";
+    av.seg.textContent = "";
+    srcs.forEach(function (s) {
+      var b = el("button", "camp-seg-item", s === "all" ? "All" : actorSourceLabel(s));
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", av.src === s ? "true" : "false");
+      b.addEventListener("click", function () { av.src = s; renderActorList(); });
+      av.seg.appendChild(b);
+    });
+    var q = av.q.trim().toLowerCase();
+    var host = av.listEl;
+    host.textContent = "";
+    var shown = av.list.filter(function (a) {
+      if (av.src !== "all" && a.source !== av.src) return false;
+      if (!q) return true;
+      return [a.name, a.origin || "", a.motivation || "", a.id].concat(a.aliases || []).some(function (x) { return x.toLowerCase().indexOf(q) >= 0; });
+    });
+    if (!shown.length) { host.appendChild(el("p", "tool-note", av.list.length ? "No actor matches." : "No threat actor profile.")); return; }
+    shown.forEach(function (a) {
+      var b = el("button", "camp-item actor-item" + (a.id === av.currentId ? " is-selected" : ""));
+      b.type = "button";
+      b.setAttribute("role", "listitem");
+      var top = el("span", "camp-item-name", a.name);
+      if (a.source !== "mitre") top.appendChild(el("span", "actor-src-pill", actorSourceLabel(a.source)));
+      b.appendChild(top);
+      b.appendChild(el("span", "camp-item-meta", [a.origin, plural(a.techniques, "technique"),
+        a.huntable !== undefined ? a.huntable + " huntable here" : ""].filter(Boolean).join(" · ")));
+      b.addEventListener("click", function () { av.currentId = a.id; renderActorList(); actorOpen(a.id); });
+      host.appendChild(b);
+    });
+  }
+
+  function actorOpen(id) {
+    apiCall(function () { return state.api.actor_get(id, state.versionId); }, function (res) { av.actor = res; renderActor(); },
+      "Couldn't open the profile");
+  }
+
+  function actorPlan(a) {
+    setView("plans");
+    hyp.mode = "group";
+    hyp.group = a.name;
+    if (hyp.built) renderHypothesisSide();
+    runHypothesis({ ids: null, actor: a.id });
+  }
+
+  function renderActor() {
+    var body = av.body;
+    if (!body) return;
+    body.textContent = "";
+    var a = av.actor;
+    if (!a) { body.appendChild(stateBox("No profile selected", "Pick a threat actor on the left.")); return; }
+    var v = currentVersion();
+    var head = el("div", "camp-head");
+    var titles = el("div", "camp-titles");
+    titles.appendChild(el("h2", "camp-name", a.name));
+    titles.appendChild(el("p", "camp-sub", [a.origin, a.motivation].filter(Boolean).join(" · ") ||
+      actorSourceLabel(a.source)));
+    head.appendChild(titles);
+    var acts = el("div", "camp-actions");
+    if (hasApi("hypothesis_build")) acts.appendChild(button("button-primary", "zoom", "Build hunt plan", function () { actorPlan(a); }));
+    if (hasApi("campaign_save")) {
+      acts.appendChild(button("", "plus", "Track as campaign", function () {
+        apiCall(function () {
+          return state.api.campaign_save({ name: (a.name + " hunt").slice(0, 120), actor: a.name, reference: a.url || "",
+            description: a.description.slice(0, 2000), techniques: a.techniques.map(function (t) { return t.id; }) });
+        }, function () { showToast("Campaign created: open the Campaigns tab to track it"); }, "Couldn't create the campaign");
+      }));
+    }
+    acts.appendChild(copyAllButton(function () { return a.techniques.map(function (t) { return t.id; }).join(", "); }, "Copy technique ids"));
+    head.appendChild(acts);
+    body.appendChild(head);
+    if (a.aliases && a.aliases.length) {
+      var al = el("div", "actor-aliases");
+      a.aliases.slice(0, 20).forEach(function (x) { al.appendChild(el("span", "actor-alias", x)); });
+      body.appendChild(al);
+    }
+    var facts = el("dl", "case-kv actor-facts");
+    [["Attributed to", a.origin], ["Motivation", a.motivation], ["Targets", a.targets], ["First seen", a.first_seen],
+     ["Last seen", a.last_seen], ["Source", (a.source === "mitre" && av.builtinSource ? av.builtinSource : actorSourceLabel(a.source)) +
+       (a.imported ? ", pulled " + String(a.imported).slice(0, 10) : "")]].forEach(function (f) {
+      if (!f[1]) return;
+      facts.appendChild(el("dt", null, f[0]));
+      facts.appendChild(el("dd", null, f[1]));
+    });
+    if (a.url) {
+      facts.appendChild(el("dt", null, "Reference"));
+      var dd = el("dd");
+      var link = el("a", null, a.url);
+      link.href = a.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      dd.appendChild(link);
+      facts.appendChild(dd);
+    }
+    body.appendChild(facts);
+    if (a.description) body.appendChild(el("p", "actor-desc", a.description));
+
+    var sec = el("section", "hyp-section");
+    var h = el("div", "case-sec-head");
+    h.appendChild(el("h3", "hyp-h", "Techniques (" + a.techniques.length + ")"));
+    h.appendChild(el("span", "camp-item-meta", a.huntable + " of " + a.techniques.length + " have queries on " + (v ? v.label : "this platform")));
+    sec.appendChild(h);
+    if (!a.techniques.length) sec.appendChild(el("p", "tool-note", "This profile lists no ATT&CK technique."));
+    var byTactic = {}, order = [];
+    a.techniques.forEach(function (t) {
+      var tac = (t.tactics && t.tactics[0]) || "Other";
+      if (!byTactic[tac]) { byTactic[tac] = []; order.push(tac); }
+      byTactic[tac].push(t);
+    });
+    order.sort(function (x, y) { return actorTacticRank(x) - actorTacticRank(y); });
+    var grid = el("div", "actor-ttps");
+    order.forEach(function (tac) {
+      var col = el("div", "actor-tactic");
+      col.appendChild(el("h4", "actor-tactic-name", tac + " (" + byTactic[tac].length + ")"));
+      byTactic[tac].forEach(function (t) {
+        var b = el("button", "actor-ttp" + (t.queries ? " is-huntable" : ""));
+        b.type = "button";
+        b.appendChild(el("span", "detail-id", t.id));
+        b.appendChild(el("span", "actor-ttp-name", t.name));
+        b.appendChild(el("span", "actor-ttp-q", t.queries ? plural(t.queries, "query", "queries") : "no query"));
+        b.title = t.queries ? "Open " + t.id + " and its queries" : "No query for " + t.id + " on this platform yet";
+        b.addEventListener("click", function () { setView("techniques"); selectTechnique(t.id, true); });
+        col.appendChild(b);
+      });
+      grid.appendChild(col);
+    });
+    sec.appendChild(grid);
+    body.appendChild(sec);
+    if (a.software && a.software.length) {
+      var sw = el("section", "hyp-section");
+      sw.appendChild(el("h3", "hyp-h", "Malware and tools"));
+      var al2 = el("div", "actor-aliases");
+      a.software.forEach(function (x) { al2.appendChild(el("span", "actor-alias is-tool", x)); });
+      sw.appendChild(al2);
+      body.appendChild(sw);
+    }
+    if (a.reports && a.reports.length) {
+      var rs = el("section", "hyp-section");
+      rs.appendChild(el("h3", "hyp-h", "Reports"));
+      var ul = el("ul", "actor-reports");
+      a.reports.forEach(function (r) { ul.appendChild(el("li", null, (r.date ? String(r.date).slice(0, 10) + "  " : "") + r.name)); });
+      rs.appendChild(ul);
+      body.appendChild(rs);
+    }
+  }
+
+  var ACTOR_TACTICS = ["Reconnaissance", "Resource Development", "Initial Access", "Execution", "Persistence",
+    "Privilege Escalation", "Defense Evasion", "Credential Access", "Discovery", "Lateral Movement", "Collection",
+    "Command and Control", "Exfiltration", "Impact"];
+  function actorTacticRank(t) { var i = ACTOR_TACTICS.indexOf(t); return i < 0 ? 99 : i; }
+
+  EXTRA_VIEWS.actors = {
+    key: "a",
+    main: function () { return els.actorsView; },
+    show: function () { if (!av.built) buildActorsView(); else actorsRefresh(); },
+    onVersion: function () { if (av.built) actorsRefresh(); }
+  };
+
+  // Group-IB Threat Intelligence: connect (session only), pull actors and their TTPs, review, save.
+  var gw = null;
+
+  function openGib(returnFocus) {
+    if (!hasApi("gib_connect")) return;
+    gw = { user: "", key: "", url: (av.gib && av.gib.url) || "", verify: true, kinds: { apt: true, hi: true }, threats: true,
+           busy: false, error: null, preview: null, pick: {}, returnFocus: returnFocus || document.activeElement };
+    if (!els.gibWin._wired) {
+      els.gibWin._wired = true;
+      els.gibWin.addEventListener("cancel", function (e) { e.preventDefault(); if (gw && !gw.busy) closeGib(); });
+      els.gibWin.addEventListener("keydown", function (e) { if (e.key !== "Escape") trapTab(els.gibWin, e); });
+    }
+    showDialog(els.gibWin);
+    renderGib();
+  }
+
+  function closeGib() {
+    if (!gw) return;
+    var ret = gw.returnFocus;
+    gw = null;
+    hideDialog(els.gibWin);
+    els.gibWin.textContent = "";
+    if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
+  }
+
+  function gibBusy(on) { gw.busy = on; els.gibWin.classList.toggle("is-busy", on); }
+
+  function gibCall(fn, onOk) {
+    gibBusy(true);
+    gw.error = null;
+    renderGib();
+    Promise.resolve(fn()).then(function (res) {
+      if (!gw) return;
+      gibBusy(false);
+      if (!res || res.cancelled) { renderGib(); return; }
+      if (res.error) { gw.error = res.error; renderGib(); return; }
+      onOk(res);
+      if (gw) renderGib();
+    }, function (e) { if (gw) { gibBusy(false); gw.error = String(e); renderGib(); } });
+  }
+
+  function renderGib() {
+    var d = els.gibWin;
+    d.textContent = "";
+    d.classList.toggle("is-busy", gw.busy);
+    d.appendChild(modalHead("gib-title", "Threat actors", "Group-IB Threat Intelligence", function () { if (!gw.busy) closeGib(); }));
+    var body = el("div", "modal-body sync-body");
+    var g = av.gib || {};
+    if (!gw.preview) {
+      body.appendChild(el("p", "field-hint", "Pull threat actor profiles and the ATT&CK techniques of their threat reports " +
+        "from your Group-IB TI licence. Artemis only reads, shows you every actor before saving, and keeps the API key in " +
+        "memory for this session only."));
+      if (g.connected) {
+        var ok = el("div", "live-created");
+        ok.appendChild(icon("check"));
+        var t = el("div");
+        t.appendChild(el("strong", null, "Connected to " + g.url + " as " + g.user));
+        t.appendChild(el("p", "field-hint", "Until you disconnect or close Artemis. The key is never saved."));
+        ok.appendChild(t);
+        ok.appendChild(button("button-ghost", "close", "Disconnect", function () {
+          gibCall(function () { return state.api.gib_disconnect(); }, function (res) { av.gib = res; });
+        }));
+        body.appendChild(ok);
+        var opts = el("div", "pack-opts");
+        [["apt", "Nation-state actors (APT)"], ["hi", "Financially motivated actors"]].forEach(function (k) {
+          var lab = el("label", "pack-opt");
+          var cb = el("input");
+          cb.type = "checkbox";
+          cb.checked = gw.kinds[k[0]];
+          cb.addEventListener("change", function () { gw.kinds[k[0]] = cb.checked; });
+          lab.appendChild(cb);
+          lab.appendChild(el("span", null, k[1]));
+          opts.appendChild(lab);
+        });
+        var lab2 = el("label", "pack-opt");
+        var cb2 = el("input");
+        cb2.type = "checkbox";
+        cb2.checked = gw.threats;
+        cb2.addEventListener("change", function () { gw.threats = cb2.checked; });
+        lab2.appendChild(cb2);
+        lab2.appendChild(el("span", null, "Read their threat reports for the ATT&CK techniques (slower, recommended)"));
+        opts.appendChild(lab2);
+        body.appendChild(opts);
+        var row = el("div", "tool-actions");
+        row.appendChild(button("button-primary", "download", gw.busy ? "Reading…" : "Pull threat actors", function () {
+          var kinds = Object.keys(gw.kinds).filter(function (k) { return gw.kinds[k]; });
+          if (!kinds.length) { gw.error = "Choose at least one actor type"; renderGib(); return; }
+          gibCall(function () { return state.api.gib_pull(kinds, gw.threats); }, gibPreviewLoaded);
+        }));
+        body.appendChild(row);
+      } else {
+        var form = el("div", "live-form");
+        var mk = function (label, key, type, ph, hint) {
+          var inp = el("input", "input");
+          inp.type = type;
+          inp.placeholder = ph;
+          inp.value = gw[key];
+          inp.autocomplete = "off";
+          inp.spellcheck = false;
+          inp.addEventListener("input", function () { gw[key] = inp.value; });
+          var f = field(label, inp, hint);
+          f.dataset.key = key;
+          form.appendChild(f);
+          return inp;
+        };
+        mk("API address", "url", "text", g.default_url || "https://tap.group-ib.com/api/v2", "Leave empty for the Group-IB cloud. https only.");
+        mk("User name", "user", "text", "you@company.com", "The e-mail you sign in to the TI portal with.");
+        mk("API key", "key", "password", "Profile > Security and Access > Personal token", "Kept in memory for this session only; never saved or shown again.");
+        body.appendChild(form);
+        var vlab = el("label", "pack-opt");
+        var vcb = el("input");
+        vcb.type = "checkbox";
+        vcb.checked = gw.verify;
+        vcb.addEventListener("change", function () { gw.verify = vcb.checked; });
+        vlab.appendChild(vcb);
+        vlab.appendChild(el("span", null, "Check the server certificate"));
+        body.appendChild(vlab);
+        var crow = el("div", "tool-actions");
+        crow.appendChild(button("button-primary", "target", gw.busy ? "Connecting…" : "Connect", function () {
+          gibCall(function () { return state.api.gib_connect(gw.user, gw.key, gw.url || null, gw.verify); }, function (res) {
+            av.gib = res;
+            gw.key = "";
+          });
+        }));
+        body.appendChild(crow);
+      }
+      var alt = el("div", "tool-actions");
+      alt.appendChild(el("span", "tool-note", "No API access from this computer?"));
+      alt.appendChild(button("button-ghost", "upload", "Import JSON files…", function () {
+        gibCall(function () { return state.api.actors_import_files(); }, gibPreviewLoaded);
+      }));
+      body.appendChild(alt);
+    } else {
+      var p = gw.preview;
+      body.appendChild(el("p", "tool-note", plural(p.actors.length, "threat actor") + " read" +
+        (p.threats ? ", with techniques from " + plural(p.threats, "threat report") : "") +
+        ". Choose which to save; they appear in the Threat actors list as Group-IB profiles."));
+      var grp = el("div", "pack-items gib-items");
+      p.actors.forEach(function (a) {
+        var lab = el("label", "pack-item");
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = !!gw.pick[a.id];
+        cb.addEventListener("change", function () { gw.pick[a.id] = cb.checked; renderGib(); });
+        lab.appendChild(cb);
+        var txt = el("span", "pack-item-text");
+        txt.appendChild(el("span", "pack-item-name", a.name + (a.aliases.length ? " (" + a.aliases.slice(0, 3).join(", ") + ")" : "")));
+        txt.appendChild(el("span", "pack-item-meta", [a.kind === "apt" ? "Nation-state" : a.kind === "hi" ? "Financially motivated" : "",
+          a.origin, plural(a.techniques, "technique")].filter(Boolean).join(" · ")));
+        lab.appendChild(txt);
+        if (a.known) lab.appendChild(el("span", "pack-dup", "also built in"));
+        grp.appendChild(lab);
+      });
+      body.appendChild(grp);
+      (p.errors || []).forEach(function (e) { body.appendChild(el("p", "tool-note is-warning", e)); });
+    }
+    if (gw.error) {
+      var err = el("p", "form-error", gw.error);
+      err.setAttribute("role", "alert");
+      body.appendChild(err);
+    }
+    d.appendChild(body);
+    var foot = el("footer", "modal-foot");
+    var acts = el("div", "modal-actions");
+    acts.appendChild(button("", "close", gw.preview ? "Cancel" : "Close", function () {
+      if (gw.busy) return;
+      if (gw.preview) { gw.preview = null; renderGib(); } else closeGib();
+    }));
+    if (gw.preview) {
+      var ids = Object.keys(gw.pick).filter(function (k) { return gw.pick[k]; });
+      var save = button("button-primary", "download", "Save " + plural(ids.length, "actor"), function () {
+        gibCall(function () { return state.api.actors_install(ids); }, function (res) {
+          showToast("Saved " + plural(res.installed, "Group-IB threat actor"));
+          closeGib();
+          av.q = "";
+          av.src = "group-ib";
+          var si = av.side && av.side.querySelector(".actor-search");
+          if (si) si.value = "";
+          actorsRefresh();
+        });
+      });
+      save.disabled = !ids.length || gw.busy;
+      acts.appendChild(save);
+    }
+    foot.appendChild(acts);
+    d.appendChild(foot);
+  }
+
+  function gibPreviewLoaded(res) {
+    gw.preview = res;
+    gw.pick = {};
+    res.actors.forEach(function (a) { gw.pick[a.id] = a.techniques > 0; });
+  }
 
   /* ---------- Cases: case notes, evidence and the hunt report ---------- */
 
@@ -11133,6 +11533,7 @@
     var effective = (window.innerWidth || root.clientWidth || 0) / (state.zoom || 1);
     root.classList.toggle("narrow", effective < NARROW_BELOW);
     root.classList.toggle("stack", effective < STACK_BELOW);
+    root.classList.toggle("tabs-compact", effective < 1560);   // nine view tabs: tighter below this width
     if (state.drawerOpen && !drawerMode() && els.drawerButton) setDrawer(false);
     rulesOnResize();
     if (imp && imp.dom && imp.dom.canvas && els.importWin && els.importWin.open) renderImportRows();
@@ -11380,6 +11781,8 @@
     els.packWin = document.getElementById("pack-window");
     els.yaraSyncWin = document.getElementById("yara-sync-window");
     els.casesView = document.getElementById("cases-view");
+    els.actorsView = document.getElementById("actors-view");
+    els.gibWin = document.getElementById("gib-window");
     els.settings = document.getElementById("settings");
     els.settingsButton = document.getElementById("settings-button");
     els.settingsMenu = document.getElementById("settings-menu");

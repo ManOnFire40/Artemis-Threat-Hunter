@@ -79,6 +79,16 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
   `.artemis-pack.yaml` file, and imports one with a preview: choose the items,
   then skip, replace or keep both for the ones you already have. Packs never
   carry a token; server addresses and campaign notes stay out unless you ask.
+- **Threat actor profiles.** The **Threat actors** tab (`g a`) has 40 well-known
+  groups from MITRE ATT&CK (APT28, APT29, Sandworm, Volt Typhoon, Lazarus, FIN7,
+  Scattered Spider, ...) with aliases, attribution, motivation, targets, tools and
+  their techniques by tactic, marked where Artemis has queries. **Build hunt plan**
+  opens a ready hunt plan for the group.
+- **Group-IB Threat Intelligence.** Connect with your TI portal user name and API
+  key (kept in memory for the session only, https only, read-only) to pull more
+  threat actor profiles and the ATT&CK techniques of their threat reports, review
+  them and save the ones you want. Actor and report JSON exported from Group-IB can
+  be imported instead.
 - **YARA Forge sync.** **Settings > Sync YARA Forge rules...** downloads the
   latest YARA Forge release (core, extended or full) and shows which rules are
   new, changed or removed before installing it. Your own YARA rules are never

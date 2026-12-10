@@ -2294,7 +2294,8 @@ html.view-rules .drawer-button { display: none; }
 .stack .rf-close { display: grid; }
 .stack .rules-top, .stack .rules-toolbar, .stack .rules-scroll { margin-left: var(--sp-3); margin-right: var(--sp-3); }
 .stack .rules-toolbar { padding-left: var(--sp-3); padding-right: var(--sp-3); margin-left: 0; margin-right: 0; }
-.stack .view-tab { padding: 0 var(--sp-2); }
+.stack .view-tab, .tabs-compact .view-tab { padding: 0 var(--sp-2); }
+.tabs-compact .view-tab { font-size: var(--fs-s); }
 
 @media (prefers-reduced-motion: no-preference) {
   .rules-detail, .rules-filters, .rules-scrim { transition: transform 0.18s ease-out, opacity 0.18s ease-out, visibility 0.18s; }
@@ -3360,3 +3361,28 @@ html.view-iocs .drawer-button, html.view-campaigns .drawer-button, html.view-cov
 .live-case { display: flex; align-items: flex-end; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-2) 0; }
 .live-case .field { min-width: calc(220 * var(--u)); }
 .live-pick { width: calc(28 * var(--u)); text-align: center; }
+
+/* ---------- Threat actor profiles ---------- */
+.actor-search { width: 100%; margin-bottom: var(--sp-2); }
+.actor-src { margin-bottom: var(--sp-2); flex-wrap: wrap; }
+.actor-gib-button { width: 100%; justify-content: flex-start; margin-bottom: var(--sp-3); }
+.actor-list { max-height: none; }
+.actor-item .camp-item-name { display: flex; align-items: center; gap: var(--sp-2); }
+.actor-src-pill { flex: none; font-size: var(--fs-xs); font-weight: 600; color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 999px; padding: 0 var(--sp-2); }
+.actor-aliases { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-2); }
+.actor-alias { font-size: var(--fs-xs); color: var(--text-2); background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 2px var(--sp-2); }
+.actor-alias.is-tool { font-family: var(--font-mono); }
+.actor-facts { margin-top: var(--sp-3); }
+.actor-facts a { color: var(--accent, #3b82f6); }
+.actor-desc { margin: var(--sp-3) 0 0; color: var(--text-2); line-height: 1.55; max-width: calc(1000 * var(--u)); }
+.actor-ttps { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(220 * var(--u)), 1fr)); gap: var(--sp-3); align-items: start; }
+.actor-tactic { display: flex; flex-direction: column; gap: var(--sp-1); }
+.actor-tactic-name { margin: 0 0 var(--sp-1); font-size: var(--fs-s); color: var(--text); font-weight: 600; }
+.actor-ttp { display: grid; grid-template-columns: auto 1fr; column-gap: var(--sp-2); text-align: left; padding: var(--sp-1) var(--sp-2); background: rgba(148, 163, 184, 0.06); border: 1px solid var(--border); border-radius: var(--radius-s); color: var(--muted); cursor: pointer; font: inherit; font-size: var(--fs-s); }
+.actor-ttp.is-huntable { background: rgba(52, 211, 153, 0.1); border-color: rgba(52, 211, 153, 0.4); color: var(--text); }
+.actor-ttp:hover { border-color: var(--accent, #3b82f6); }
+.actor-ttp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actor-ttp-q { grid-column: 2; font-size: var(--fs-xs); color: var(--muted); }
+.actor-ttp.is-huntable .actor-ttp-q { color: var(--green); }
+.actor-reports { margin: 0; padding-left: calc(18 * var(--u)); color: var(--text-2); font-size: var(--fs-s); }
+.gib-items { max-height: calc(420 * var(--u)); }

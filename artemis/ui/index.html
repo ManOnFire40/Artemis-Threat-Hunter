@@ -32,6 +32,8 @@
               aria-controls="coverage-view" tabindex="-1" title="ATT&amp;CK coverage heatmap per platform (g m)">Coverage</button>
       <button id="view-campaigns" class="view-tab" type="button" role="tab" data-view="campaigns" aria-selected="false"
               aria-controls="campaigns-view" tabindex="-1" title="Hunt campaigns: packs of techniques with run tracking (g c)">Campaigns</button>
+      <button id="view-actors" class="view-tab" type="button" role="tab" data-view="actors" aria-selected="false"
+              aria-controls="actors-view" tabindex="-1" title="Threat actor profiles, their TTPs and a hunt plan for each (g a)">Threat actors</button>
       <button id="view-plans" class="view-tab" type="button" role="tab" data-view="plans" aria-selected="false"
               aria-controls="plans-view" tabindex="-1" title="Hunt plan: hypothesis, data sources and ordered queries (g h)">Hunt plan</button>
       <button id="view-cases" class="view-tab" type="button" role="tab" data-view="cases" aria-selected="false"
@@ -87,6 +89,7 @@
 <main class="rules-layout" id="rules-view" aria-label="Rules library" hidden></main>
 <main class="tool-layout" id="coverage-view" aria-label="ATT&amp;CK coverage" hidden></main>
 <main class="tool-layout" id="campaigns-view" aria-label="Hunt campaigns" hidden></main>
+<main class="tool-layout" id="actors-view" aria-label="Threat actors" hidden></main>
 <main class="tool-layout" id="plans-view" aria-label="Hunt plan" hidden></main>
 <main class="tool-layout" id="cases-view" aria-label="Cases" hidden></main>
 <main class="tool-layout" id="iocs-view" aria-label="IOC hunt" hidden></main>
@@ -102,6 +105,7 @@
 <dialog id="sync-window" class="modal sync-window" aria-labelledby="sync-title" aria-modal="true"></dialog>
 <dialog id="live-window" class="modal live-window" aria-labelledby="live-title" aria-modal="true"></dialog>
 <dialog id="pack-window" class="modal pack-window" aria-labelledby="pack-title" aria-modal="true"></dialog>
+<dialog id="gib-window" class="modal live-window" aria-labelledby="gib-title" aria-modal="true"></dialog>
 <dialog id="yara-sync-window" class="modal sync-window" aria-labelledby="yara-sync-title" aria-modal="true"></dialog>
 <dialog id="siem-window" class="modal siem-window" aria-labelledby="siem-title" aria-modal="true"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>

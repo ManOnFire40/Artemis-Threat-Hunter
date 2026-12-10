@@ -28,6 +28,8 @@ from artemis import gaps as gapsmod
 from artemis import hypothesis as hypmod
 from artemis import packs as packmod
 from artemis import cases as casemod
+from artemis import actors as actormod
+from artemis import gib as gibmod
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -91,6 +93,8 @@ class Api:
         self._live = {}  # platform -> siem_live.Connection: in memory for this session only, tokens included
         self._export_plans = {}  # plan id -> the export shown to the analyst, created only on confirmation
         self._live_opener = None  # tests: a fake urlopen for the live connections
+        self._gib = None  # Group-IB TI connection: in memory for this session only, API key included
+        self._actor_pending = None  # actors pulled or read, shown for review before they are saved
         self._pack = None  # the hunt pack opened for import (its document), until installed or replaced
 
     def _bind(self, window):
@@ -907,6 +911,136 @@ class Api:
         except Exception as exc:
             return {"error": str(exc)}
 
+    # ------------------------------------------------------------ Threat actor profiles and Group-IB TI
+
+    def _actor_profiles(self) -> list[dict]:
+        content = resource_path("content")
+        return actormod.all_profiles(content, self._data_dir, load_groups(content))
+
+    def _technique_names(self) -> dict:
+        names = dict(actormod.load_builtin(resource_path("content"))[1])
+        try:
+            for t in self._card_store().technique_list():
+                names[t["id"]] = {"name": t["name"], "tactics": t.get("tactics") or []}
+        except Exception:
+            pass
+        return names
+
+    def actors_list(self, target_id: str | None = None) -> dict:
+        """Every profile (built-in, ATT&CK catalog, imported) with how many of its techniques are huntable on
+        `target_id`, plus the state of the Group-IB connection (never the key)."""
+        try:
+            cov = set(self._card_store().coverage(target_id)) if target_id else None
+            profiles = self._actor_profiles()
+            imported = {}
+            for p in profiles:
+                if p["source"] != "mitre":
+                    imported[p["source"]] = imported.get(p["source"], 0) + 1
+            return {"actors": [actormod.summary(p, cov) for p in profiles],
+                    "builtin_source": actormod.load_builtin(resource_path("content"))[2],
+                    "imported": imported, "gib": self._gib_state()}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def actor_get(self, actor_id: str, target_id: str | None = None) -> dict:
+        try:
+            p = next((x for x in self._actor_profiles() if x["id"] == actor_id), None)
+            if p is None:
+                raise ValueError("unknown threat actor")
+            cov = self._card_store().coverage(target_id) if target_id else {}
+            names = self._technique_names()
+            techs = []
+            for t in p["techniques"]:
+                n = names.get(t) or names.get(t.split(".")[0]) or {}
+                c = cov.get(t) or {}
+                techs.append({"id": t, "name": n.get("name") or t, "tactics": n.get("tactics") or [],
+                              "queries": sum(c.values()) if c else 0})
+            return {**p, "techniques": techs, "huntable": sum(1 for t in techs if t["queries"])}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _gib_state(self) -> dict:
+        g = self._gib
+        return {"connected": g is not None, "url": g.url if g else "", "user": g.username if g else "",
+                "default_url": gibmod.DEFAULT_URL}
+
+    def gib_connect(self, username: str, api_key: str, url: str | None = None, verify: bool = True) -> dict:
+        """Check the credentials with one read call and keep the connection for this session (memory only)."""
+        try:
+            conn = gibmod.Connection(username, api_key, url or gibmod.DEFAULT_URL, verify=bool(verify),
+                                     opener=getattr(self, "_live_opener", None))
+            conn.test()
+            self._gib = conn
+            return self._gib_state()
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def gib_disconnect(self) -> dict:
+        self._gib = None
+        return self._gib_state()
+
+    def _actor_preview(self, res: dict, source: str) -> dict:
+        have = {n.lower() for p in self._actor_profiles() for n in [p["name"]] + p["aliases"]}
+        self._actor_pending = {"source": source, "actors": res["actors"]}
+        return {"source": source, "threats": res["threats"], "links": res["links"], "errors": res["errors"],
+                "actors": [{"id": a["id"], "name": a["name"], "aliases": a["aliases"][:6], "kind": a.get("kind", ""),
+                            "origin": a["origin"], "techniques": len(a["techniques"]),
+                            "known": any(n.lower() in have for n in [a["name"]] + a["aliases"])}
+                           for a in res["actors"]]}
+
+    def gib_pull(self, kinds: list | None = None, with_threats: bool = True) -> dict:
+        """Read actors (and the TTPs of their threat reports) from Group-IB TI. Nothing is saved yet."""
+        try:
+            if self._gib is None:
+                return {"error": "connect to Group-IB Threat Intelligence first", "need": "gib"}
+            res = self._gib.pull(tuple(kinds or ("apt", "hi")), bool(with_threats))
+            if not res["actors"]:
+                raise ValueError("Group-IB returned no threat actor (check the licence covers the threat actor feeds)")
+            return self._actor_preview(res, "group-ib")
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def actors_import_files(self) -> dict:
+        """Read actor or threat report JSON saved from Group-IB TI (portal or API). Nothing is saved yet."""
+        try:
+            paths = self._ask_many("open_many")
+            if not paths:
+                return {"cancelled": True}
+            texts = []
+            for p in paths:
+                if Path(p).stat().st_size > 100 * 1024 * 1024:
+                    raise ValueError(f"{Path(p).name} is larger than 100 MB")
+                texts.append(Path(p).read_text(encoding="utf-8", errors="replace"))
+            res = gibmod.parse_export(texts)
+            if not res["actors"]:
+                raise ValueError("no threat actor found in " + ", ".join(Path(p).name for p in paths))
+            return self._actor_preview(res, "group-ib")
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def actors_install(self, actor_ids: list | None = None) -> dict:
+        """Save the reviewed actors (all, or the chosen ids) in the data folder."""
+        try:
+            pend = self._actor_pending
+            if not pend:
+                raise ValueError("pull or import actors first")
+            want = None if actor_ids is None else set(actor_ids)
+            chosen = [a for a in pend["actors"] if want is None or a["id"] in want]
+            if not chosen:
+                raise ValueError("choose at least one actor")
+            n = actormod.save_imported(self._need_data(), pend["source"], chosen)
+            self._actor_pending = None
+            return {"installed": n, "source": pend["source"]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def actors_forget(self, source: str) -> dict:
+        try:
+            actormod.forget(self._need_data(), source)
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
     # ------------------------------------------------------------ Team sharing (hunt packs)
 
     def pack_contents(self) -> dict:
@@ -1022,7 +1156,8 @@ class Api:
     def campaign_groups(self) -> dict:
         """ATT&CK groups (id, name, aliases, technique ids) from the bundled catalog, to start a campaign from."""
         try:
-            return {"groups": load_groups(resource_path("content"))}
+            return {"groups": [{"id": p["id"], "name": p["name"], "aliases": p["aliases"], "techniques": p["techniques"]}
+                               for p in self._actor_profiles() if p["techniques"]]}
         except Exception as exc:
             return {"error": str(exc)}
 
@@ -1306,7 +1441,7 @@ class Api:
     def _hypothesis(self, target_id, technique_ids, actor_id):
         actor = None
         if actor_id:
-            actor = next((g for g in load_groups(resource_path("content")) if g.get("id") == actor_id), None)
+            actor = next((g for g in self._actor_profiles() if g.get("id") == actor_id), None)
             if actor is None:
                 raise ValueError("unknown threat group")
         ids = [t.strip().upper() for t in technique_ids or [] if isinstance(t, str) and TECH_ID.fullmatch(t.strip().upper())]

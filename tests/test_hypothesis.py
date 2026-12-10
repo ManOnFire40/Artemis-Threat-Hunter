@@ -28,11 +28,11 @@ def test_not_collected_data_is_called_out(tmp_path):
 
 
 def test_actor_plan_in_kill_chain_order(tmp_path, monkeypatch):
-    group = {"id": "G0016", "name": "APT29", "aliases": ["APT29", "Cozy Bear"],
+    group = {"id": "G9001", "name": "Test Bear", "aliases": ["Test Bear", "Cozy Test"],
              "techniques": ["T1003.001", "T1047", "T1059.001"]}
     monkeypatch.setattr(appmod, "load_groups", lambda content: [group])
-    plan = Api(data_dir=tmp_path).hypothesis_build("splunk_spl", None, "G0016")
-    assert plan["title"] == "Is APT29 active in our environment?" and "Cozy Bear" in plan["statement"]
+    plan = Api(data_dir=tmp_path).hypothesis_build("splunk_spl", None, "G9001")
+    assert plan["title"] == "Is Test Bear active in our environment?" and "Cozy Test" in plan["statement"]
     order = [s["technique_id"] for s in plan["steps"]]
     assert order.index("T1059.001") < order.index("T1003.001")   # Execution before Credential Access
     assert "error" in Api(data_dir=tmp_path).hypothesis_build("splunk_spl", None, "G9999")

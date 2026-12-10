@@ -289,3 +289,34 @@ def test_sync_yara_forge_rules(tmp_path, monkeypatch):
         win.locator(".yara-sync-now", has_text="YARA Forge core, 2 rules").wait_for()
         assert (data / "yara-sync" / "yara_forge_bundle.json").is_file()
         assert not errors
+
+
+def test_threat_actor_profile_to_hunt_plan_and_group_ib_pull(tmp_path):
+    from tests.test_actors import fake
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        api._live_opener = fake()
+        pg.click("#platform-button")
+        pg.get_by_role("option", name="Splunk").first.click()
+        pg.click("#view-actors")
+        pg.fill("#actors-view .actor-search", "cozy bear")
+        pg.locator("#actors-view .actor-item", has_text="APT29").click()
+        pg.locator("#actors-view .camp-name", has_text="APT29").wait_for()
+        assert pg.locator("#actors-view .actor-ttp.is-huntable").count() > 5
+        pg.locator("#actors-view .button", has_text="Build hunt plan").click()
+        pg.locator("#plans-view .hyp-step .card").first.wait_for()
+        assert "APT29" in pg.locator("#plans-view .camp-name").inner_text()
+        assert pg.locator("#plans-view .hyp-step .card .copy-button").count() >= 1
+
+        pg.click("#view-actors")
+        pg.locator("#actors-view .button", has_text="Group-IB Threat Intelligence").click()
+        win = pg.locator("#gib-window")
+        win.locator(".field[data-key=user] input").fill("me@corp.com")
+        win.locator(".field[data-key=key] input").fill("KEY-SECRET-1")
+        win.get_by_role("button", name="Connect").click()
+        win.get_by_role("button", name="Pull threat actors").click()
+        win.locator(".pack-item").first.wait_for()
+        assert win.locator(".pack-item").count() == 2 and "also built in" in win.inner_text()
+        win.get_by_role("button", name="Save 2 actors").click()
+        pg.locator("#actors-view .actor-item", has_text="NewGroup77").wait_for()
+        assert "KEY-SECRET-1" not in pg.content()
+        assert not errors

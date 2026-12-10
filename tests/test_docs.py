@@ -45,7 +45,7 @@ def test_sections_and_anchors():
     "saved search", "detection rule", "Copy sent query",
     "Detection gaps", "Count disabled detections", "Gap report", "Alert only", "Hunt plan", "Data you need",
     "Track as campaign", "Threat group", "Cases", "Save to case", "True positive", "False positive", "Timeline",
-    "Report (PDF)", "Report (Markdown)", "Share hunt pack", ".artemis-pack.yaml", "Keep both", "my-cases", "Sync YARA Forge rules", "Use the built-in rules again",
+    "Report (PDF)", "Report (Markdown)", "Share hunt pack", ".artemis-pack.yaml", "Keep both", "my-cases", "Sync YARA Forge rules", "Use the built-in rules again", "Threat actors", "Group-IB Threat Intelligence", "Pull threat actors", "Import JSON files", "tap.group-ib.com",
 ])
 def test_covers_feature(term):
     assert term.lower() in htmllib.unescape(DOCS).lower()
