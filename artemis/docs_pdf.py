@@ -205,6 +205,7 @@ def render_pdf(out: Path, ui_dir: Path = UI_DIR, author: str = "", date: str | N
                            "python -m playwright install chromium") from exc
     page_html = build_html(ui_dir, author, date)
     out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         exe = os.environ.get("ARTEMIS_CHROMIUM")
         browser = p.chromium.launch(**({"executable_path": exe} if exe else {}))

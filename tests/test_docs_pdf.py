@@ -34,6 +34,6 @@ def test_toc_lists_subsections():
 @pytest.mark.skipif(not os.environ.get("ARTEMIS_CHROMIUM"), reason="needs a Chromium build (ARTEMIS_CHROMIUM)")
 def test_renders_a_dark_pdf(tmp_path):
     pytest.importorskip("playwright.sync_api")
-    out = docs_pdf.render_pdf(tmp_path / "docs.pdf", author="A. Analyst", date="10 December 2026")
+    out = docs_pdf.render_pdf(tmp_path / "new" / "docs.pdf", author="A. Analyst", date="10 December 2026")
     data = out.read_bytes()
     assert data.startswith(b"%PDF") and data.count(b"/Type /Page") > 20
