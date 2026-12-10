@@ -387,3 +387,12 @@ def test_profile_keeps_null_field_overrides_of_the_base(monkeypatch):
     m = suggest(inv, "splunk_spl", C)
     prof = build_profile("Prod", inv, m, C)
     assert prof["field_overrides"]["network"]["process.command_line"] is None
+
+
+def test_api_without_a_prebuilt_store_knows_saved_environments(tmp_path):
+    inv = _splunk_inv()
+    prof = build_profile("Prod", inv, suggest(inv, "splunk_spl", C), C)
+    save_profile(tmp_path, prof)
+    api = Api(data_dir=tmp_path)            # no store: built on first use
+    cards = api.get_cards(prof["id"], "T1047")
+    assert isinstance(cards, list) and any(c["query"] for c in cards)

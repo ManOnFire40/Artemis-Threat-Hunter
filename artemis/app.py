@@ -122,9 +122,7 @@ class Api:
 
     def get_cards(self, target_id: str, technique_id: str) -> "list[dict] | dict":
         try:
-            if self._store is None:
-                self._store = build_payload(resource_path("content"), override_dir())[1]
-            return self._store.get_cards(target_id, technique_id)
+            return self._card_store().get_cards(target_id, technique_id)
         except Exception as exc:  # non-list result: the UI shows "Couldn't load queries"
             return {"error": str(exc)}
 
@@ -834,8 +832,10 @@ class Api:
     # ------------------------------------------------------------ Hunt campaigns
 
     def _card_store(self):
+        """The card store; built on first use, with the data folder (your hunts and Connect SIEM environments)."""
         if self._store is None:
-            self._store = build_payload(resource_path("content"), override_dir())[1]
+            self._store = build_payload(resource_path("content"), override_dir(), sigma=self._sigma,
+                                        my_dir=self._data_dir)[1]
         return self._store
 
     def campaign_list(self) -> dict:
