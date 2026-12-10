@@ -192,3 +192,16 @@ def test_detection_gaps_from_pasted_list(tmp_path):
         pg.locator("#coverage-view .gap-cell.gap-covered", has_text="T1047").click()
         assert pg.locator("#techniques-view").is_visible()
         assert not errors
+
+
+def test_hunt_plan_builds_hypothesis_and_ordered_queries(tmp_path):
+    with open_app(sync_api, tmp_path) as (pg, api, data, errors):
+        pg.click("#view-plans")
+        pg.fill("#plans-view .hyp-techs", "T1047")
+        pg.get_by_role("button", name="Build hunt plan").click()
+        pg.locator("#plans-view .hyp-step .card").first.wait_for()
+        assert "T1047" in pg.locator("#plans-view .hyp-statement").input_value()
+        assert pg.locator("#plans-view .hyp-table tbody tr").count() >= 1
+        assert pg.locator("#plans-view .hyp-step .card .copy-button").count() >= 1
+        assert pg.locator("#plans-view .hyp-step-num").first.inner_text() == "1"
+        assert not errors

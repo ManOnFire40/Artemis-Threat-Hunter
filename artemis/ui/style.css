@@ -3274,3 +3274,23 @@ html.view-iocs .drawer-button, html.view-campaigns .drawer-button, html.view-cov
 .gap-chip-label { font-size: var(--fs-xs); }
 .gap-unmapped summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-s); }
 .gap-unmapped ul { margin: var(--sp-1) 0 0; padding-left: calc(18 * var(--u)); color: var(--muted); font-size: var(--fs-xs); max-height: calc(200 * var(--u)); overflow-y: auto; }
+
+/* ---------- Hunt plan (hypothesis builder) ---------- */
+.hyp-form { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-3); }
+.hyp-use { align-self: flex-start; text-align: left; }
+.hyp-section { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); }
+.hyp-h { margin: 0; font-size: var(--fs-m, 15px); font-weight: 600; color: var(--text); }
+.hyp-statement { width: 100%; resize: vertical; line-height: 1.5; }
+.hyp-table { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
+.hyp-table th, .hyp-table td { text-align: left; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); vertical-align: top; }
+.hyp-table th { color: var(--text-2); font-weight: 600; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; }
+.hyp-where { color: var(--text-2); }
+.hyp-pill { display: inline-block; padding: calc(2 * var(--u)) var(--sp-2); border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; border: 1px solid var(--border); white-space: nowrap; }
+.hyp-pill.is-yes { color: var(--green); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.1); }
+.hyp-pill.is-no { color: #fca5a5; border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.1); }
+.hyp-checks { margin: 0; padding-left: calc(20 * var(--u)); color: var(--text-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+.hyp-steps { display: flex; flex-direction: column; gap: var(--sp-4); }
+.hyp-step { display: flex; flex-direction: column; gap: var(--sp-2); }
+.hyp-step-label { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); color: var(--text); font-weight: 600; }
+.hyp-step-num { display: inline-flex; align-items: center; justify-content: center; min-width: calc(24 * var(--u)); height: calc(24 * var(--u)); border-radius: 50%; background: var(--accent, #3b82f6); color: #fff; font-size: var(--fs-xs); }
+.hyp-why { flex-basis: 100%; color: var(--text-2); font-weight: 400; font-size: var(--fs-s); }

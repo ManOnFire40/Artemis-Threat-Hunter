@@ -24,6 +24,7 @@ from artemis import sigma_check
 from artemis import campaigns as campmod
 from artemis import sigma_sync
 from artemis import gaps as gapsmod
+from artemis import hypothesis as hypmod
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -1115,6 +1116,36 @@ class Api:
             if conn is None:
                 return {"error": f"connect to {siem_live.PLATFORMS[platform]['label']} first", "need": platform}
             return conn.run(query, v.dialect, window, limit)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Hunt hypothesis builder
+
+    def _hypothesis(self, target_id, technique_ids, actor_id):
+        actor = None
+        if actor_id:
+            actor = next((g for g in load_groups(resource_path("content")) if g.get("id") == actor_id), None)
+            if actor is None:
+                raise ValueError("unknown threat group")
+        ids = [t.strip().upper() for t in technique_ids or [] if isinstance(t, str) and TECH_ID.fullmatch(t.strip().upper())]
+        return hypmod.build(ids, self._target(target_id), self._card_store(), actor)
+
+    def hypothesis_build(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None) -> dict:
+        """A guided hunt plan: hypothesis, data sources and the platform's queries in order."""
+        try:
+            return self._hypothesis(target_id, technique_ids, actor_id)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def hypothesis_save(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None,
+                        statement: str | None = None) -> dict:
+        """Save the plan as Markdown (with the analyst's edited hypothesis statement)."""
+        try:
+            plan = self._hypothesis(target_id, technique_ids, actor_id)
+            if isinstance(statement, str) and statement.strip():
+                plan["statement"] = statement.strip()
+            slug = re.sub(r"[^a-z0-9]+", "-", plan["title"].lower()).strip("-")[:60] or "hunt-plan"
+            return self.save_text(f"hunt-plan-{slug}.md", hypmod.markdown(plan))
         except Exception as exc:
             return {"error": str(exc)}
 

@@ -139,6 +139,7 @@ class CardStore:
                         cd = c.to_dict()
                         rid = getattr(d, "rule_id", None)
                         cd["rule_id"], cd["note"] = rid, None
+                        cd["event"] = getattr(d, "event", None)  # the event kind it reads (hypothesis data sources)
                         if d.source == "mine" and rid and getattr(d, "hunt_id", None) is None:
                             cd["note"], cd["mode"] = MINE_SIGMA_NOTE.format(d.title), "sigma"
                         if rid and d.source in _DET_SIGMA_SOURCE and getattr(d, "raw_queries", None) is None:

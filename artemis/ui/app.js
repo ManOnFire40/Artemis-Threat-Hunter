@@ -8949,6 +8949,233 @@
     onPayload: renderCoverage
   };
 
+  /* ---------- Hunt plan (hypothesis builder) ---------- */
+
+  var hyp = { built: false, mode: "techniques", text: "", group: "", groups: null, plan: null, planFor: null,
+              statement: null, seq: 0 };
+
+  function buildHypothesisView() {
+    var parts = toolLayout(els.plansView, { title: "Hunt plan",
+      sub: "Pick a technique or a threat group. Artemis writes the hypothesis, lists the data you need and orders the queries to run." });
+    hyp.side = parts.side;
+    hyp.body = parts.body;
+    hyp.built = true;
+    if (!hasApi("hypothesis_build")) { desktopOnly(parts.body, "The hunt plan builder"); return; }
+    var seg = el("div", "camp-seg");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", "Start from");
+    [["techniques", "Techniques"], ["group", "Threat group"]].forEach(function (m) {
+      var b = el("button", "camp-seg-item", m[1]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.dataset.mode = m[0];
+      b.addEventListener("click", function () { hyp.mode = m[0]; renderHypothesisSide(); });
+      seg.appendChild(b);
+    });
+    hyp.seg = seg;
+    parts.side.appendChild(seg);
+    hyp.form = el("div", "hyp-form");
+    parts.side.appendChild(hyp.form);
+    renderHypothesisSide();
+    renderHypothesis();
+  }
+
+  function renderHypothesisSide() {
+    Array.prototype.forEach.call(hyp.seg.children, function (b) {
+      b.setAttribute("aria-checked", b.dataset.mode === hyp.mode ? "true" : "false");
+    });
+    var f = hyp.form;
+    f.textContent = "";
+    if (hyp.mode === "techniques") {
+      fillTechniqueList();
+      var inp = el("input", "input hyp-techs");
+      inp.type = "text";
+      inp.setAttribute("list", "technique-ids");
+      inp.placeholder = "T1047, T1059.001";
+      inp.value = hyp.text;
+      inp.spellcheck = false;
+      inp.addEventListener("input", function () { hyp.text = inp.value; });
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); runHypothesis(); } });
+      f.appendChild(field("Technique ids", inp, "One or more, separated by commas or spaces."));
+      var cur = findTechnique(state.techniqueId);
+      if (cur) {
+        var use = button("button-ghost", "plus", "Use " + cur.id + " " + cur.name, function () {
+          hyp.text = hyp.text.trim() ? hyp.text.trim() + ", " + cur.id : cur.id;
+          inp.value = hyp.text;
+        });
+        use.classList.add("hyp-use");
+        f.appendChild(use);
+      }
+    } else {
+      var g = el("input", "input");
+      g.type = "search";
+      g.placeholder = "ATT&CK group, e.g. APT29";
+      g.setAttribute("list", "hyp-groups");
+      g.value = hyp.group;
+      g.addEventListener("input", function () { hyp.group = g.value; });
+      g.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); runHypothesis(); } });
+      var dl = el("datalist");
+      dl.id = "hyp-groups";
+      f.appendChild(field("Threat group", g, "Groups and their techniques come from the bundled ATT&CK catalog."));
+      f.appendChild(dl);
+      var fill = function () {
+        (hyp.groups || []).forEach(function (x) {
+          var o = el("option");
+          o.value = x.name + " (" + x.id + ")";
+          o.label = (x.aliases || []).slice(0, 4).join(", ");
+          dl.appendChild(o);
+        });
+        if (hyp.groups && !hyp.groups.length) f.appendChild(el("p", "tool-note is-warning", "This build has no ATT&CK group list (the full catalog is added when the app is built)."));
+      };
+      if (hyp.groups) fill();
+      else apiCall(function () { return state.api.campaign_groups(); }, function (res) { hyp.groups = res.groups || []; fill(); }, "Couldn't load ATT&CK groups");
+    }
+    var row = el("div", "tool-actions");
+    row.appendChild(button("button-primary", "zoom", "Build hunt plan", runHypothesis));
+    f.appendChild(row);
+  }
+
+  function hypothesisArgs() {
+    if (hyp.mode === "group") {
+      var q = hyp.group.trim().toLowerCase();
+      var g = (hyp.groups || []).filter(function (x) {
+        return (x.name + " (" + x.id + ")").toLowerCase() === q || x.name.toLowerCase() === q || x.id.toLowerCase() === q ||
+          (x.aliases || []).some(function (a) { return a.toLowerCase() === q; });
+      })[0];
+      return g ? { ids: null, actor: g.id } : null;
+    }
+    var ids = (hyp.text.toUpperCase().match(/T\d{4}(?:\.\d{3})?/g) || []);
+    return ids.length ? { ids: ids, actor: null } : null;
+  }
+
+  function runHypothesis() {
+    var a = hypothesisArgs();
+    if (!a) { showToast(hyp.mode === "group" ? "Pick a group from the list" : "Enter at least one technique id", true); return; }
+    var vid = state.versionId, seq = ++hyp.seq;
+    Promise.resolve(state.api.hypothesis_build(vid, a.ids, a.actor)).then(function (res) {
+      if (seq !== hyp.seq) return;
+      if (!res || res.error) { showToast("Couldn't build the plan: " + ((res && res.error) || "no answer"), true); return; }
+      hyp.plan = res;
+      hyp.planFor = { vid: vid, args: a };
+      hyp.statement = null;
+      renderHypothesis();
+    });
+  }
+
+  function renderHypothesis() {
+    var body = hyp.body;
+    if (!body || !hasApi("hypothesis_build")) return;
+    body.textContent = "";
+    var p = hyp.plan;
+    if (!p) {
+      body.appendChild(stateBox("Build a hunt plan", "Pick techniques or a threat group on the left. The plan follows the platform in the header."));
+      return;
+    }
+    var v = currentVersion();
+    var head = el("div", "camp-head");
+    var titles = el("div", "camp-titles");
+    titles.appendChild(el("h2", "camp-title", p.title));
+    titles.appendChild(el("p", "camp-meta", "On " + p.platform.label + " · " + plural(p.techniques.length, "technique") +
+      " · " + plural(p.steps.length, "query", "queries")));
+    head.appendChild(titles);
+    var acts = el("div", "camp-actions");
+    acts.appendChild(copyAllButton(function () {
+      return p.steps.map(function (s) { return s.card.query; }).join("\n\n");
+    }, "Copy all queries"));
+    acts.appendChild(button("", "download", "Save plan", function () {
+      var a = hyp.planFor.args;
+      apiCall(function () { return state.api.hypothesis_save(hyp.planFor.vid, a.ids, a.actor, hyp.statement); },
+        function (res) { if (res.path) showToast("Saved " + res.path); }, "Couldn't save the plan");
+    }));
+    if (hasApi("campaign_save")) {
+      acts.appendChild(button("", "plus", "Track as campaign", function () {
+        apiCall(function () {
+          return state.api.campaign_save({ name: p.title.slice(0, 120), actor: p.actor ? p.actor.name : "",
+            description: hyp.statement || p.statement, techniques: p.techniques.map(function (t) { return t.id; }) });
+        }, function () { showToast("Campaign created: open the Campaigns tab to track it"); }, "Couldn't create the campaign");
+      }));
+    }
+    head.appendChild(acts);
+    body.appendChild(head);
+    if (v && v.id !== p.platform.id) {
+      var stale = el("p", "tool-note is-warning", "The platform changed to " + v.label + ". ");
+      stale.appendChild(button("button-ghost", "retry", "Rebuild for " + v.label, function () {
+        hyp.planFor.vid = v.id;
+        Promise.resolve(state.api.hypothesis_build(v.id, hyp.planFor.args.ids, hyp.planFor.args.actor)).then(function (res) {
+          if (res && !res.error) { hyp.plan = res; renderHypothesis(); }
+        });
+      }));
+      body.appendChild(stale);
+    }
+    var hs = el("section", "hyp-section");
+    hs.appendChild(el("h3", "hyp-h", "Hypothesis"));
+    var ta = el("textarea", "input hyp-statement");
+    ta.rows = 3;
+    ta.value = hyp.statement || p.statement;
+    ta.setAttribute("aria-label", "Hypothesis");
+    ta.addEventListener("input", function () { hyp.statement = ta.value; });
+    hs.appendChild(ta);
+    hs.appendChild(el("p", "field-hint", "Edit it to fit your environment; Save plan keeps your wording."));
+    body.appendChild(hs);
+    var ds = el("section", "hyp-section");
+    ds.appendChild(el("h3", "hyp-h", "Data you need"));
+    var table = el("table", "hyp-table");
+    var tr = el("tr");
+    ["Data", "Where it comes from", "On " + p.platform.label, "Techniques"].forEach(function (h) { tr.appendChild(el("th", null, h)); });
+    var thead = el("thead");
+    thead.appendChild(tr);
+    table.appendChild(thead);
+    var tb = el("tbody");
+    p.data_sources.forEach(function (d) {
+      var row = el("tr");
+      row.appendChild(el("td", null, d.label));
+      row.appendChild(el("td", "hyp-where", d.where));
+      var c = el("td");
+      c.appendChild(el("span", "hyp-pill " + (d.collected ? "is-yes" : "is-no"), d.collected ? "collected" : "not collected"));
+      row.appendChild(c);
+      row.appendChild(el("td", "mono", d.techniques.join(", ")));
+      tb.appendChild(row);
+    });
+    table.appendChild(tb);
+    ds.appendChild(table);
+    body.appendChild(ds);
+    var how = el("section", "hyp-section");
+    how.appendChild(el("h3", "hyp-h", "How to run it"));
+    var ol = el("ol", "hyp-checks");
+    p.checks.forEach(function (c) { ol.appendChild(el("li", null, c)); });
+    how.appendChild(ol);
+    body.appendChild(how);
+    var qs = el("section", "hyp-section");
+    qs.appendChild(el("h3", "hyp-h", "Queries, in order"));
+    var cards = el("div", "cards hyp-steps");
+    p.steps.forEach(function (s) {
+      var step = el("div", "hyp-step");
+      var lab = el("p", "hyp-step-label");
+      lab.appendChild(el("span", "hyp-step-num", String(s.order)));
+      lab.appendChild(el("span", "detail-id", s.technique_id));
+      lab.appendChild(el("span", null, s.technique_name + (s.tactic ? " · " + s.tactic : "")));
+      lab.appendChild(el("span", "hyp-why", s.why + (s.more ? " (" + s.more + " more on the technique page)" : "")));
+      step.appendChild(lab);
+      step.appendChild(renderCard(s.card, v && v.id === p.platform.id ? v : findVersion(p.platform.id), (v && v.caveats) || [],
+        findTechnique(s.technique_id)));
+      cards.appendChild(step);
+    });
+    qs.appendChild(cards);
+    if (p.no_query.length) {
+      qs.appendChild(el("p", "tool-note", "No query on " + p.platform.label + " for: " +
+        p.no_query.map(function (t) { return t.id + " " + t.name; }).join(", ") + "."));
+    }
+    body.appendChild(qs);
+  }
+
+  EXTRA_VIEWS.plans = {
+    key: "h",
+    main: function () { return els.plansView; },
+    show: function () { if (!hyp.built) buildHypothesisView(); else { renderHypothesisSide(); renderHypothesis(); } },
+    onVersion: function () { if (hyp.built) renderHypothesis(); },
+    onPayload: function () { if (hyp.built) renderHypothesis(); }
+  };
+
   /* ---------- Run hunts and export them (live connections; Copy always stays) ---------- */
 
   var live = { info: null, loading: null, forms: {} };   // forms: the non-secret connection fields per platform
@@ -10249,6 +10476,7 @@
     els.docsView = document.getElementById("docs-view");
     els.iocsView = document.getElementById("iocs-view");
     els.campaignsView = document.getElementById("campaigns-view");
+    els.plansView = document.getElementById("plans-view");
     els.coverageView = document.getElementById("coverage-view");
     els.docsZoom = document.getElementById("docs-zoom");
     els.content.tabIndex = -1;
