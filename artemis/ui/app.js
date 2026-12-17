@@ -38,7 +38,11 @@
     heat: "M2.5 13.5v-4M6 13.5V6M9.5 13.5V8.5M13 13.5v-11",
     plug: "M6 1.5v3M10 1.5v3M4.5 4.5h7v2.5a3.5 3.5 0 0 1-7 0V4.5zM8 10.5v4",
     gear: "M2.5 4h11M2.5 8h11M2.5 12h11M6 2.5v3M10.5 6.5v3M5 10.5v3",
-    send: "M2.5 8h7m-7 0L2 3.2a.5.5 0 0 1 .7-.5l10.8 4.9a.5.5 0 0 1 0 .9L2.7 13.3a.5.5 0 0 1-.7-.5z"
+    send: "M2.5 8h7m-7 0L2 3.2a.5.5 0 0 1 .7-.5l10.8 4.9a.5.5 0 0 1 0 .9L2.7 13.3a.5.5 0 0 1-.7-.5z",
+    clock: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 4.8V8l2.2 1.4",
+    flask: "M6.2 2h3.6M6.8 2v4.2L3 12.6a.9.9 0 0 0 .8 1.4h8.4a.9.9 0 0 0 .8-1.4L9.2 6.2V2M4.6 10h6.8",
+    users: "M6 7.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM1.8 13.2c.5-2.3 2.2-3.6 4.2-3.6s3.7 1.3 4.2 3.6M10.6 3a2.1 2.1 0 0 1 0 4M11.8 9.8c1.2.4 2.1 1.6 2.4 3.4",
+    branch: "M4.5 2.5v11M4.5 13.5M11.5 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4.5 13.5a2 2 0 1 0 0-.01M11.5 6.5c0 3-7 2.5-7 5"
   };
 
   var TACTIC_ORDER = ["Reconnaissance", "Resource Development", "Initial Access", "Execution", "Persistence",
@@ -96,6 +100,8 @@
     vendor: "Your saved queries for each platform next to the built-in ones: search, add, import, export and convert them.",
     intel: "New CVEs, exploited vulnerabilities, campaigns and news, ranked for your environment, each one a hunt plan away.",
     news: "Read security news and research, then build the hunt plan for what an article describes.",
+    schedule: "Saved hunts that run every night on your connected platform, and a morning summary of the new hits.",
+    simulate: "Prove a hunt catches its technique with Atomic Red Team tests, then see which techniques are validated.",
     docs: "How every feature works, with screenshots and keyboard shortcuts.",
     home: "Start here: pick what you want to do, or press Ctrl+K to find any feature by name."
   };
@@ -1479,6 +1485,8 @@
       bar.appendChild(copy);
       liveButtons(bar, card, version, technique);
       aiExplainButton(bar, card, version);
+      scheduleButton(bar, card, version, technique);
+      simulateButton(bar, card, version, technique);
       wrap.appendChild(bar);
       var pre = el("pre", "query");
       pre.tabIndex = 0;
@@ -8138,6 +8146,7 @@
     h.appendChild(el("span", "section-target", v ? v.label : ""));
     head.appendChild(h);
     if (ok.length) head.appendChild(copyAllButton(function () { return ok.map(function (c) { return c.query; }).join("\n\n"); }));
+    if (cards.length) enrichButton(head);
     if (cards.length && aiReady() && hasApi("ai_draft_rule")) {
       head.appendChild(button("button-ghost", "edit", "Draft rule with AI", function () {
         openAiDraft({ iocs: iocv.text || "" }, "Draft a rule from these indicators");
@@ -9255,7 +9264,8 @@
     var seg = el("div", "camp-seg cov-mode");
     seg.setAttribute("role", "radiogroup");
     seg.setAttribute("aria-label", "Coverage view");
-    [["matrix", "Matrix"], ["compare", "Compare platforms"]].concat(hasApi("gap_analyze") ? [["gaps", "Detection gaps"]] : []).forEach(function (m) {
+    [["matrix", "Matrix"], ["compare", "Compare platforms"]].concat(hasApi("gap_analyze") ? [["gaps", "Detection gaps"]] : [])
+      .concat(hasApi("coverage_history") ? [["history", "Over time"]] : []).forEach(function (m) {
       var b = el("button", "camp-seg-item", m[1]);
       b.type = "button";
       b.setAttribute("role", "radio");
@@ -9333,8 +9343,13 @@
     var v = currentVersion();
     var sum = covv.summary;
     sum.textContent = "";
-    covv.legend.hidden = covv.mode === "gaps";
+    covv.legend.hidden = covv.mode === "gaps" || covv.mode === "history";
     covv.gapLegend.hidden = covv.mode !== "gaps";
+    if (covv.mode === "history") {
+      covv.body.textContent = "";
+      renderCoverageHistory(covv.body, sum, v);
+      return;
+    }
     if (v && covv.mode === "gaps") renderGapSummary(sum, v);
     else if (v) {
       var st = covStats(v.id);
@@ -14193,6 +14208,11 @@
       groups.push({ key: "intel", icon: "target", title: "Threat intel feeds",
                     sub: "Daily CVEs, exploited vulnerabilities, campaigns and news: sources, keys, My environment", items: intel });
     }
+    var team = moreSettingsItems(item);
+    if (team.length) {
+      groups.push({ key: "team", icon: "users", title: "Team, Git and customer reports",
+                    sub: "Team sharing, detection-as-code, customer POC reports and IOC enrichment keys", items: team });
+    }
     var aiItems = aiSettingsItems(item);
     if (aiItems.length) {
       groups.push({ key: "ai", icon: "edit", title: "AI assistant (optional)",
@@ -14679,6 +14699,8 @@
     els.campaignsView = document.getElementById("campaigns-view");
     els.plansView = document.getElementById("plans-view");
     els.coverageView = document.getElementById("coverage-view");
+    els.scheduleView = document.getElementById("schedule-view");
+    els.simulateView = document.getElementById("simulate-view");
     els.docsZoom = document.getElementById("docs-zoom");
     els.content.tabIndex = -1;
     viewTabs().forEach(function (b, i, tabs) {
@@ -14865,12 +14887,1168 @@
     });
   }
 
+  /* ---------- Shared bits for the features below ---------- */
+
+  function mBadge(text, cls) { return el("span", "intel-badge" + (cls ? " " + cls : ""), text); }
+
+  function mSelect(options, value, label) {
+    var s = el("select", "input select");
+    options.forEach(function (o) {
+      var op = el("option", null, o[1]);
+      op.value = o[0];
+      s.appendChild(op);
+    });
+    s.value = value;
+    if (label) s.setAttribute("aria-label", label);
+    return s;
+  }
+
+  function mInput(value, placeholder, type) {
+    var i = el("input", "input");
+    i.type = type || "text";
+    i.value = value || "";
+    if (placeholder) i.placeholder = placeholder;
+    return i;
+  }
+
+  function mWhen(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function mTable(columns, rows, cls) {
+    var wrap = el("div", "live-table-wrap" + (cls ? " " + cls : ""));
+    wrap.tabIndex = 0;
+    var table = el("table", "live-table");
+    var tr = el("tr");
+    columns.forEach(function (c) { tr.appendChild(el("th", null, c)); });
+    var thead = el("thead");
+    thead.appendChild(tr);
+    table.appendChild(thead);
+    var tbody = el("tbody");
+    rows.forEach(function (r) {
+      var row = el("tr");
+      r.forEach(function (v) {
+        var td = el("td");
+        if (v && v.nodeType) td.appendChild(v); else td.textContent = v === null || v === undefined ? "" : String(v);
+        row.appendChild(td);
+      });
+      tbody.appendChild(row);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    return wrap;
+  }
+
+  function mSaved(res, what) {
+    if (res && res.cancelled) return;
+    showToast(what + " saved" + (res && res.path ? ": " + res.path : ""));
+  }
+
+  // Web pages of the services Artemis links to (VirusTotal, AbuseIPDB, Shodan, Atomic Red Team) open in the browser.
+  function mOpenLink(url) {
+    if (!hasApi("more_open_link")) { window.open(url, "_blank", "noopener"); return; }
+    Promise.resolve(state.api.more_open_link(url)).then(function (res) {
+      if (res && res.error) showToast("Couldn't open the link: " + res.error, true);
+    });
+  }
+
+  function mLink(label, url) {
+    var b = button("button-ghost", "chevron", label, function () { mOpenLink(url); });
+    b.title = url;
+    return b;
+  }
+
+  function supportedVersions() { return versions().filter(function (v) { return v.supported; }); }
+
+  /* ---------- Scheduled hunts: nightly runs and the morning summary ---------- */
+
+  var sch = { built: false, data: null, timer: 0, busy: {} };
+  var SCH_DAYS = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]];
+  var SCH_WINDOWS = [["1h", "Last hour"], ["24h", "Last 24 hours"], ["7d", "Last 7 days"], ["30d", "Last 30 days"]];
+
+  function buildScheduleView() {
+    var parts = toolLayout(els.scheduleView, { title: "Scheduled hunts",
+      sub: "Saved hunts run every night on your connected platform. Each morning you see only the hits that are new." });
+    sch.side = parts.side;
+    sch.body = parts.body;
+    sch.built = true;
+    if (!hasApi("schedule_list")) { desktopOnly(parts.body, "Scheduled hunts"); return; }
+    var acts = el("div", "tool-actions");
+    acts.appendChild(button("button-primary", "plus", "Schedule a hunt", function () { openScheduleEditor({}); }));
+    acts.appendChild(button("", "play", "Run due hunts now", function () { scheduleTick(true); }));
+    parts.side.appendChild(acts);
+    sch.sideInfo = el("div", "sch-side");
+    parts.side.appendChild(sch.sideInfo);
+    scheduleLoad();
+  }
+
+  function scheduleLoad() {
+    apiCall(function () { return state.api.schedule_list(); }, function (res) {
+      sch.data = res;
+      renderSchedule();
+    }, "Couldn't read the scheduled hunts");
+  }
+
+  function scheduleTick(manual) {
+    if (!hasApi("schedule_tick")) return;
+    Promise.resolve(state.api.schedule_tick()).then(function (res) {
+      if (!res || res.error) { if (manual) showToast("Couldn't run the hunts: " + ((res && res.error) || "no answer"), true); return; }
+      if (manual) {
+        showToast(res.started ? "Running " + plural(res.started, "due hunt") + " in the background"
+          : res.running ? "Scheduled hunts are running" : res.waiting && res.waiting.length
+            ? plural(res.waiting.length, "due hunt") + " wait for a connection: connect the platform first"
+            : "No hunt is due now");
+      }
+      if (res.running || res.started) {
+        clearTimeout(sch.poll);
+        sch.poll = setTimeout(function () { scheduleTick(false); }, 4000);
+      }
+      if (state.view === "schedule" && sch.built) scheduleLoad();
+      if (state.view === "home") renderHome();
+    }, function () {});
+  }
+
+  function scheduleStartTimer() {
+    if (sch.timer || !hasApi("schedule_tick")) return;
+    // Every minute while Artemis is open: due hunts whose platform is connected run in the background.
+    sch.timer = setInterval(function () { scheduleTick(false); }, 60000);
+    setTimeout(function () { scheduleTick(false); }, 5000);
+  }
+
+  function renderSchedule() {
+    var d = sch.data;
+    if (!d || !sch.body) return;
+    var side = sch.sideInfo;
+    side.textContent = "";
+    var s = d.summary || {};
+    var tiles = el("div", "sch-tiles");
+    [[s.new_hits || 0, "new hits"], [s.with_new || 0, "hunts with new hits"], [s.failed || 0, "failed"]].forEach(function (t) {
+      var b = el("div", "sch-tile" + (t[1] === "new hits" && t[0] ? " is-hot" : ""));
+      b.appendChild(el("span", "sch-tile-num", String(t[0])));
+      b.appendChild(el("span", "sch-tile-label", t[1]));
+      tiles.appendChild(b);
+    });
+    side.appendChild(el("h3", "sch-h", "Morning summary"));
+    side.appendChild(el("p", "tool-note", "Runs since " + mWhen(s.since) + " (" + plural(s.runs || 0, "run") + ")."));
+    side.appendChild(tiles);
+    var sa = el("div", "tool-actions");
+    sa.appendChild(button("button-ghost", "check", "Mark as read", function () {
+      apiCall(function () { return state.api.schedule_mark_read(); }, function () { scheduleLoad(); }, "Couldn't mark the summary as read");
+    }));
+    sa.appendChild(button("button-ghost", "download", "Summary (PDF)", function () {
+      apiCall(function () { return state.api.schedule_summary_export("pdf"); }, function (r) { mSaved(r, "Summary"); }, "Couldn't save the summary");
+    }));
+    sa.appendChild(button("button-ghost", "download", "Summary (Markdown)", function () {
+      apiCall(function () { return state.api.schedule_summary_export("md"); }, function (r) { mSaved(r, "Summary"); }, "Couldn't save the summary");
+    }));
+    side.appendChild(sa);
+    var how = el("details", "sch-how");
+    how.appendChild(el("summary", null, "Run them when Artemis is closed"));
+    how.appendChild(el("p", "tool-note", "While Artemis is open, due hunts run on their own (a hunt that was due while it was closed runs " +
+      "when you open it). To run them every night without the window, add a scheduled task. It connects with environment " +
+      "variables: " + (d.env || []).join(", ") + "."));
+    if (d.task && d.task.windows) how.appendChild(codeBox("Windows Task Scheduler", d.task.windows));
+    if (d.task && d.task.cron) how.appendChild(codeBox("Linux or macOS cron", d.task.cron));
+    side.appendChild(how);
+
+    var body = sch.body;
+    body.textContent = "";
+    if (d.running) body.appendChild(el("p", "tool-note is-warning", "Scheduled hunts are running now\u2026"));
+    var lines = s.lines || [];
+    var head = el("div", "cards-head");
+    head.appendChild(el("h2", "section-title", "New since you last looked"));
+    head.appendChild(el("span", "cards-sub", lines.length ? plural(lines.length, "hunt") + " ran" : "Nothing ran yet"));
+    body.appendChild(head);
+    if (lines.length) {
+      var ul = el("div", "sch-lines");
+      lines.forEach(function (x) {
+        var row = el("div", "sch-line" + (x.new ? " is-new" : x.status === "error" ? " is-failed" : ""));
+        var t = el("div", "sch-line-text");
+        t.appendChild(el("span", "sch-line-title", x.title));
+        var meta = (x.target_id && (findVersion(x.target_id) || {}).label || x.target_id) + " \u00b7 " + mWhen(x.started) +
+          (x.runs > 1 ? " \u00b7 " + plural(x.runs, "run") : "");
+        t.appendChild(el("span", "tool-note", meta));
+        if (x.status !== "ok") t.appendChild(el("span", "tool-note is-warning", (x.status === "error" ? "Failed: " : "Skipped: ") + (x.error || "")));
+        row.appendChild(t);
+        row.appendChild(mBadge(x.new ? plural(x.new, "new hit") : x.status === "ok" ? "no new hits" : x.status, x.new ? "is-crit" : ""));
+        var ref = x.new_file || x.file;
+        if (ref) row.appendChild(button("button-ghost", "chevron", "Open", function () { openScheduleRun(ref); }));
+        ul.appendChild(row);
+      });
+      body.appendChild(ul);
+    } else {
+      body.appendChild(el("p", "tool-note", "Each morning this lists every hunt that ran overnight, hunts with new hits first."));
+    }
+    var h2 = el("div", "cards-head");
+    h2.appendChild(el("h2", "section-title", "Your scheduled hunts"));
+    h2.appendChild(el("span", "cards-sub", "Schedule a hunt here, or with Schedule next to Copy on any query"));
+    body.appendChild(h2);
+    var hunts = d.hunts || [];
+    if (!hunts.length) {
+      body.appendChild(stateBox("No scheduled hunt yet", "Open a technique, then press Schedule next to Copy on a query, or press " +
+        "Schedule a hunt to paste your own. Runs are read-only: the same single search as Run."));
+      return;
+    }
+    var list = el("div", "sch-list");
+    hunts.forEach(function (h) {
+      var card = el("div", "sch-item" + (h.enabled ? "" : " is-paused"));
+      var top = el("div", "sch-item-top");
+      top.appendChild(el("span", "sch-item-title", h.title));
+      if (h.technique_id) top.appendChild(mBadge(h.technique_id));
+      top.appendChild(mBadge(h.connected ? "connected" : "not connected", h.connected ? "is-rule" : "is-high"));
+      if (!h.enabled) top.appendChild(mBadge("paused"));
+      card.appendChild(top);
+      var days = h.days && h.days.length === 7 ? "every day" : (h.days || []).map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(", ");
+      card.appendChild(el("p", "tool-note", h.label + " \u00b7 " + h.time + " " + days + " \u00b7 searches the " +
+        (SCH_WINDOWS.filter(function (w) { return w[0] === h.window; })[0] || ["", h.window])[1].toLowerCase() +
+        (h.next_run ? " \u00b7 next: " + h.next_run : "")));
+      if (h.last_run) {
+        card.appendChild(el("p", "tool-note" + (h.last_status === "error" ? " is-warning" : ""), "Last run " + mWhen(h.last_run) + ": " +
+          (h.last_status === "ok" ? plural(h.last_count || 0, "row") + ", " + (h.last_new || 0) + " new" : (h.last_error || h.last_status))));
+      }
+      var acts = el("div", "tool-actions");
+      var run = button("button-ghost", "play", sch.busy[h.id] ? "Running\u2026" : "Run now", function () {
+        sch.busy[h.id] = true;
+        renderSchedule();
+        Promise.resolve(state.api.schedule_run_now(h.id)).then(function (res) {
+          sch.busy[h.id] = false;
+          if (!res || res.error) {
+            showToast("Couldn't run it: " + ((res && res.error) || "no answer"), true);
+            if (res && res.need) openLive({ mode: "connections", returnFocus: els.scheduleView });
+            renderSchedule();
+            return;
+          }
+          showToast(res.run.status === "ok" ? plural(res.run.count, "row") + ", " + res.run.new + " new" : "Failed: " + res.run.error, res.run.status !== "ok");
+          scheduleLoad();
+        });
+      });
+      run.disabled = !!sch.busy[h.id];
+      acts.appendChild(run);
+      acts.appendChild(button("button-ghost", "edit", "Edit", function () { openScheduleEditor(h); }));
+      acts.appendChild(button("button-ghost", h.enabled ? "block" : "play", h.enabled ? "Pause" : "Resume", function () {
+        var copy = {};
+        Object.keys(h).forEach(function (k) { copy[k] = h[k]; });
+        copy.enabled = !h.enabled;
+        apiCall(function () { return state.api.schedule_save(copy); }, function () { scheduleLoad(); }, "Couldn't save the schedule");
+      }));
+      var cq = button("button-ghost", "copy", "Copy query", function () { copyWithFeedback(cq, h.query, "copy", "Copy query"); });
+      acts.appendChild(cq);
+      acts.appendChild(button("button-ghost", "trash", "Delete", function () {
+        if (!window.confirm("Delete the scheduled hunt \u201c" + h.title + "\u201d? Its past runs stay in the summary.")) return;
+        apiCall(function () { return state.api.schedule_delete(h.id); }, function () { scheduleLoad(); }, "Couldn't delete it");
+      }));
+      card.appendChild(acts);
+      list.appendChild(card);
+    });
+    body.appendChild(list);
+  }
+
+  function openScheduleEditor(h) {
+    if (!hasApi("schedule_save")) return;
+    var vs = supportedVersions();
+    var dt = { id: h.id || null, title: h.title || "", query: h.query || "", target_id: h.target_id || state.versionId || (vs[0] && vs[0].id),
+               window: h.window || "24h", time: h.time || "02:00", days: (h.days || SCH_DAYS.map(function (x) { return x[0]; })).slice(),
+               technique_id: h.technique_id || "", limit: h.limit || 500, enabled: h.enabled !== false, note: h.note || "" };
+    openToolWin({ kicker: "Scheduled hunts", title: dt.id ? "Edit scheduled hunt" : "Schedule a hunt", data: dt, render: function (body) {
+      var name = mInput(dt.title, "e.g. Encoded PowerShell on servers");
+      name.maxLength = 200;
+      name.addEventListener("input", function () { dt.title = name.value; });
+      body.appendChild(field("Name", name));
+      var plat = mSelect(vs.map(function (v) { return [v.id, v.label]; }), dt.target_id, "Platform");
+      plat.addEventListener("change", function () { dt.target_id = plat.value; });
+      body.appendChild(field("Platform", plat, "Runs on the connection for this platform (Run and export hunts on live platforms)."));
+      var q = el("textarea", "input sch-query");
+      q.value = dt.query;
+      q.spellcheck = false;
+      q.addEventListener("input", function () { dt.query = q.value; });
+      body.appendChild(field("Query", q));
+      var row = el("div", "sch-row");
+      var win = mSelect(SCH_WINDOWS, dt.window, "Search window");
+      win.addEventListener("change", function () { dt.window = win.value; });
+      row.appendChild(field("Search", win));
+      var at = mInput(dt.time, "02:00", "time");
+      at.addEventListener("input", function () { dt.time = at.value; });
+      row.appendChild(field("Time (your clock)", at));
+      var tid = mInput(dt.technique_id, "T1059.001");
+      tid.addEventListener("input", function () { dt.technique_id = tid.value; });
+      row.appendChild(field("Technique (optional)", tid));
+      body.appendChild(row);
+      var days = el("div", "sch-days");
+      days.setAttribute("role", "group");
+      days.setAttribute("aria-label", "Days");
+      SCH_DAYS.forEach(function (x) {
+        var lab = el("label", "cov-check");
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = dt.days.indexOf(x[0]) >= 0;
+        cb.addEventListener("change", function () {
+          dt.days = SCH_DAYS.map(function (y) { return y[0]; }).filter(function (k) { return k === x[0] ? cb.checked : dt.days.indexOf(k) >= 0; });
+        });
+        lab.appendChild(cb);
+        lab.appendChild(document.createTextNode(" " + x[1]));
+        days.appendChild(lab);
+      });
+      body.appendChild(days);
+      body.appendChild(el("p", "tool-note", "Read-only: one search with a row cap, like Run. A row the hunt has not returned before counts as new."));
+      var err = el("p", "tool-note is-warning");
+      err.hidden = true;
+      body.appendChild(err);
+      var acts = el("div", "tool-actions");
+      acts.appendChild(button("button-primary", "check", "Save schedule", function () {
+        Promise.resolve(state.api.schedule_save(dt)).then(function (res) {
+          if (!res || res.error) { err.hidden = false; err.textContent = (res && res.error) || "Couldn't save it"; return; }
+          closeToolWin();
+          showToast("Scheduled: " + res.hunt.title + " at " + res.hunt.time);
+          if (state.view === "schedule") scheduleLoad(); else setView("schedule");
+        });
+      }));
+      acts.appendChild(button("", "close", "Cancel", closeToolWin));
+      body.appendChild(acts);
+      setTimeout(function () { (dt.title ? q : name).focus(); }, 0);
+    } });
+  }
+
+  function openScheduleRun(ref) {
+    apiCall(function () { return state.api.schedule_run_get(ref); }, function (res) {
+      var run = res.run;
+      var newOnly = { on: !!(run.new_rows && run.new_rows.length) };
+      openToolWin({ kicker: "Scheduled hunt run", title: run.title, data: newOnly, render: function (body, dt) {
+        body.appendChild(el("p", "tool-note", ((findVersion(run.target_id) || {}).label || run.target_id) + " \u00b7 " + mWhen(run.started) +
+          " \u00b7 " + plural(run.count, "row") + ", " + run.new + " new" + (run.truncated ? " (row cap reached)" : "")));
+        if (run.status !== "ok") body.appendChild(el("p", "tool-note is-warning", "Failed: " + (run.error || run.status)));
+        body.appendChild(codeBox("Query", run.query));
+        var rows = run.rows || [];
+        if (rows.length) {
+          var lab = el("label", "cov-check");
+          var cb = el("input");
+          cb.type = "checkbox";
+          cb.checked = dt.on;
+          cb.addEventListener("change", function () { dt.on = cb.checked; renderToolWin(); });
+          lab.appendChild(cb);
+          lab.appendChild(document.createTextNode(" Show only the new rows"));
+          body.appendChild(lab);
+          var shown = dt.on ? (run.new_rows || []).map(function (i) { return rows[i]; }).filter(Boolean) : rows;
+          body.appendChild(mTable(run.columns || [], shown.map(function (r) { return r.map(String); })));
+        }
+        var acts = el("div", "tool-actions");
+        if (hasApi("schedule_to_case") && rows.length) {
+          acts.appendChild(button("button-primary", "briefcase", dt.on ? "Save new rows to a new case" : "Save all rows to a new case", function () {
+            apiCall(function () { return state.api.schedule_to_case(ref, null, dt.on); }, function (r) {
+              closeToolWin();
+              showToast("Saved to the case " + r.case.name);
+              setView("cases");
+              if (typeof caseRefresh === "function") caseRefresh(r.case.id);
+            }, "Couldn't save the rows to a case");
+          }));
+        }
+        acts.appendChild(button("", "close", "Close", closeToolWin));
+        body.appendChild(acts);
+      } });
+    }, "Couldn't open the run");
+  }
+
+  function scheduleButton(bar, card, version, technique) {
+    if (!hasApi("schedule_save") || !version || !card.query || !version.supported) return;
+    var b = button("button-ghost", "clock", "Schedule", function () {
+      openScheduleEditor({ title: ((technique && technique.id ? technique.id + " " : "") + card.title).slice(0, 200), query: card.query,
+                           target_id: version.id, technique_id: technique && technique.id ? technique.id : "" });
+    });
+    b.title = "Run this query every night on " + version.label + " and see new hits each morning";
+    b.setAttribute("aria-label", "Schedule query: " + card.title);
+    bar.appendChild(b);
+  }
+
+  EXTRA_VIEWS.schedule = {
+    key: "s",
+    main: function () { return els.scheduleView; },
+    show: function () { if (!sch.built) buildScheduleView(); else if (hasApi("schedule_list")) scheduleLoad(); }
+  };
+
+  /* ---------- Attack simulation: Atomic Red Team tests linked to hunts ---------- */
+
+  var atm = { built: false, tid: "", os: "", res: null, overview: null };
+  var ATM_RESULTS = [["caught", "Caught"], ["partial", "Partly caught"], ["missed", "Missed"]];
+
+  function buildSimulateView() {
+    var parts = toolLayout(els.simulateView, { title: "Attack simulation",
+      sub: "Prove a hunt catches its technique: run an Atomic Red Team test in a lab, then check the hunt over that time." });
+    atm.side = parts.side;
+    atm.body = parts.body;
+    atm.built = true;
+    if (!hasApi("atomic_tests")) { desktopOnly(parts.body, "Attack simulation"); return; }
+    var inp = mInput(atm.tid, "Technique ID, e.g. T1003.001");
+    inp.id = "atomic-technique";
+    inp.setAttribute("aria-label", "Technique ID");
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { atm.tid = inp.value; atomicLoad(); } });
+    atm.input = inp;
+    parts.side.appendChild(inp);
+    var os = mSelect([["", "Any operating system"], ["windows", "Windows"], ["linux", "Linux"], ["macos", "macOS"]], atm.os, "Test platform");
+    os.addEventListener("change", function () { atm.os = os.value; if (atm.tid) atomicLoad(); });
+    parts.side.appendChild(os);
+    var acts = el("div", "tool-actions");
+    acts.appendChild(button("button-primary", "flask", "Show tests", function () { atm.tid = inp.value; atomicLoad(); }));
+    if (state.techniqueId) {
+      acts.appendChild(button("", "target", state.techniqueId, function () { inp.value = state.techniqueId; atm.tid = state.techniqueId; atomicLoad(); }));
+    }
+    parts.side.appendChild(acts);
+    atm.overviewHost = el("div", "atm-overview");
+    parts.side.appendChild(atm.overviewHost);
+    atomicOverview();
+    if (atm.tid) atomicLoad(); else renderAtomic();
+  }
+
+  function atomicOverview() {
+    if (!hasApi("atomic_overview")) return;
+    apiCall(function () { return state.api.atomic_overview(state.versionId); }, function (res) {
+      atm.overview = res;
+      var host = atm.overviewHost;
+      host.textContent = "";
+      host.appendChild(el("h3", "sch-h", "Checked on " + ((currentVersion() || {}).label || "this platform")));
+      var tiles = el("div", "sch-tiles");
+      [[res.caught, "caught"], [res.missed, "missed"], [res.rows.length, "techniques checked"]].forEach(function (t) {
+        var b = el("div", "sch-tile");
+        b.appendChild(el("span", "sch-tile-num", String(t[0])));
+        b.appendChild(el("span", "sch-tile-label", t[1]));
+        tiles.appendChild(b);
+      });
+      host.appendChild(tiles);
+      var ul = el("ul", "atm-checked");
+      res.rows.slice(0, 40).forEach(function (r) {
+        var li = el("li");
+        var b = el("button", "atm-checked-item", r.technique_id + " " + r.name);
+        b.type = "button";
+        b.addEventListener("click", function () { atm.tid = r.technique_id; atm.input.value = r.technique_id; atomicLoad(); });
+        li.appendChild(b);
+        li.appendChild(mBadge(r.result, r.result === "caught" ? "is-rule" : r.result === "missed" ? "is-crit" : "is-high"));
+        ul.appendChild(li);
+      });
+      host.appendChild(ul);
+      var ix = res.index || {};
+      host.appendChild(el("p", "tool-note", "Atomic Red Team index: " + plural(ix.techniques || 0, "technique") + ", " + plural(ix.tests || 0, "test") +
+        (ix.built ? ", built " + mWhen(ix.built) : "") + (ix.updated_copy ? " (updated copy)" : " (shipped with Artemis)") + "."));
+      var up = button("button-ghost", "retry", "Update the test index from GitHub", function () {
+        up.disabled = true;
+        apiCall(function () { return state.api.atomic_update(); }, function (r) {
+          showToast("Atomic index updated: " + plural(r.techniques, "technique") + ", " + plural(r.tests, "test"));
+          atomicOverview();
+          if (atm.tid) atomicLoad();
+        }, "Couldn't update the index");
+      });
+      host.appendChild(up);
+      host.appendChild(el("p", "tool-note", "Atomic Red Team by Red Canary, MIT licence."));
+    }, "Couldn't read the checks");
+  }
+
+  function atomicLoad() {
+    var tid = (atm.tid || "").trim().toUpperCase();
+    atm.tid = tid;
+    if (!tid) { atm.res = null; renderAtomic(); return; }
+    var vid = state.versionId;
+    Promise.resolve(state.api.atomic_tests(tid, vid, atm.os || null)).then(function (res) {
+      if (!res || res.error) { atm.res = { error: (res && res.error) || "no answer" }; renderAtomic(); return; }
+      res.versionId = vid;
+      atm.res = res;
+      renderAtomic();
+    });
+  }
+
+  function renderAtomic() {
+    var body = atm.body;
+    if (!body) return;
+    body.textContent = "";
+    var res = atm.res;
+    var v = currentVersion();
+    if (!res) {
+      body.appendChild(stateBox("Pick a technique", "Type an ATT&CK technique ID, or press Simulate on a technique in Techniques. " +
+        "Artemis lists the Atomic Red Team tests for it and the hunts it has for " + (v ? v.label : "your platform") +
+        ". Artemis never runs a test itself: you run it in a lab, then check the hunt here."));
+      return;
+    }
+    if (res.error) { body.appendChild(stateBox("No tests to show", res.error, true)); return; }
+    if (res.versionId !== state.versionId) { atomicLoad(); return; }
+    var head = el("div", "cards-head");
+    var h = el("h2", "section-title");
+    h.appendChild(document.createTextNode(res.technique_id + " " + res.name));
+    head.appendChild(h);
+    head.appendChild(el("span", "cards-sub", plural(res.count, "Atomic test") + " \u00b7 " + plural(res.cards.length, "hunt") + " on " + (v ? v.label : "")));
+    body.appendChild(head);
+    var steps = el("ol", "atm-steps");
+    ["Pick a test below and run it on a lab machine your " + (v ? v.label : "platform") + " collects from (Invoke-AtomicTest commands shown).",
+     "Note when you ran it, then press Check my hunt on the test.",
+     "Artemis runs the hunt over the time since the test (read-only), or you record the result yourself. Caught techniques count as validated in Coverage and reports."]
+      .forEach(function (t) { steps.appendChild(el("li", null, t)); });
+    body.appendChild(steps);
+    if (!res.cards.length) body.appendChild(el("p", "tool-note is-warning", "No hunt query for this technique on " + (v ? v.label : "this platform") +
+      " yet: switch platform, or add your own hunt first."));
+    if (res.checks && res.checks.length) {
+      body.appendChild(el("h3", "sch-h", "Checks so far"));
+      body.appendChild(mTable(["When", "Test", "Platform", "Result", "Hits", "How", ""], res.checks.map(function (c) {
+        var del = button("button-ghost", "trash", "Delete", function () {
+          apiCall(function () { return state.api.atomic_delete(c.id); }, function () { atomicLoad(); atomicOverview(); }, "Couldn't delete the check");
+        });
+        return [mWhen(c.checked_at), c.test_name || "", (findVersion(c.target_id) || {}).label || c.target_id || "",
+                mBadge(c.result, c.result === "caught" ? "is-rule" : c.result === "missed" ? "is-crit" : "is-high"),
+                c.hits === null || c.hits === undefined ? "" : c.hits, c.mode === "live" ? "Ran the hunt" : "Recorded", del];
+      })));
+    }
+    if (!res.groups.length) {
+      body.appendChild(stateBox("No Atomic test for this technique", res.parent_has_tests ? "Its parent technique has tests: try " + res.technique_id.split(".")[0] + "." :
+        "Atomic Red Team has no test for it" + (atm.os ? " on that operating system" : "") + " yet."));
+      return;
+    }
+    res.groups.forEach(function (g) {
+      if (res.groups.length > 1) body.appendChild(el("h3", "sch-h", g.technique_id + " " + g.name));
+      g.tests.forEach(function (t) {
+        var card = el("div", "atm-test");
+        var top = el("div", "sch-item-top");
+        top.appendChild(el("span", "sch-item-title", "#" + t.n + " " + t.name));
+        t.platform_labels.forEach(function (p) { top.appendChild(mBadge(p)); });
+        if (t.elevation) top.appendChild(mBadge("admin", "is-high"));
+        card.appendChild(top);
+        if (t.description) card.appendChild(el("p", "tool-note", t.description));
+        var det = el("details", "atm-cmds");
+        det.appendChild(el("summary", null, "Commands"));
+        det.appendChild(codeBox("Invoke-AtomicTest", [t.invoke.prereqs, t.invoke.run, t.invoke.cleanup].join("\n")));
+        if (t.command) det.appendChild(codeBox((t.executor || "command") + " (what the test runs)", t.command));
+        if (t.cleanup) det.appendChild(codeBox("Cleanup", t.cleanup));
+        card.appendChild(det);
+        var acts = el("div", "tool-actions");
+        var chk = button("button-primary", "flask", "Check my hunt", function () { openAtomicCheck(res, t, chk); });
+        chk.disabled = !res.cards.length;
+        acts.appendChild(chk);
+        acts.appendChild(mLink("Test details", t.source));
+        card.appendChild(acts);
+        body.appendChild(card);
+      });
+    });
+  }
+
+  function localInputValue(d) {
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
+  function openAtomicCheck(res, test, from) {
+    var v = currentVersion();
+    var dt = { card: 0, ran: localInputValue(new Date(Date.now() - 15 * 60000)), result: "caught", note: "", out: null, busy: false };
+    openToolWin({ kicker: "Attack simulation", title: "Check a hunt against \u201c" + test.name + "\u201d", returnFocus: from, data: dt, render: function (body) {
+      var pick = mSelect(res.cards.map(function (c, i) { return [String(i), c.title]; }), String(dt.card), "Hunt");
+      pick.addEventListener("change", function () { dt.card = +pick.value; renderToolWin(); });
+      body.appendChild(field("Hunt on " + (v ? v.label : ""), pick));
+      var card = res.cards[dt.card];
+      if (card) body.appendChild(codeBox(langOf(v), card.query));
+      var ran = mInput(dt.ran, "", "datetime-local");
+      ran.addEventListener("input", function () { dt.ran = ran.value; });
+      body.appendChild(field("When did the test run? (your clock)", ran, "The hunt searches from about then until now."));
+      function entry(mode) {
+        var when = new Date(dt.ran);
+        return { mode: mode, technique_id: test.technique_id || res.technique_id, target_id: v && v.id, hunt_title: card && card.title,
+                 query: card && card.query, test_guid: test.guid, test_name: test.name,
+                 ran_at: isNaN(when.getTime()) ? null : when.toISOString().slice(0, 19) + "Z", result: dt.result, note: dt.note };
+      }
+      var acts = el("div", "tool-actions");
+      var live = button("button-primary", "play", dt.busy ? "Running the hunt\u2026" : "Run the hunt now and record the result", function () {
+        dt.busy = true;
+        renderToolWin();
+        Promise.resolve(state.api.atomic_check(entry("live"))).then(function (r) {
+          dt.busy = false;
+          if (!r || r.error) {
+            dt.out = { error: (r && r.error) || "no answer", need: r && r.need };
+          } else dt.out = r;
+          renderToolWin();
+          if (r && !r.error) { atomicLoad(); atomicOverview(); }
+        });
+      });
+      live.disabled = dt.busy || !card;
+      acts.appendChild(live);
+      body.appendChild(acts);
+      if (dt.out && dt.out.error) {
+        body.appendChild(el("p", "tool-note is-warning", dt.out.error));
+        if (dt.out.need) body.appendChild(button("", "plug", "Connect a platform", function () { closeToolWin(); openLive({ mode: "connections" }); }));
+      } else if (dt.out && dt.out.check) {
+        var ok = dt.out.check.result === "caught";
+        body.appendChild(el("p", "atm-verdict " + (ok ? "is-caught" : "is-missed"), ok ? "Caught: the hunt found " + plural(dt.out.check.hits || 0, "row") + " since the test ran."
+          : "Missed: the hunt found nothing since the test ran. Check the data source is collected, or tune the hunt."));
+        if (dt.out.run && dt.out.run.rows && dt.out.run.rows.length) {
+          body.appendChild(mTable(dt.out.run.columns || [], dt.out.run.rows.slice(0, 20).map(function (r) { return r.map(String); })));
+        }
+      }
+      var man = el("details", "atm-manual");
+      man.appendChild(el("summary", null, "Or record the result yourself (no connection needed)"));
+      var resSel = mSelect(ATM_RESULTS, dt.result, "Result");
+      resSel.addEventListener("change", function () { dt.result = resSel.value; });
+      man.appendChild(field("Result", resSel));
+      var note = mInput(dt.note, "What you saw, e.g. 3 events from LAB-WS01");
+      note.addEventListener("input", function () { dt.note = note.value; });
+      man.appendChild(field("Note", note));
+      man.appendChild(button("", "check", "Record result", function () {
+        apiCall(function () { return state.api.atomic_check(entry("manual")); }, function () {
+          closeToolWin();
+          showToast("Check recorded");
+          atomicLoad();
+          atomicOverview();
+        }, "Couldn't record the check");
+      }));
+      body.appendChild(man);
+    } });
+  }
+
+  function simulateButton(bar, card, version, technique) {
+    if (!hasApi("atomic_tests") || !technique || !technique.id || card.source === "ioc" || !card.query) return;
+    var b = button("button-ghost", "flask", "Simulate", function () { openSimulate(technique.id); });
+    b.title = "Atomic Red Team tests for " + technique.id + ": prove this hunt catches the technique";
+    b.setAttribute("aria-label", "Simulate the attack: " + card.title);
+    bar.appendChild(b);
+  }
+
+  function openSimulate(tid) {
+    atm.tid = tid;
+    if (atm.input) atm.input.value = tid;
+    setView("simulate");
+    if (atm.built && hasApi("atomic_tests")) atomicLoad();
+  }
+
+  EXTRA_VIEWS.simulate = {
+    key: "x",
+    main: function () { return els.simulateView; },
+    show: function () { if (!atm.built) buildSimulateView(); else if (hasApi("atomic_overview")) atomicOverview(); },
+    onVersion: function () { if (!atm.built || !hasApi("atomic_tests")) return; atomicOverview(); if (atm.tid) atomicLoad(); }
+  };
+
+  /* ---------- Coverage over time (the Coverage tab's "Over time" mode) ---------- */
+
+  var cot = { res: null, seq: 0, versionId: null };
+
+  function renderCoverageHistory(body, side, v) {
+    if (!v) return;
+    side.appendChild(el("p", "tool-note", "Artemis keeps one coverage snapshot a month (the latest of the month wins), so you can show progress over time."));
+    var acts = el("div", "tool-actions");
+    acts.appendChild(button("button-ghost", "retry", "Take today's snapshot", function () {
+      apiCall(function () { return state.api.coverage_snapshot(); }, function (r) { showToast("Snapshot saved for " + r.month); cot.res = null; renderCoverage(); },
+        "Couldn't take the snapshot");
+    }));
+    side.appendChild(acts);
+    var head = el("div", "cards-head");
+    var h = el("h2", "section-title");
+    h.appendChild(document.createTextNode("Coverage over time for "));
+    h.appendChild(el("span", "section-target", v.label));
+    head.appendChild(h);
+    var ra = el("div", "tool-actions");
+    [["pdf", "Report (PDF)"], ["md", "Report (Markdown)"], ["csv", "Numbers (CSV)"]].forEach(function (f) {
+      ra.appendChild(button("button-ghost", "download", f[1], function () {
+        apiCall(function () { return state.api.coverage_report(v.id, f[0]); }, function (r) { mSaved(r, "Coverage report"); }, "Couldn't save the report");
+      }));
+    });
+    head.appendChild(ra);
+    body.appendChild(head);
+    var host = el("div", "cot-host");
+    body.appendChild(host);
+    if (cot.res && cot.versionId === v.id) { drawCoverageHistory(host, cot.res); return; }
+    host.appendChild(el("p", "tool-note", "Loading\u2026"));
+    var seq = ++cot.seq;
+    Promise.resolve(state.api.coverage_history(v.id, true)).then(function (res) {
+      if (seq !== cot.seq) return;
+      if (!res || res.error) { host.textContent = ""; host.appendChild(stateBox("Couldn't read the history", (res && res.error) || "", true)); return; }
+      cot.res = res;
+      cot.versionId = v.id;
+      host.textContent = "";
+      drawCoverageHistory(host, res);
+    });
+  }
+
+  function drawCoverageHistory(host, res) {
+    var ms = res.months || [];
+    if (!ms.length) { host.appendChild(stateBox("No snapshot yet", "Press Take today's snapshot. Artemis then adds one each month you open it.")); return; }
+    var first = ms[0], last = ms[ms.length - 1];
+    var tiles = el("div", "sch-tiles cot-tiles");
+    [[last.covered, "techniques you can hunt"], [(last.covered - first.covered >= 0 ? "+" : "") + (last.covered - first.covered), "since " + first.month],
+     [last.validated, "proven by attack simulation"], [Math.round(100 * last.covered / Math.max(res.catalog_size, 1)) + " %", "of ATT&CK"]].forEach(function (t) {
+      var b = el("div", "sch-tile");
+      b.appendChild(el("span", "sch-tile-num", String(t[0])));
+      b.appendChild(el("span", "sch-tile-label", t[1]));
+      tiles.appendChild(b);
+    });
+    host.appendChild(tiles);
+    var wrap = el("div", "cot-wrap");
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-label", "Coverage by tactic and month");
+    var table = el("table", "cot-table");
+    var tr = el("tr");
+    tr.appendChild(el("th", null, "Tactic"));
+    ms.forEach(function (m) { tr.appendChild(el("th", null, m.month)); });
+    var thead = el("thead");
+    thead.appendChild(tr);
+    table.appendChild(thead);
+    var tbody = el("tbody");
+    res.tactics.forEach(function (tac) {
+      var row = el("tr");
+      row.appendChild(el("th", "cot-tactic", tac));
+      var total = res.tactic_totals[tac] || 0;
+      ms.forEach(function (m) {
+        var n = m.by_tactic[tac] || 0;
+        var pct = total ? n / total : 0;
+        var lvl = !n ? 0 : pct < 0.15 ? 1 : pct < 0.35 ? 2 : pct < 0.6 ? 3 : 4;
+        var td = el("td", "cot-cell cov-l" + lvl, Math.round(100 * pct) + "%");
+        td.title = tac + ", " + m.month + ": " + n + " of " + total;
+        row.appendChild(td);
+      });
+      tbody.appendChild(row);
+    });
+    [["Techniques", "covered"], ["Proven (caught)", "validated"], ["In your rule library", "library"]].forEach(function (r) {
+      var row = el("tr", "cot-total");
+      row.appendChild(el("th", "cot-tactic", r[0]));
+      ms.forEach(function (m) { row.appendChild(el("td", null, String(m[r[1]]))); });
+      tbody.appendChild(row);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    host.appendChild(wrap);
+    if (last.new && last.new.length) {
+      host.appendChild(el("h3", "sch-h", "New in " + last.month));
+      host.appendChild(el("p", "tool-note mono", last.new.slice(0, 60).join("  ") + (last.new.length > 60 ? "  and " + (last.new.length - 60) + " more" : "")));
+    }
+    if (last.lost && last.lost.length) host.appendChild(el("p", "tool-note is-warning", "No longer huntable in " + last.month + ": " + last.lost.join(", ")));
+  }
+
+  /* ---------- Team sharing (shared folder or Git) ---------- */
+
+  function openTeam() {
+    if (!hasApi("team_info")) return;
+    var dt = { info: null, busy: false, folder: "", name: "", mode: "folder", kinds: null, resolve: {}, out: null };
+    function load() {
+      apiCall(function () { return state.api.team_info(); }, function (res) {
+        dt.info = res;
+        var c = res.config || {};
+        dt.folder = c.folder || dt.folder;
+        dt.name = c.name || dt.name;
+        dt.mode = c.mode || dt.mode;
+        dt.kinds = (c.kinds && c.kinds.length ? c.kinds : res.kinds.map(function (k) { return k.id; })).slice();
+        renderToolWin();
+      }, "Couldn't read the team settings");
+    }
+    openToolWin({ kicker: "Team sharing", title: "Share cases and rules with your team", data: dt, render: function (body) {
+      if (!dt.info) { body.appendChild(el("p", "tool-note", "Loading\u2026")); return; }
+      var c = dt.info.config || {};
+      if (!c.folder) {
+        body.appendChild(el("p", "tool-note", "Pick a folder every analyst can reach (a network share, a synced drive, or a Git working copy). " +
+          "Sync publishes your changes and pulls your teammates'. Every change is written to HISTORY.jsonl in that folder."));
+        var row = el("div", "m-inline");
+        var f = mInput(dt.folder, "Shared folder path");
+        f.addEventListener("input", function () { dt.folder = f.value; });
+        row.appendChild(f);
+        row.appendChild(button("", "folder", "Choose\u2026", function () {
+          apiCall(function () { return state.api.team_choose_folder(); }, function (r) { if (r.folder) { dt.folder = r.folder; renderToolWin(); } }, "Couldn't open the folder picker");
+        }));
+        body.appendChild(field("Shared folder", row));
+        var nm = mInput(dt.name, "Your name, shown in the history");
+        nm.addEventListener("input", function () { dt.name = nm.value; });
+        body.appendChild(field("Your name", nm));
+        var md = mSelect([["folder", "Shared folder"], ["git", "Git working copy (pull, commit; push when you press it)"]], dt.mode, "Mode");
+        md.addEventListener("change", function () { dt.mode = md.value; });
+        body.appendChild(field("Mode", md));
+        var kinds = el("div", "sch-days");
+        dt.info.kinds.forEach(function (k) {
+          var lab = el("label", "cov-check");
+          var cb = el("input");
+          cb.type = "checkbox";
+          cb.checked = dt.kinds.indexOf(k.id) >= 0;
+          cb.addEventListener("change", function () {
+            dt.kinds = dt.info.kinds.map(function (x) { return x.id; }).filter(function (id) { return id === k.id ? cb.checked : dt.kinds.indexOf(id) >= 0; });
+          });
+          lab.appendChild(cb);
+          lab.appendChild(document.createTextNode(" " + k.label));
+          kinds.appendChild(lab);
+        });
+        body.appendChild(field("Share", kinds));
+        body.appendChild(button("button-primary", "users", "Join the team folder", function () {
+          apiCall(function () { return state.api.team_setup(dt.folder, dt.name, dt.mode, dt.kinds); }, function (r) { dt.info = r; renderToolWin(); },
+            "Couldn't set up team sharing");
+        }));
+        return;
+      }
+      body.appendChild(el("p", "tool-note", (c.mode === "git" ? "Git working copy: " : "Shared folder: ") + c.folder + " \u00b7 you are " + c.name +
+        (c.last_sync ? " \u00b7 last sync " + mWhen(c.last_sync) : " \u00b7 not synced yet")));
+      if (dt.info.plan_error) body.appendChild(el("p", "tool-note is-warning", dt.info.plan_error));
+      var p = dt.info.plan;
+      if (p) {
+        var tiles = el("div", "sch-tiles");
+        [[p.publish.length, "to publish"], [p.pull.length, "to pull"], [p.conflicts.length, "changed on both sides"], [p.same, "in sync"]].forEach(function (t) {
+          var b = el("div", "sch-tile" + (t[1] === "changed on both sides" && t[0] ? " is-hot" : ""));
+          b.appendChild(el("span", "sch-tile-num", String(t[0])));
+          b.appendChild(el("span", "sch-tile-label", t[1]));
+          tiles.appendChild(b);
+        });
+        body.appendChild(tiles);
+        if (p.conflicts.length) {
+          body.appendChild(el("h3", "sch-h", "Changed by you and by a teammate: pick which copy wins"));
+          p.conflicts.forEach(function (it) {
+            var key = it.kind + "/" + it.file;
+            var row = el("div", "sch-line");
+            row.appendChild(el("span", "sch-line-title", it.kind_label + ": " + it.title));
+            var s = mSelect([["", "Decide later"], ["mine", "Keep mine"], ["theirs", "Take theirs"]], dt.resolve[key] || "", "Which copy wins");
+            s.addEventListener("change", function () { if (s.value) dt.resolve[key] = s.value; else delete dt.resolve[key]; });
+            row.appendChild(s);
+            body.appendChild(row);
+          });
+        }
+        var lists = [["Will publish", p.publish], ["Will pull", p.pull]];
+        lists.forEach(function (l) {
+          if (!l[1].length) return;
+          var d = el("details", "sch-how");
+          d.appendChild(el("summary", null, l[0] + " (" + l[1].length + ")"));
+          var ul = el("ul", "atm-checked");
+          l[1].slice(0, 200).forEach(function (it) { ul.appendChild(el("li", null, it.kind_label + ": " + it.title)); });
+          d.appendChild(ul);
+          body.appendChild(d);
+        });
+      }
+      var acts = el("div", "tool-actions");
+      acts.appendChild(button("button-primary", "retry", dt.busy ? "Syncing\u2026" : "Sync now", function () {
+        dt.busy = true;
+        renderToolWin();
+        Promise.resolve(state.api.team_sync(dt.resolve)).then(function (r) {
+          dt.busy = false;
+          if (!r || r.error) { showToast("Couldn't sync: " + ((r && r.error) || "no answer"), true); renderToolWin(); return; }
+          if (r.payload) setPayload(r.payload);
+          dt.resolve = {};
+          dt.info = r.info;
+          showToast("Published " + r.published.length + ", pulled " + r.pulled.length + (r.conflicts.length ? ", " + r.conflicts.length + " left to decide" : ""));
+          renderToolWin();
+        });
+      }));
+      if (c.mode === "git") {
+        acts.appendChild(button("", "send", "Push to the remote", function () {
+          apiCall(function () { return state.api.team_push(); }, function (r) { showToast(r.step && r.step.ok ? "Pushed" : "Push failed: " + (r.step && r.step.output), !(r.step && r.step.ok)); },
+            "Couldn't push");
+        }));
+      }
+      acts.appendChild(button("button-ghost", "close", "Leave team sharing", function () {
+        if (!window.confirm("Stop syncing with this folder? Nothing is deleted, here or in the folder.")) return;
+        apiCall(function () { return state.api.team_leave(); }, function (r) { dt.info = r; renderToolWin(); }, "Couldn't leave");
+      }));
+      body.appendChild(acts);
+      var hist = dt.info.history || [];
+      body.appendChild(el("h3", "sch-h", "Change history"));
+      if (!hist.length) body.appendChild(el("p", "tool-note", "No change yet."));
+      else body.appendChild(mTable(["When", "Who", "What", "Item"], hist.slice(0, 100).map(function (e) {
+        return [mWhen(e.at), e.who || "", e.action + " " + (e.kind_label || e.kind), e.title || e.file];
+      })));
+      if (dt.info.git_log && dt.info.git_log.length) {
+        body.appendChild(el("h3", "sch-h", "Git commits"));
+        body.appendChild(mTable(["Commit", "Who", "When", "Message"], dt.info.git_log.map(function (g) { return [g.commit, g.who, mWhen(g.at), g.message]; })));
+      }
+      if (dt.info.git_error) body.appendChild(el("p", "tool-note is-warning", dt.info.git_error));
+    } });
+    load();
+  }
+
+  /* ---------- Detection-as-code: export rules to a Git repository with tests and CI ---------- */
+
+  function openDac() {
+    if (!hasApi("dac_export")) return;
+    var dt = { src: null, folder: "", library: true, sigma: true, hunts: {}, author: "", out: null, busy: false, message: "Update detections from Artemis" };
+    openToolWin({ kicker: "Detection-as-code", title: "Export detections to a Git repository", data: dt, render: function (body) {
+      if (!dt.src) { body.appendChild(el("p", "tool-note", "Loading\u2026")); return; }
+      body.appendChild(el("p", "tool-note", "Writes one YAML file per detection (detections/<platform>/), your Sigma rules, a test script " +
+        "(tests/check_detections.py) and CI pipelines for GitHub Actions and GitLab, so every change is checked before it is deployed."));
+      var row = el("div", "m-inline");
+      var f = mInput(dt.folder, "Repository folder (a Git working copy, or any folder)");
+      f.addEventListener("input", function () { dt.folder = f.value; });
+      row.appendChild(f);
+      row.appendChild(button("", "folder", "Choose\u2026", function () {
+        apiCall(function () { return state.api.dac_choose_folder(); }, function (r) { if (r.folder) { dt.folder = r.folder; renderToolWin(); } }, "Couldn't open the folder picker");
+      }));
+      body.appendChild(field("Folder", row));
+      function check(label, on, set) {
+        var lab = el("label", "cov-check");
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = on;
+        cb.addEventListener("change", function () { set(cb.checked); });
+        lab.appendChild(cb);
+        lab.appendChild(document.createTextNode(" " + label));
+        return lab;
+      }
+      var n = dt.src.library.reduce(function (a, x) { return a + x.count; }, 0);
+      var what = el("div", "dac-what");
+      what.appendChild(check("Rule library (" + plural(n, "rule") + ")", dt.library, function (x) { dt.library = x; }));
+      what.appendChild(check("My Sigma rules (" + dt.src.sigma + ")", dt.sigma, function (x) { dt.sigma = x; }));
+      body.appendChild(field("Export", what));
+      if (dt.src.hunt_files) {
+        var hs = el("div", "sch-days");
+        dt.src.targets.forEach(function (t) {
+          hs.appendChild(check(t.label, !!dt.hunts[t.id], function (x) { if (x) dt.hunts[t.id] = 1; else delete dt.hunts[t.id]; }));
+        });
+        body.appendChild(field("My hunts, written for", hs, plural(dt.src.hunt_files, "hunt file") + ": pick the platforms to write them for."));
+      }
+      var au = mInput(dt.author, "Author (optional)");
+      au.addEventListener("input", function () { dt.author = au.value; });
+      body.appendChild(field("Author", au));
+      var acts = el("div", "tool-actions");
+      acts.appendChild(button("button-primary", "branch", dt.busy ? "Exporting\u2026" : "Export and check", function () {
+        dt.busy = true;
+        renderToolWin();
+        Promise.resolve(state.api.dac_export(dt.folder, { library: dt.library, sigma: dt.sigma, hunt_targets: Object.keys(dt.hunts), author: dt.author }))
+          .then(function (r) { dt.busy = false; dt.out = r || { error: "no answer" }; renderToolWin(); });
+      }));
+      body.appendChild(acts);
+      var o = dt.out;
+      if (o && o.error) body.appendChild(el("p", "tool-note is-warning", o.error));
+      else if (o) {
+        body.appendChild(el("p", "tool-note", plural(o.detections, "detection") + " and " + plural(o.sigma, "Sigma rule") + " in " + o.folder + ": " +
+          o.written.length + " written, " + o.unchanged + " unchanged."));
+        if (o.problems && o.problems.length) {
+          body.appendChild(el("p", "tool-note is-warning", "The checks found " + plural(o.problems.length, "problem") + ":"));
+          var ul = el("ul", "atm-checked");
+          o.problems.slice(0, 50).forEach(function (p) { ul.appendChild(el("li", "mono", p)); });
+          body.appendChild(ul);
+        } else body.appendChild(el("p", "atm-verdict is-caught", "All checks pass (the same checks the CI pipeline runs)."));
+        if (o.stale && o.stale.length) body.appendChild(el("p", "tool-note is-warning", plural(o.stale.length, "file") + " from an earlier export no longer match a rule: " +
+          o.stale.slice(0, 10).join(", ") + ". Delete them in the repository if the rules are gone."));
+        if (o.git) {
+          var msg = mInput(dt.message, "Commit message");
+          msg.addEventListener("input", function () { dt.message = msg.value; });
+          body.appendChild(field("Commit message", msg));
+          var ga = el("div", "tool-actions");
+          ga.appendChild(button("", "check", "Commit", function () {
+            apiCall(function () { return state.api.dac_commit(o.folder, dt.message, dt.author); }, function (r) {
+              showToast(r.committed ? "Committed" : r.nothing ? "Nothing to commit" : "Commit failed", !r.committed && !r.nothing);
+            }, "Couldn't commit");
+          }));
+          ga.appendChild(button("", "send", "Push", function () {
+            if (!window.confirm("Push the commits to the repository's remote? Your CI pipeline runs on them.")) return;
+            apiCall(function () { return state.api.dac_push(o.folder); }, function (r) { showToast(r.ok ? "Pushed" : "Push failed: " + r.output, !r.ok); }, "Couldn't push");
+          }));
+          body.appendChild(ga);
+        } else body.appendChild(el("p", "tool-note", "This folder is not a Git working copy: commit it with your own Git tool, or clone your repository there first."));
+      }
+    } });
+    apiCall(function () { return state.api.dac_sources(); }, function (r) {
+      if (!tw) return;
+      tw.data.src = r;
+      tw.data.folder = tw.data.folder || r.folder || "";
+      renderToolWin();
+    }, "Couldn't read what can be exported");
+  }
+
+  /* ---------- Customer POC report ---------- */
+
+  function openPoc() {
+    if (!hasApi("poc_report")) return;
+    var dt = { info: null, customer: "", target_id: state.versionId, sectors: [], countries: [], neutral: true, preview: null, busy: false };
+    openToolWin({ kicker: "Customer POC", title: "Build a demo report for a customer", data: dt, render: function (body) {
+      if (!dt.info) { body.appendChild(el("p", "tool-note", "Loading\u2026")); return; }
+      body.appendChild(el("p", "tool-note", "One report from the customer's platform (or their mapped SIEM fields), their sector and country: what " +
+        "they can hunt today, the gaps, the threat actors that target them and the hunts to run first, with queries."));
+      var nm = mInput(dt.customer, "Customer name");
+      nm.maxLength = 80;
+      nm.addEventListener("input", function () { dt.customer = nm.value; });
+      body.appendChild(field("Customer", nm));
+      var plat = mSelect(dt.info.targets.map(function (t) { return [t.id, t.label + (t.environment ? " (mapped environment)" : "")]; }), dt.target_id, "Platform");
+      plat.addEventListener("change", function () { dt.target_id = plat.value; });
+      body.appendChild(field("Their platform", plat, "A mapped SIEM environment counts only what their SIEM collects."));
+      var sec = el("select", "input select poc-multi");
+      sec.multiple = true;
+      sec.size = 5;
+      dt.info.catalog.sectors.forEach(function (s) { var o = el("option", null, s.label); o.value = s.id; o.selected = dt.sectors.indexOf(s.id) >= 0; sec.appendChild(o); });
+      sec.addEventListener("change", function () { dt.sectors = Array.prototype.filter.call(sec.options, function (o) { return o.selected; }).map(function (o) { return o.value; }); });
+      body.appendChild(field("Sector (Ctrl+click for more)", sec));
+      var ctr = el("select", "input select poc-multi");
+      ctr.multiple = true;
+      ctr.size = 5;
+      dt.info.catalog.countries.forEach(function (c) { var o = el("option", null, c.name); o.value = c.code; o.selected = dt.countries.indexOf(c.code) >= 0; ctr.appendChild(o); });
+      ctr.addEventListener("change", function () { dt.countries = Array.prototype.filter.call(ctr.options, function (o) { return o.selected; }).map(function (o) { return o.value; }); });
+      body.appendChild(field("Country", ctr));
+      var lab = el("label", "cov-check");
+      var cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = dt.neutral;
+      cb.addEventListener("change", function () { dt.neutral = cb.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(" Neutral wording: don't name their platform on the cover"));
+      body.appendChild(lab);
+      function opts() { return { customer: dt.customer || "Customer", target_id: dt.target_id, sectors: dt.sectors, countries: dt.countries, neutral: dt.neutral }; }
+      var acts = el("div", "tool-actions");
+      acts.appendChild(button("", "zoom", "Preview", function () {
+        apiCall(function () { return state.api.poc_preview(opts()); }, function (r) { dt.preview = r; renderToolWin(); }, "Couldn't build the preview");
+      }));
+      acts.appendChild(button("button-primary", "download", "Save report (PDF)", function () {
+        apiCall(function () { return state.api.poc_report(opts(), "pdf"); }, function (r) { mSaved(r, "POC report"); }, "Couldn't build the report");
+      }));
+      acts.appendChild(button("", "download", "Save report (Markdown)", function () {
+        apiCall(function () { return state.api.poc_report(opts(), "md"); }, function (r) { mSaved(r, "POC report"); }, "Couldn't build the report");
+      }));
+      body.appendChild(acts);
+      if (dt.preview) {
+        var s = dt.preview.summary || {};
+        var tiles = el("div", "sch-tiles");
+        [[s.huntable, "techniques they can hunt"], [s.gaps === null || s.gaps === undefined ? "\u2013" : s.gaps, "detection gaps"],
+         [s.actors, "threat actors that target them"], [s.queries, "hunts to run first"]].forEach(function (t) {
+          var b = el("div", "sch-tile");
+          b.appendChild(el("span", "sch-tile-num", String(t[0])));
+          b.appendChild(el("span", "sch-tile-label", t[1]));
+          tiles.appendChild(b);
+        });
+        body.appendChild(tiles);
+        var md = el("div", "poc-preview");
+        markdownBlocks(md, dt.preview.markdown);
+        body.appendChild(md);
+      }
+    } });
+    apiCall(function () { return state.api.poc_info(); }, function (r) {
+      if (!tw) return;
+      tw.data.info = r;
+      if (r.mine) { tw.data.sectors = (r.mine.sectors || []).slice(); tw.data.countries = (r.mine.countries || []).slice(); }
+      if (!r.targets.some(function (t) { return t.id === tw.data.target_id; }) && r.targets[0]) tw.data.target_id = r.targets[0].id;
+      renderToolWin();
+    }, "Couldn't read the POC options");
+  }
+
+  /* ---------- IOC enrichment: VirusTotal, AbuseIPDB, Shodan (optional, keyed) ---------- */
+
+  var enr = { info: null, job: null, poll: 0 };
+
+  function enrichLoad() {
+    if (!hasApi("enrich_info")) return Promise.resolve(null);
+    return Promise.resolve(state.api.enrich_info()).then(function (r) { if (r && !r.error) enr.info = r; return enr.info; }, function () { return null; });
+  }
+
+  function enrichReady() { return !!(enr.info && enr.info.providers.some(function (p) { return p.key; })); }
+
+  function openEnrichKeys(after) {
+    if (!hasApi("enrich_set_key")) return;
+    var dt = { keys: {}, err: "" };
+    enrichLoad().then(function () {
+      openToolWin({ kicker: "IOC enrichment (optional)", title: "VirusTotal, AbuseIPDB and Shodan keys", data: dt, render: function (body) {
+        body.appendChild(el("p", "tool-note", "Optional. With a key, Enrich on the IOCs tab looks up each indicator. Keys stay in memory until you " +
+          "close Artemis (or set the environment variable to keep one). Private and internal IP addresses are never sent."));
+        (enr.info ? enr.info.providers : []).forEach(function (p) {
+          var row = el("div", "m-inline");
+          var k = mInput(dt.keys[p.id] || "", p.key === "session" ? "Key set for this session" : p.key === "environment" ? "Key from " + p.env : "API key", "password");
+          k.autocomplete = "off";
+          k.addEventListener("input", function () { dt.keys[p.id] = k.value; });
+          row.appendChild(k);
+          row.appendChild(button("", "check", "Save", function () {
+            apiCall(function () { return state.api.enrich_set_key(p.id, dt.keys[p.id] || ""); }, function (r) {
+              enr.info = r;
+              dt.keys[p.id] = "";
+              showToast(p.label + (r.providers.filter(function (x) { return x.id === p.id; })[0].key ? " key set" : " key removed"));
+              renderToolWin();
+              if (state.view === "iocs") renderIocResults();
+            }, "Couldn't keep the key");
+          }));
+          body.appendChild(field(p.label + (p.key ? " \u2713" : ""), row, "Looks up: " + p.kinds.join(", ") + " \u00b7 " + p.free_limit + " \u00b7 or set " + p.env));
+        });
+        var acts = el("div", "tool-actions");
+        acts.appendChild(button("button-primary", "check", "Done", function () { closeToolWin(); if (after && enrichReady()) after(); }));
+        body.appendChild(acts);
+      } });
+    });
+  }
+
+  function enrichButton(head) {
+    if (!hasApi("enrich_start")) return;
+    head.appendChild(button("button-ghost", "zoom", "Enrich", function () {
+      enrichLoad().then(function () { if (enrichReady()) startEnrich(); else openEnrichKeys(startEnrich); });
+    }));
+  }
+
+  function startEnrich() {
+    apiCall(function () { return state.api.enrich_start(iocv.text || ""); }, function (r) {
+      enr.job = r;
+      openEnrichWin();
+      pollEnrich();
+    }, "Couldn't start the lookups");
+  }
+
+  function pollEnrich() {
+    clearTimeout(enr.poll);
+    Promise.resolve(state.api.enrich_progress()).then(function (r) {
+      enr.job = r;
+      if (tw && tw.data && tw.data.enrich) renderToolWin();
+      if (r && r.running) enr.poll = setTimeout(pollEnrich, 1000);
+    });
+  }
+
+  var ENR_VERDICTS = { malicious: "is-crit", suspicious: "is-high", error: "is-high", info: "", unknown: "", clean: "is-rule", "private": "" };
+
+  function openEnrichWin() {
+    openToolWin({ kicker: "IOC enrichment", title: "What VirusTotal, AbuseIPDB and Shodan say", data: { enrich: true }, render: function (body) {
+      var j = enr.job || {};
+      if (j.running) {
+        body.appendChild(el("p", "tool-note", "Looking up " + j.done + " of " + j.total + "\u2026 (VirusTotal's free API allows 4 lookups a minute)"));
+        var bar = el("div", "cov-tactic-bar enr-bar");
+        var fill = el("span", "cov-tactic-fill");
+        fill.style.width = (100 * j.done / Math.max(j.total, 1)) + "%";
+        bar.appendChild(fill);
+        body.appendChild(bar);
+        return;
+      }
+      if (j.error) { body.appendChild(el("p", "tool-note is-warning", j.error)); return; }
+      var r = j.result;
+      if (!r) return;
+      var c = r.counts || {};
+      var tiles = el("div", "sch-tiles");
+      [[c.malicious || 0, "malicious"], [c.suspicious || 0, "suspicious"], [c.clean || 0, "clean"], [(c.unknown || 0) + (c.info || 0), "unknown or info"]].forEach(function (t) {
+        var b = el("div", "sch-tile" + (t[1] === "malicious" && t[0] ? " is-hot" : ""));
+        b.appendChild(el("span", "sch-tile-num", String(t[0])));
+        b.appendChild(el("span", "sch-tile-label", t[1]));
+        tiles.appendChild(b);
+      });
+      body.appendChild(tiles);
+      if (r.skipped) body.appendChild(el("p", "tool-note is-warning", plural(r.skipped, "indicator") + " not looked up: at most " + ((enr.info && enr.info.max_per_run) || 25) + " per run."));
+      var list = el("div", "sch-lines");
+      r.results.forEach(function (x) {
+        var row = el("div", "enr-row");
+        var top = el("div", "sch-item-top");
+        top.appendChild(mBadge(x.verdict, ENR_VERDICTS[x.verdict]));
+        top.appendChild(el("span", "mono enr-value", x.value));
+        top.appendChild(el("span", "tool-note", IOC_KIND_LABELS[x.kind] || x.kind));
+        row.appendChild(top);
+        if (x.note) row.appendChild(el("p", "tool-note", x.note));
+        Object.keys(x.lookups || {}).forEach(function (p) {
+          var l = x.lookups[p];
+          var line = el("div", "enr-lookup");
+          var label = ((enr.info && enr.info.providers.filter(function (q) { return q.id === p; })[0]) || { label: p }).label;
+          line.appendChild(el("span", "enr-provider", label));
+          line.appendChild(el("span", "tool-note", (l.summary || l.verdict) + (l.cached ? " (cached)" : "")));
+          if (l.link) line.appendChild(mLink("Open", l.link));
+          row.appendChild(line);
+        });
+        list.appendChild(row);
+      });
+      body.appendChild(list);
+      body.appendChild(copyAllButton(function () {
+        return r.results.map(function (x) { return [x.value, x.verdict].concat(Object.keys(x.lookups || {}).map(function (p) { return p + ": " + (x.lookups[p].summary || ""); })).join("\t"); }).join("\n");
+      }, "Copy results"));
+    } });
+  }
+
+  /* ---------- Home and Settings entries for these features ---------- */
+
+  function moreSettingsItems(item) {
+    var out = [];
+    if (hasApi("team_info")) out.push(item("users", "Team sharing (shared folder or Git)\u2026", "Share cases, hunts and rules with your team, with a change history",
+      function () { closePopover(false); openTeam(); }));
+    if (hasApi("dac_export")) out.push(item("branch", "Detection-as-code: export to Git\u2026", "Rules as files with tests and CI pipelines, ready to deploy",
+      function () { closePopover(false); openDac(); }));
+    if (hasApi("poc_report")) out.push(item("briefcase", "Customer POC report\u2026", "One click: a tailored demo report from a customer's platform, sector and gaps",
+      function () { closePopover(false); openPoc(); }));
+    if (hasApi("enrich_set_key")) out.push(item("zoom", "IOC enrichment keys (optional)\u2026", "VirusTotal, AbuseIPDB and Shodan lookups on the IOCs tab",
+      function () { closePopover(false); openEnrichKeys(); }));
+    return out;
+  }
+
   /* ---------- Sections: Home, Hunt, Detect, Intel, Investigate (each holds a few view tabs) ---------- */
 
   var SECTIONS = [
     { id: "home", label: "Home", views: ["home"] },
-    { id: "hunt", label: "Hunt", views: ["techniques", "plans", "iocs", "campaigns"] },
-    { id: "detect", label: "Detect", views: ["rules", "vendor", "convert", "coverage"] },
+    { id: "hunt", label: "Hunt", views: ["techniques", "plans", "iocs", "campaigns", "schedule"] },
+    { id: "detect", label: "Detect", views: ["rules", "vendor", "convert", "coverage", "simulate"] },
     { id: "intel", label: "Intel", views: ["intel", "news", "actors"] },
     { id: "investigate", label: "Investigate", views: ["cases"] },
     { id: "help", label: "Docs", views: ["docs"], hiddenSection: true }
@@ -14933,8 +16111,14 @@
       { icon: "target", title: "See what's new in intel", sub: "New CVEs, exploited vulnerabilities, campaigns and news, ranked for you.", view: "intel" },
       { icon: "briefcase", title: "Work a case", sub: "Evidence, verdicts, notes, timeline and the hunt report.", view: "cases" },
       { icon: "swap", title: "Convert a query", sub: "Paste a query for one platform and get it for every other one.", view: "convert" },
-      { icon: "heat", title: "Check my coverage", sub: "Which techniques each platform can hunt, and the gaps.", view: "coverage" }
+      { icon: "heat", title: "Check my coverage", sub: "Which techniques each platform can hunt, and the gaps.", view: "coverage" },
+      { icon: "clock", title: "Schedule nightly hunts", sub: "Saved hunts run every night; each morning shows only the new hits.", view: "schedule" },
+      { icon: "flask", title: "Prove a hunt works", sub: "Run an Atomic Red Team test in a lab and check the hunt catches it.", view: "simulate" }
     ];
+    if (hasApi("poc_report")) {
+      out.push({ icon: "briefcase", title: "Build a customer POC report", sub: "A tailored demo report from a customer's platform, sector and gaps.",
+        run: function () { openPoc(); } });
+    }
     if (hasApi("ai_chat")) {
       out.push({ icon: "send", title: "Ask AI", sub: "Optional: help with anything in Artemis. Your SIEM and EDR only if you allow it.",
         run: function () { if (aiReady()) openAiChat(); else openAiSettings(); } });
@@ -15003,6 +16187,16 @@
         : keyed ? "Choose the provider and model to finish setting it up." : "Optional: everything works without it.",
         inf && inf.ready ? "Settings" : "Set up", openAiSettings);
     }
+    if (hasApi("schedule_summary")) {
+      var sc = tile("Scheduled hunts", "\u2026", "", "Open", function () { setView("schedule"); });
+      Promise.resolve(state.api.schedule_summary()).then(function (res) {
+        var s = res && !res.error && res.summary;
+        sc.querySelector(".home-tile-value").textContent = !s ? "Not available" : !s.schedules ? "None yet"
+          : s.new_hits ? plural(s.new_hits, "new hit") : plural(s.enabled, "hunt") + " scheduled";
+        sc.querySelector(".home-tile-value").insertAdjacentElement("afterend", el("span", "home-tile-hint",
+          !s || !s.schedules ? "Press Schedule next to Copy on a query." : s.new_hits ? "From " + plural(s.with_new, "hunt") + " since you last looked." : "No new hits since you last looked."));
+      });
+    }
     if (hasApi("intel_info")) {
       var it = tile("Intel feed", "\u2026", "", "Open", function () { setView("intel"); });
       Promise.resolve(state.api.intel_info()).then(function (res) {
@@ -15063,7 +16257,12 @@
      ["Group-IB threat actors", "intel", "actors", "Threat actors tab: Group-IB Threat Intelligence"],
      ["Build a hunt plan from news", "intel", "news", "News tab: Build hunt plan on an article"],
      ["Draft a Sigma rule with AI from intel", "intel", "intel", "Intel feed or News: Draft rule with AI on an item"],
-     ["Write a threat briefing with AI", "intel", "intel", "Intel feed: Write a briefing with AI"]].forEach(function (f) {
+     ["Write a threat briefing with AI", "intel", "intel", "Intel feed: Write a briefing with AI"],
+     ["Coverage over time (monthly heatmap)", "detect", "coverage", "Coverage tab: switch the mode to Over time, then save the management report"],
+     ["Enrich IOCs (VirusTotal, AbuseIPDB, Shodan)", "hunt", "iocs", "IOCs tab: Enrich above the queries (needs a key in Settings)"],
+     ["Schedule a query to run every night", "hunt", "techniques", "Techniques: Schedule next to Copy on a query"],
+     ["Atomic Red Team test for a hunt", "detect", "simulate", "Attack simulation tab, or Simulate next to Copy on a query"],
+     ["Linux, macOS and cloud hunts", "hunt", "techniques", "Techniques: search for Linux, macOS, AWS, Entra ID or Okta"]].forEach(function (f) {
       if (!document.getElementById("view-" + f[2])) return;
       var sec = SECTIONS.filter(function (x) { return x.id === f[1]; })[0];
       out.push({ label: f[0], where: sec.label + " \u203a " + document.getElementById("view-" + f[2]).textContent, sub: f[3],
@@ -15150,6 +16349,8 @@
     setPayload(payload || null);
     resumeImport();
     intelAutoStart();
+    scheduleStartTimer();
+    enrichLoad();
     // The Home page is drawn before the AI settings arrive: redraw it once they do, so its AI tile is right.
     aiLoad().then(function (info) {
       if (info && info.ready) aiChanged();

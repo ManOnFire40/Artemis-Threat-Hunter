@@ -74,6 +74,24 @@ class MoreApi:
     def _labels(self) -> dict:
         return {v.id: v.label for v in self._versions()}
 
+    MORE_LINK_HOSTS = {"www.virustotal.com": "/gui/", "www.abuseipdb.com": "/check/", "www.shodan.io": "/host/",
+                       "github.com": "/redcanaryco/atomic-red-team/"}
+
+    def more_open_link(self, url: str) -> dict:
+        """Open an enrichment result (VirusTotal, AbuseIPDB, Shodan) or an Atomic Red Team test page in the browser."""
+        try:
+            import urllib.parse
+            import webbrowser
+            parts = urllib.parse.urlsplit(str(url))
+            prefix = self.MORE_LINK_HOSTS.get(parts.hostname or "")
+            if parts.scheme != "https" or prefix is None or not parts.path.startswith(prefix) or parts.username or parts.port:
+                raise ValueError("only VirusTotal, AbuseIPDB, Shodan and Atomic Red Team pages can be opened here")
+            if not webbrowser.open(parts.geturl(), new=2):
+                raise ValueError("no web browser found")
+            return {"ok": True}
+        except Exception as exc:
+            return _err(exc)
+
     # ================================================================ scheduled hunts
 
     def schedule_list(self) -> dict:

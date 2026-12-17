@@ -280,7 +280,7 @@ def test_settings_menu_groups_related_features(tmp_path):
         assert groups.all_inner_texts()[0].startswith("Import, export and share hunts")
         assert [t.split("\n")[0] for t in groups.all_inner_texts()] == [
             "Import, export and share hunts", "SIEM and EDR connections", "Sigma and YARA rules", "Threat intel feeds",
-            "AI assistant (optional)", "Appearance"]
+            "Team, Git and customer reports", "AI assistant (optional)", "Appearance"]
         pg.keyboard.press("ArrowDown")  # focus moves within the menu; ArrowRight opens a group, ArrowLeft goes back
         pg.get_by_role("menuitem", name="SIEM and EDR connections").focus()
         pg.keyboard.press("ArrowRight")
@@ -355,7 +355,7 @@ def test_each_tab_has_a_usage_line_under_it(tmp_path):
             if sec.inner_text() == "Home":
                 assert tabs == [] and pg.locator("#home-view .home-card").count() >= 8
                 continue
-            assert 1 <= len(tabs) <= 4, sec.inner_text()       # a section shows only its own tabs
+            assert 1 <= len(tabs) <= 5, sec.inner_text()       # a section shows only its own tabs
             for tab in tabs:
                 tab.click()
                 assert pg.locator("#view-intro").is_visible()
@@ -366,7 +366,7 @@ def test_each_tab_has_a_usage_line_under_it(tmp_path):
                 seen[name] = desc
         pg.click("#help-button")
         assert pg.locator("#docs-view").is_visible() and pg.locator("#view-intro .view-intro-name").inner_text() == "Docs"
-        assert len(seen) == 12 and len(set(seen.values())) == 12
+        assert len(seen) == 14 and len(set(seen.values())) == 14
         assert not errors
 
 

@@ -237,8 +237,8 @@ def _prune(base) -> None:
                 pass
 
 
-def runs(base, since: datetime | None = None, limit: int = 500) -> list:
-    """Run records, newest first, started at or after `since`."""
+def runs(base, since: datetime | None = None, limit: int = 500, after: bool = False) -> list:
+    """Run records, newest first, started at or after `since` (strictly after it when `after`)."""
     root = Path(base) / RUNS
     out = []
     for d in sorted(root.glob("20??-??-??"), reverse=True):
@@ -248,7 +248,7 @@ def runs(base, since: datetime | None = None, limit: int = 500) -> list:
             except (OSError, ValueError):
                 continue
             st = _parse(rec.get("started"))
-            if since is not None and (st is None or st < since):
+            if since is not None and (st is None or st < since or (after and st <= since)):
                 continue
             rec["file"] = f"{d.name}/{f.name}"
             out.append(rec)
@@ -271,7 +271,7 @@ def summary(base, since: datetime | None = None) -> dict:
     data = load(base)
     seen_until = _parse(data.get("seen_until"))
     start = since or seen_until or (_now() - timedelta(hours=24))
-    recs = runs(base, start)
+    recs = runs(base, start, after=since is None and seen_until is not None)
     latest = {}
     for r in recs:  # one line per hunt: its newest run, new rows added up over the period
         cur = latest.get(r["hunt_id"])

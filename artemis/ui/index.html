@@ -76,6 +76,8 @@
               aria-controls="iocs-view" tabindex="-1" title="Hunt for pasted hashes, IPs, domains and URLs (g i)">IOCs</button>
       <button id="view-campaigns" class="view-tab" type="button" role="tab" data-view="campaigns" aria-selected="false"
               aria-controls="campaigns-view" tabindex="-1" title="Hunt campaigns: packs of techniques with run tracking (g c)">Campaigns</button>
+      <button id="view-schedule" class="view-tab" type="button" role="tab" data-view="schedule" aria-selected="false"
+              aria-controls="schedule-view" tabindex="-1" title="Scheduled hunts: nightly runs and the morning summary of new hits (g s)">Scheduled</button>
       <button id="view-rules" class="view-tab" type="button" role="tab" data-view="rules" aria-selected="false"
               aria-controls="rules-view" tabindex="-1" title="All YARA and Sigma rules (g r)">Rules</button>
       <button id="view-vendor" class="view-tab" type="button" role="tab" data-view="vendor" aria-selected="false"
@@ -84,6 +86,8 @@
               aria-controls="convert-view" tabindex="-1" title="Convert a query from one platform to every other platform (g v)">Convert</button>
       <button id="view-coverage" class="view-tab" type="button" role="tab" data-view="coverage" aria-selected="false"
               aria-controls="coverage-view" tabindex="-1" title="ATT&amp;CK coverage heatmap per platform (g m)">Coverage</button>
+      <button id="view-simulate" class="view-tab" type="button" role="tab" data-view="simulate" aria-selected="false"
+              aria-controls="simulate-view" tabindex="-1" title="Attack simulation: prove hunts catch their technique with Atomic Red Team tests (g x)">Attack simulation</button>
       <button id="view-intel" class="view-tab" type="button" role="tab" data-view="intel" aria-selected="false"
               aria-controls="intel-view" tabindex="-1" title="Intel feed: new CVEs, exploited vulnerabilities, campaigns and news, ranked for you (g f)">Intel feed</button>
       <button id="view-news" class="view-tab" type="button" role="tab" data-view="news" aria-selected="false"
@@ -126,6 +130,8 @@
 <main class="tool-layout" id="iocs-view" aria-label="IOC hunt" hidden></main>
 <main class="tool-layout" id="convert-view" aria-label="Convert between platforms" hidden></main>
 <main class="tool-layout" id="vendor-view" aria-label="Rule library for each platform" hidden></main>
+<main class="tool-layout" id="schedule-view" aria-label="Scheduled hunts" hidden></main>
+<main class="tool-layout" id="simulate-view" aria-label="Attack simulation" hidden></main>
 <main class="tool-layout" id="intel-view" aria-label="Intel feed" hidden></main>
 <main class="tool-layout news-layout" id="news-view" aria-label="News" hidden></main>
 <main class="docs-layout" id="docs-view" aria-label="Documentation" hidden></main>

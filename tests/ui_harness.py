@@ -67,8 +67,8 @@ def open_view(pg, view: str):
     if view == "home":
         pg.click("#section-home")
         return
-    section = {"techniques": "hunt", "plans": "hunt", "iocs": "hunt", "campaigns": "hunt",
-               "rules": "detect", "vendor": "detect", "convert": "detect", "coverage": "detect",
+    section = {"techniques": "hunt", "plans": "hunt", "iocs": "hunt", "campaigns": "hunt", "schedule": "hunt",
+               "rules": "detect", "vendor": "detect", "convert": "detect", "coverage": "detect", "simulate": "detect",
                "intel": "intel", "news": "intel", "actors": "intel", "cases": "investigate"}[view]
     pg.click(f"#section-{section}")
     pg.click(f"#view-{view}")

@@ -17,6 +17,11 @@ class ImportReport:
     skipped: list[tuple[str, str]] = field(default_factory=list)
 
 
+# Sigma products Artemis reads besides Windows, and the log categories it maps for them.
+POSIX_PRODUCTS = {"linux": "linux", "macos": "macos"}
+POSIX_CATEGORIES = ("process_creation", "file_event", "network_connection")
+
+
 class _Skip(Exception):
     pass
 
@@ -187,9 +192,12 @@ def convert_text(text: str, name: str, tax, vocabulary, catalog_ids=None, drop_s
         ids = resolved
     logsource = rule.get("logsource")
     product = logsource.get("product") if isinstance(logsource, dict) else None
-    if product is not None and str(product).lower() != "windows":
-        raise _Skip(f"non-Windows rule (product: {product})")
     category = logsource.get("category") if isinstance(logsource, dict) else None
+    os_name = None
+    if product is not None and str(product).lower() in POSIX_PRODUCTS and category in POSIX_CATEGORIES:
+        os_name = POSIX_PRODUCTS[str(product).lower()]   # Linux and macOS process, file and network rules
+    elif product is not None and str(product).lower() != "windows":
+        raise _Skip(f"non-Windows rule (product: {product})")
     service = logsource.get("service") if isinstance(logsource, dict) else None
     if category is None and service is not None:
         cat = (tax.get("services") or {}).get(str(service).lower()) if str(product).lower() == "windows" else None
@@ -223,7 +231,7 @@ def convert_text(text: str, name: str, tax, vocabulary, catalog_ids=None, drop_s
         event=cat["event"], ast=ast, source="auto",
         sigma_id=str(rule["id"]) if rule.get("id") is not None else None,
         author=_author(rule.get("author")), level=_text(rule.get("level")), status=status,
-        service=str(service).lower() if category == f"service {service}" else None)
+        service=str(service).lower() if category == f"service {service}" else None, os=os_name)
     return ids, detection
 
 
