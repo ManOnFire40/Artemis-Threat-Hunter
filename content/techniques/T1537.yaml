@@ -1,0 +1,18 @@
+id: T1537
+name: Transfer Data to Cloud Account
+tactic: Exfiltration
+detections:
+  - title: AWS snapshot, image or bucket shared
+    description: Hunts calls that share an EBS or RDS snapshot or an AMI, or change a bucket policy or ACL. Sharing with another account moves data out without downloading it.
+    false_positives: Sharing with your own accounts (backup, disaster recovery); check the account IDs in the request.
+    event: cloud_api
+    detection:
+      selection:
+        cloud.event_name:
+        - 'ModifySnapshotAttribute'
+        - 'ModifyImageAttribute'
+        - 'ModifyDBSnapshotAttribute'
+        - 'ModifyDBClusterSnapshotAttribute'
+        - 'PutBucketPolicy'
+        - 'PutBucketAcl'
+      condition: 'selection'

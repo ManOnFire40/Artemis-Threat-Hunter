@@ -26,10 +26,20 @@ def load(content_dir: str) -> dict:
     regions = dict(raw.get("regions") or {})
     countries = {}
     for code, row in (raw.get("countries") or {}).items():
+        code = _code(code)
         name, region, words = row[0], row[1], [str(w).lower() for w in (row[2] if len(row) > 2 else [])]
         countries[str(code)] = {"code": str(code), "name": name, "region": region,
                                 "rx": _rx([name.lower()] + words)}
     return {"sectors": sectors, "regions": regions, "countries": countries}
+
+
+def _code(key) -> str:
+    """YAML 1.1 reads a bare NO (Norway), ON or YES key as a boolean: turn it back into the country code."""
+    if key is False:
+        return "NO"
+    if key is True:
+        return "YES"
+    return str(key)
 
 
 def _rx(words: list[str]):

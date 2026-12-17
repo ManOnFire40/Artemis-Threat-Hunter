@@ -75,3 +75,9 @@ notes:
   - "CONFIRMED (published S1QL 2.0 hunting rules): contains:anycase, in:matchcase (...), == and numeric dst.port.number == 3389."
   - "UNVERIFIED: in:anycase (...) for case-insensitive equality (same operator family as in:matchcase); the (?i) flag inside matches; event.type 'File Creation' (the backend names 'File Modification', 'File Rename', 'File Delete'); 'Command Script' with cmdScript.content for PowerShell script content; tgt.process.name, src.process.name, tgt.file.name and endpoint.name."
   - "Not mapped on purpose: winlog (SentinelOne does not collect Windows event logs unless they are ingested separately), process_access, injection and wmi (no Sysmon-equivalent event with the same fields), console_input, registry.key and registry.value_name (only the full keyPath is known), net.remote_host, net.url, access.*, injection.dll_name."
+# Linux and macOS agents: the same events, filtered on endpoint.os.
+os:
+  linux:
+    query_template: 'endpoint.os == "linux" AND {event_filter} AND {conditions}'
+  macos:
+    query_template: 'endpoint.os == "osx" AND {event_filter} AND {conditions}'

@@ -1,0 +1,25 @@
+id: T1098.001
+name: Additional Cloud Credentials
+tactic: Persistence
+detections:
+  - title: New AWS access key or console password for an IAM user
+    description: Hunts creation of access keys and console passwords. Adding a key to an existing user is a quiet way to keep access after the first foothold is cleaned up.
+    false_positives: Onboarding and key rotation; compare the caller with the user the key was created for.
+    event: cloud_api
+    detection:
+      selection:
+        cloud.event_name:
+        - 'CreateAccessKey'
+        - 'CreateLoginProfile'
+        - 'UpdateLoginProfile'
+      condition: 'selection'
+  - title: Secret or certificate added to an Entra ID application or service principal
+    description: Hunts new client secrets and certificates on applications and service principals, used to sign in as the app without a user.
+    false_positives: Developers rotating app secrets; confirm the app owner made the change.
+    event: directory_audit
+    detection:
+      selection:
+        audit.operation|contains:
+        - 'Certificates and secrets management'
+        - 'Add service principal credentials'
+      condition: 'selection'

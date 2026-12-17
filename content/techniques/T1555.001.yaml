@@ -1,0 +1,18 @@
+id: T1555.001
+name: Keychain
+tactic: Credential Access
+detections:
+  - title: Keychain dumped or passwords read with security
+    description: Hunts the security tool dumping a keychain or reading stored passwords, as stealers such as Atomic (AMOS) do.
+    false_positives: Developers reading a token they stored themselves.
+    event: process_start
+    os: macos
+    detection:
+      selection:
+        process.image|endswith: '/security'
+        process.command_line|contains:
+        - 'dump-keychain'
+        - 'find-generic-password'
+        - 'find-internet-password'
+        - 'export -k'
+      condition: 'selection'

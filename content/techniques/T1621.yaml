@@ -1,0 +1,32 @@
+id: T1621
+name: Multi-Factor Authentication Request Generation
+tactic: Credential Access
+detections:
+  - title: Okta push denied or reported as fraud
+    description: 'Hunts users denying an Okta Verify push or reporting it as suspicious: a sign of MFA fatigue (push bombing) with a valid password.'
+    false_positives: A user tapping Deny by mistake; several in a short time for one user is the pattern to look for.
+    event: okta
+    detection:
+      selection:
+        okta.event_type:
+        - 'user.mfa.okta_verify.deny_push'
+        - 'user.authentication.auth_via_mfa'
+      deny:
+        okta.outcome:
+        - 'DENY'
+        - 'FAILURE'
+      fraud:
+        okta.event_type: 'user.mfa.okta_verify.deny_push'
+      condition: 'fraud or (selection and deny)'
+  - title: Entra ID sign-in failed at the MFA step
+    description: Hunts sign-ins with a correct password that failed or were denied at multi-factor authentication (error 500121, 50074 and the fraud report codes).
+    false_positives: Users losing their phone or timing out; repeated failures for one user are what matters.
+    event: signin
+    detection:
+      selection:
+        signin.result:
+        - '500121'
+        - '50074'
+        - '50076'
+        - '500133'
+      condition: 'selection'

@@ -1,0 +1,32 @@
+id: T1562.008
+name: Disable or Modify Cloud Logs
+tactic: Defense Evasion
+detections:
+  - title: CloudTrail logging stopped, deleted or narrowed
+    description: Hunts API calls that stop or delete a CloudTrail trail, change what it records, or remove flow logs and GuardDuty detectors. Attackers do this right after gaining access so later actions leave no record.
+    false_positives: Planned changes by the cloud or security team; check the caller against your change tickets.
+    event: cloud_api
+    level: high
+    detection:
+      selection:
+        cloud.event_name:
+        - 'StopLogging'
+        - 'DeleteTrail'
+        - 'UpdateTrail'
+        - 'PutEventSelectors'
+        - 'DeleteFlowLogs'
+        - 'DeleteDetector'
+        - 'DisableSecurityHub'
+        - 'DeleteConfigurationRecorder'
+        - 'StopConfigurationRecorder'
+      condition: 'selection'
+  - title: Okta log streaming or system log export removed
+    description: Hunts Okta admin events that deactivate or delete a log stream, so Okta activity stops reaching the SIEM.
+    false_positives: An administrator replacing a log stream; confirm with the identity team.
+    event: okta
+    detection:
+      selection:
+        okta.event_type:
+        - 'system.log_stream.lifecycle.deactivate'
+        - 'system.log_stream.lifecycle.delete'
+      condition: 'selection'

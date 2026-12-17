@@ -1,0 +1,21 @@
+id: T1548.001
+name: Setuid and Setgid
+tactic: Privilege Escalation
+detections:
+  - title: setuid or setgid bit set with chmod
+    description: Hunts chmod setting the setuid or setgid bit (u+s, g+s, 4755, 2755), used to leave a root shell behind.
+    false_positives: Package installs set these bits through the package manager, not chmod from a shell.
+    event: process_start
+    os: linux
+    detection:
+      selection:
+        process.image|endswith: '/chmod'
+        process.command_line|contains:
+        - 'u+s'
+        - 'g+s'
+        - '+s '
+        - ' 4755'
+        - ' 4777'
+        - ' 2755'
+        - ' 6755'
+      condition: 'selection'

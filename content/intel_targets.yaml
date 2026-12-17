@@ -54,7 +54,7 @@ countries:
   PL: [Poland, europe, []]
   UA: [Ukraine, europe, [ukrainian]]
   SE: [Sweden, europe, [swedish]]
-  NO: [Norway, europe, [norwegian]]
+  "NO": [Norway, europe, [norwegian]]
   FI: [Finland, europe, [finnish]]
   DK: [Denmark, europe, [danish]]
   CH: [Switzerland, europe, [swiss]]

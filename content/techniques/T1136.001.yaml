@@ -37,3 +37,35 @@ detections:
           - 'Add-LocalGroupMember'
           - 'ADSI]WinNT'
       condition: ps
+  - title: Local user created on Linux
+    description: Hunts useradd and adduser, and usermod adding a user to sudo or wheel.
+    false_positives: Provisioning by administrators and configuration management.
+    event: process_start
+    os: linux
+    detection:
+      add:
+        process.image|endswith:
+        - '/useradd'
+        - '/adduser'
+      sudo:
+        process.image|endswith: '/usermod'
+        process.command_line|contains:
+        - 'sudo'
+        - 'wheel'
+        - 'root'
+      condition: 'add or sudo'
+  - title: Local user created on macOS
+    description: Hunts dscl and sysadminctl creating a local account, or adding one to the admin group.
+    false_positives: IT onboarding scripts.
+    event: process_start
+    os: macos
+    detection:
+      dscl:
+        process.image|endswith: '/dscl'
+        process.command_line|contains:
+        - '-create /Users'
+        - '-append /Groups/admin'
+      sysadminctl:
+        process.image|endswith: '/sysadminctl'
+        process.command_line|contains: '-addUser'
+      condition: 'dscl or sysadminctl'

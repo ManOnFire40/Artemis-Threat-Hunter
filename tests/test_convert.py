@@ -45,7 +45,7 @@ def test_every_built_in_query_reads_back_and_renders_the_same(target):
         card = compile_card(d, tid, v)
         if not card or not card.query:
             continue
-        p = cv.parse_query(card.query, v, d.event, ORDER)
+        p = cv.parse_query(card.query, v, d.event, ORDER, getattr(d, "os", None))
         assert p.event == d.event, (tid, card.query)
         again = cv.convert(p, v)
         assert same(again["query"], card.query, v.dialect), (tid, card.query, again)
@@ -62,7 +62,7 @@ def test_cross_conversion_matches_the_direct_query_unless_a_field_was_ambiguous(
         for src in VERSIONS:
             if not direct[src.id].query:
                 continue
-            p = cv.parse_query(direct[src.id].query, src, d.event, ORDER)
+            p = cv.parse_query(direct[src.id].query, src, d.event, ORDER, getattr(d, "os", None))
             for dest in VERSIONS:
                 out = cv.convert(p, dest)
                 want = direct[dest.id].query

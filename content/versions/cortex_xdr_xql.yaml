@@ -73,3 +73,9 @@ notes:
   - "CONFIRMED (pySigma Cortex XDR pipeline): ENUM.PROCESS + ENUM.PROCESS_START, ENUM.FILE, ENUM.REGISTRY, ENUM.NETWORK; action_process_* for the new process and actor_process_* for its parent on process creation; actor_* / causality_actor_* elsewhere; action_file_path, action_registry_key_name/value_name/data, action_remote_ip/port, action_external_hostname; prefixes queries with `config case_sensitive = false`."
   - "CONFIRMED (xdr_data schema): dns_query_name (DNS request name), agent_hostname, event_type WindowsEventLog = 15. UNVERIFIED: the ENUM.EVENT_LOG name for it, action_evtlog_event_id as an integer column, and dns_query_name being set on ENUM.NETWORK events."
   - "Not mapped on purpose: process_access, injection, wmi, pipe, script_scan and console_input (no documented xdr_data fields equivalent to the Sysmon/AMSI ones), registry.path, net.url, access.*, injection.dll_name, winlog fields other than the event id."
+# Linux and macOS agents: the same xdr_data dataset, filtered on the agent's OS.
+os:
+  linux:
+    query_template: 'config case_sensitive = false | dataset = xdr_data | filter agent_os_type = ENUM.AGENT_OS_LINUX and {event_filter} and {conditions} | fields _time, agent_hostname, actor_effective_username, actor_process_image_path, actor_process_command_line, action_process_image_path, action_process_image_command_line | limit 1000'
+  macos:
+    query_template: 'config case_sensitive = false | dataset = xdr_data | filter agent_os_type = ENUM.AGENT_OS_MAC and {event_filter} and {conditions} | fields _time, agent_hostname, actor_effective_username, actor_process_image_path, actor_process_command_line, action_process_image_path, action_process_image_command_line | limit 1000'

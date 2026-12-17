@@ -1,0 +1,41 @@
+id: T1078.004
+name: Cloud Accounts
+tactic: Initial Access
+detections:
+  - title: AWS root account console sign-in
+    description: Hunts console sign-ins by the AWS root user. Day-to-day work should never use root, so any root sign-in deserves a look, failed ones included.
+    false_positives: Break-glass use and the few tasks only root can do (closing the account, changing the support plan).
+    event: cloud_api
+    level: high
+    detection:
+      selection:
+        cloud.event_name: 'ConsoleLogin'
+        cloud.user_type: 'Root'
+      condition: 'selection'
+  - title: Successful Entra ID sign-in over a legacy protocol
+    description: Hunts successful sign-ins through IMAP, POP, SMTP AUTH, Exchange ActiveSync and other legacy clients. These protocols skip multi-factor authentication, so they are the usual route for sprayed or stolen passwords.
+    false_positives: Old mail clients, printers and scanners that send mail; list them and move them to modern authentication.
+    event: signin
+    detection:
+      legacy:
+        signin.client_app:
+        - 'IMAP4'
+        - 'POP3'
+        - 'Authenticated SMTP'
+        - 'Exchange ActiveSync'
+        - 'Other clients'
+        - 'Exchange Web Services'
+        - 'MAPI Over HTTP'
+      ok:
+        signin.result: '0'
+      condition: 'legacy and ok'
+  - title: Okta admin impersonation session started
+    description: Hunts an Okta administrator starting an impersonation session, which lets them act as another user.
+    false_positives: Okta support sessions you opened yourself; confirm the ticket.
+    event: okta
+    detection:
+      selection:
+        okta.event_type:
+        - 'user.session.impersonation.initiate'
+        - 'user.session.impersonation.grant'
+      condition: 'selection'

@@ -46,3 +46,37 @@ detections:
       status:
         winlog.status: '0x18'
       condition: evt and status
+  - title: Entra ID sign-ins failing with a wrong password
+    description: Hunts sign-ins that failed on the password (50126) or hit Smart Lockout (50053). One source address failing for many users is password spraying.
+    false_positives: Users mistyping; stale passwords saved in a phone's mail app.
+    event: signin
+    detection:
+      selection:
+        signin.result:
+        - '50126'
+        - '50053'
+      condition: 'selection'
+  - title: Okta sign-ins failing on invalid credentials
+    description: Hunts failed Okta sign-ins with INVALID_CREDENTIALS or a locked-out account.
+    false_positives: Users mistyping their password.
+    event: okta
+    detection:
+      selection:
+        okta.event_type:
+        - 'user.session.start'
+        - 'user.authentication.sso'
+        okta.outcome: 'FAILURE'
+      reason:
+        okta.reason|contains:
+        - 'INVALID_CREDENTIALS'
+        - 'LOCKED_OUT'
+      condition: 'selection and reason'
+  - title: AWS console sign-in failures
+    description: Hunts failed AWS console sign-ins; many in a short time from one address is a spray or brute force.
+    false_positives: Users mistyping their password.
+    event: cloud_api
+    detection:
+      selection:
+        cloud.event_name: 'ConsoleLogin'
+        cloud.error_code|contains: 'Failed'
+      condition: 'selection'

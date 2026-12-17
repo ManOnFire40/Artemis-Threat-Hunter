@@ -8171,7 +8171,7 @@
   // platform. The desktop app reads the query back into Artemis' neutral form (artemis/convert.py) and writes it
   // again with the same renderers as the Techniques tab; anything it can't read exactly is refused, never widened.
 
-  var cvt = { built: false, text: "", source: "", event: "", dest: "", res: null, timer: 0, seq: 0, info: null };
+  var cvt = { built: false, text: "", source: "", event: "", os: "", dest: "", res: null, timer: 0, seq: 0, info: null };
   var CONVERT_EXAMPLE = "Paste a query, for example\n\nindex=* EventCode=1 CommandLine=\"*-enc*\" NOT ParentImage=\"*\\\\explorer.exe\"";
 
   function convertTargets() {
@@ -8266,6 +8266,15 @@
     var ev = eventSelect("From the query's event filter", cvt.event);
     ev.addEventListener("change", function () { cvt.event = ev.value; scheduleConvert(0); });
     side.appendChild(idField("Event kind", ev, "convert-event", "Used when the query has no event filter Artemis recognises (a bare condition list, or KATA process queries)."));
+    var osSel = el("select", "input select convert-select");
+    [["", "Windows, or from the query"], ["linux", "Linux"], ["macos", "macOS"]].forEach(function (o) {
+      var opt = el("option", null, o[1]);
+      opt.value = o[0];
+      osSel.appendChild(opt);
+    });
+    osSel.value = cvt.os || "";
+    osSel.addEventListener("change", function () { cvt.os = osSel.value; scheduleConvert(0); });
+    side.appendChild(idField("Endpoint OS", osSel, "convert-os", "For EDR and Sysmon queries: the converted queries keep the operating system's own filter."));
     var to = targetSelect({ first: ["", "Every other platform"], value: cvt.dest });
     to.addEventListener("change", function () { cvt.dest = to.value; renderConvertResults(); });
     side.appendChild(idField("Convert to", to, "convert-to"));
@@ -8293,7 +8302,7 @@
     var seq = ++cvt.seq;
     var text = cvt.text;
     var go = function (sourceId, detected) {
-      return Promise.resolve(state.api.convert_query(text, sourceId, cvt.event || null, null)).then(function (res) {
+      return Promise.resolve(state.api.convert_query(text, sourceId, cvt.event || null, null, null, cvt.os || null)).then(function (res) {
         if (seq !== cvt.seq) return;
         cvt.res = res || { error: "no answer" };
         cvt.res.sourceId = sourceId;
@@ -8364,6 +8373,7 @@
                 eventtype: "from the EventType condition", chosen: "as you chose" }[res.detected] || "";
     fact("Event kind", res.event_label ? res.event_label + (how ? " (" + how + ")" : "") :
       (res.candidates && res.candidates.length ? "could be " + res.candidates.join(" or ") + ": choose one" : "unknown: choose one"));
+    if (res.os) fact("Endpoint OS", res.os === "macos" ? "macOS" : "Linux");
     fact("Conditions", String(res.conditions));
     host.appendChild(dl);
     var neutral = el("details", "convert-neutral");
@@ -13595,6 +13605,7 @@
   }
 
   function aiChanged() {
+    if (state.view === "home") renderHome();
     if (state.view === "intel" && iv.built) { renderIntelSide(); renderIntelItem(); }
     if (state.view === "news" && nv.built) renderNewsItem();
     if (iocv.built) renderIocResults();
@@ -14986,9 +14997,11 @@
     }
     if (hasApi("ai_info")) {
       var inf = ai.info;
-      tile("AI assistant", inf && inf.ready ? inf.label : "Off", inf && inf.ready
+      var keyed = inf && !inf.ready && (inf.providers || []).filter(function (p) { return p.key; })[0];
+      tile("AI assistant", !inf ? "\u2026" : inf.ready ? inf.label : keyed ? keyed.label + " key found" : "Off", inf && inf.ready
         ? (inf.share_environment ? "Can see your SIEM and EDR results." : "Can't see your SIEM or EDR (safeguard).")
-        : "Optional: everything works without it.", inf && inf.ready ? "Settings" : "Set up", openAiSettings);
+        : keyed ? "Choose the provider and model to finish setting it up." : "Optional: everything works without it.",
+        inf && inf.ready ? "Settings" : "Set up", openAiSettings);
     }
     if (hasApi("intel_info")) {
       var it = tile("Intel feed", "\u2026", "", "Open", function () { setView("intel"); });
@@ -15137,7 +15150,11 @@
     setPayload(payload || null);
     resumeImport();
     intelAutoStart();
-    aiLoad().then(function (info) { if (info && info.ready) aiChanged(); });
+    // The Home page is drawn before the AI settings arrive: redraw it once they do, so its AI tile is right.
+    aiLoad().then(function (info) {
+      if (info && info.ready) aiChanged();
+      else if (state.view === "home") renderHome();
+    });
     var askAi = document.getElementById("ask-ai-button");
     if (askAi && hasApi("ai_chat") && !askAi._wired) {
       askAi._wired = true;

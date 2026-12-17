@@ -19,6 +19,12 @@ SigmaHQ rules
   https://github.com/SigmaHQ/Detection-Rule-License
   The authors of each rule are credited per rule in the app.
 
+Atomic Red Team
+  The attack simulation index (content/atomic_tests.json: test names, GUIDs,
+  platforms and commands) is built from Atomic Red Team by Red Canary:
+  https://github.com/redcanaryco/atomic-red-team
+  Copyright (c) 2018 Red Canary, Inc. Licensed under the MIT License.
+
 YARA Forge
   The optional bundled YARA rules are converted at build time from the YARA
   Forge core rule set: https://github.com/YARAHQ/yara-forge

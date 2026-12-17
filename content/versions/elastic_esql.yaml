@@ -9,6 +9,10 @@ supported: true
 unsupported_message: null
 query_template: "FROM logs-* | WHERE {event_filter} AND {conditions} | KEEP @timestamp, host.name, user.name, process.executable, process.command_line | LIMIT 1000"
 event_filters:
+  cloud_api: 'event.dataset == "aws.cloudtrail"'
+  signin: 'event.dataset == "azure.signinlogs"'
+  directory_audit: 'event.dataset == "azure.auditlogs"'
+  okta: 'event.dataset == "okta.system"'
   process_start: '(event.code == "1" OR (event.category == "process" AND event.action == "start"))'
   file_change: 'event.code == "11"'
   registry: 'event.code IN ("12", "13", "14")'
@@ -37,3 +41,25 @@ notes:
   - "CONFIRMED (ES|QL syntax docs): triple quotes also let a string contain plain double quotes; \\r \\n \\t are the control escapes."
   - "UNVERIFIED: TO_LOWER / TO_STRING on your field types (keyword/wildcard fields only for TO_LOWER; ip and numeric fields are wrapped in TO_STRING)."
   - "CONFIRMED (Elastic unmapped-fields docs): KEEP lists only fields present in every process-capable Elastic data stream; an explicitly kept column that is mapped in no searched index fails the whole ES|QL query (Unknown column), so add file/registry/DNS columns in a content/versions override only if your indices map them."
+# Linux and macOS: Elastic Defend and Auditbeat events, not Sysmon event codes.
+os:
+  linux:
+    event_filters: &esql_posix
+      process_start: 'event.category == "process" AND event.action IN ("exec", "start", "executed", "process_started")'
+      file_change: 'event.category == "file" AND event.action IN ("creation", "modification", "rename", "overwrite", "created", "updated")'
+    caveats:
+      - "UNVERIFIED: on Linux and macOS the ES|QL filter matches the event.action values Elastic Defend and Auditbeat write (exec, creation, modification ...); check them in Discover."
+  macos:
+    event_filters: *esql_posix
+    caveats:
+      - "UNVERIFIED: on Linux and macOS the ES|QL filter matches the event.action values Elastic Defend and Auditbeat write (exec, creation, modification ...); check them in Discover."
+
+query_templates:
+  cloud_api: "FROM logs-* | WHERE {event_filter} AND {conditions} | KEEP @timestamp, event.action, event.provider, aws.cloudtrail.user_identity.arn, source.ip, cloud.region, aws.cloudtrail.error_code | LIMIT 1000"
+  signin: "FROM logs-* | WHERE {event_filter} AND {conditions} | KEEP @timestamp, azure.signinlogs.properties.user_principal_name, azure.signinlogs.properties.app_display_name, source.ip, event.outcome | LIMIT 1000"
+  directory_audit: "FROM logs-* | WHERE {event_filter} AND {conditions} | KEEP @timestamp, azure.auditlogs.operation_name, azure.auditlogs.category, event.outcome | LIMIT 1000"
+  okta: "FROM logs-* | WHERE {event_filter} AND {conditions} | KEEP @timestamp, okta.event_type, okta.actor.alternate_id, okta.client.ip, okta.outcome.result | LIMIT 1000"
+field_overrides:
+  # The sign-in error code is a number in the Azure integration: it can't be compared as text here.
+  signin:
+    signin.result: null

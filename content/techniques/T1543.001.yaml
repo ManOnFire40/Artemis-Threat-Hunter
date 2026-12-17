@@ -1,0 +1,25 @@
+id: T1543.001
+name: Launch Agent
+tactic: Persistence
+detections:
+  - title: Launch agent property list written
+    description: Hunts .plist files written to a LaunchAgents folder, which run when a user logs in. Most macOS malware persists this way.
+    false_positives: Software installers and updaters.
+    event: file_change
+    os: macos
+    detection:
+      selection:
+        file.path|contains: '/Library/LaunchAgents/'
+      condition: 'selection'
+  - title: launchctl loading an agent or daemon from a shell
+    description: Hunts launchctl load or bootstrap run by hand or by a script.
+    false_positives: Administrators and installers.
+    event: process_start
+    os: macos
+    detection:
+      selection:
+        process.image|endswith: '/launchctl'
+        process.command_line|contains:
+        - 'load '
+        - 'bootstrap '
+      condition: 'selection'

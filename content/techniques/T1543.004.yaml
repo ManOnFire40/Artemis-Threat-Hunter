@@ -1,0 +1,13 @@
+id: T1543.004
+name: Launch Daemon
+tactic: Persistence
+detections:
+  - title: Launch daemon property list written
+    description: Hunts .plist files written to /Library/LaunchDaemons, which run as root at boot.
+    false_positives: Software installers; check the signer of the writing process.
+    event: file_change
+    os: macos
+    detection:
+      selection:
+        file.path|startswith: '/Library/LaunchDaemons/'
+      condition: 'selection'

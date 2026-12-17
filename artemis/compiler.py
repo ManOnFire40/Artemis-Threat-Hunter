@@ -3,6 +3,7 @@ from dataclasses import asdict, dataclass, field
 
 from artemis.detection_ast import And, Cond
 from artemis.dialects import DIALECTS, LiteralCharError, RenderError
+from artemis.versions import CLOUD_KINDS, OS_LABELS
 
 UNVERIFIED_NOTE = (
     "EventType filter omitted (value not verified for this version): "
@@ -31,6 +32,9 @@ class Card:
     def to_dict(self) -> dict:
         return asdict(self)
 
+
+CLOUD_LABELS = {"cloud_api": "AWS CloudTrail logs", "signin": "Microsoft Entra ID (Azure AD) sign-in logs",
+                "directory_audit": "Microsoft Entra ID (Azure AD) audit logs", "okta": "Okta System Log events"}
 
 RAW_NOTE = "Your query — not checked by Artemis"
 
@@ -62,6 +66,19 @@ def _compile_card(det, tech_id, version) -> Card | None:
     if not version.supported:
         card.unavailable_reason = version.unsupported_message
         return card
+    det_os = getattr(det, "os", None)
+    if det_os and det_os not in version.os_targets:
+        if version.group != "kaspersky" or version.query_template is not None:
+            card.notes = list(version.caveats)
+        card.unavailable_reason = f"not collected: {OS_LABELS.get(det_os, det_os)} events are not mapped for {version.label}"
+        return card
+    if det.event in CLOUD_KINDS and det.event not in version.event_filters and det.event not in version.event_types:
+        if version.group != "kaspersky" or version.query_template is not None:
+            card.notes = list(version.caveats)
+        card.unavailable_reason = f"not collected: {version.label} does not hold {CLOUD_LABELS[det.event]}"
+        return card
+    if det_os:
+        card.notes.append(f"{OS_LABELS.get(det_os, det_os)} hunt")
     if version.group != "kaspersky" or version.query_template is not None:
         return _compile_templated(card, det, version)
     ast = det.ast
@@ -83,8 +100,14 @@ def _compile_card(det, tech_id, version) -> Card | None:
 def _compile_templated(card, det, version) -> Card:
     """SIEM and EDR/XDR targets and KEDR Expert 8.0: `<event filter>` + `(<conditions>)` placed in the target's template.
     A kind without an event filter is never rendered (no filter-less queries)."""
-    card.notes = list(version.caveats)
-    event_filter = version.event_filters.get(det.event)
+    det_os = getattr(det, "os", None)
+    entry = version.os_targets.get(det_os) or {} if det_os else {}
+    card.notes = list(version.caveats) + list(entry.get("caveats") or []) + [n for n in card.notes if n.endswith(" hunt")]
+    filters = entry["event_filters"] if entry.get("event_filters") else version.event_filters
+    event_filter = filters.get(det.event)
+    if not event_filter and det_os and entry.get("event_filters"):
+        card.unavailable_reason = f"not collected: {OS_LABELS.get(det_os, det_os)} {det.event} events are not mapped for {version.label}"
+        return card
     if not event_filter:
         card.unavailable_reason = (version.unmapped_reason or
                                    f"not collected: {det.event} events are not mapped for {version.label}")
@@ -99,7 +122,8 @@ def _compile_templated(card, det, version) -> Card:
     except RenderError as err:
         card.unavailable_reason = str(err)
         return card
-    card.query = (version.query_template.replace("{event_filter}", event_filter)
+    template = entry.get("query_template") or version.query_templates.get(det.event) or version.query_template
+    card.query = (template.replace("{event_filter}", event_filter)
                   .replace("{conditions}", f"({conditions})"))
     return card
 

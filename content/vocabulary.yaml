@@ -11,6 +11,11 @@ event_kinds:
   - pipe
   - console_input
   - script_scan
+  # Cloud and identity logs (SIEM targets only): AWS CloudTrail, Microsoft Entra ID sign-in and audit logs, Okta System Log.
+  - cloud_api
+  - signin
+  - directory_audit
+  - okta
 fields:
   - host.name
   - user.name
@@ -57,3 +62,31 @@ fields:
   - hash.md5
   - hash.sha1
   - hash.sha256
+  # cloud.*: AWS CloudTrail records (event kind cloud_api).
+  - cloud.event_name
+  - cloud.event_source
+  - cloud.user
+  - cloud.user_type
+  - cloud.src_ip
+  - cloud.region
+  - cloud.error_code
+  - cloud.user_agent
+  # signin.*: Microsoft Entra ID (Azure AD) sign-in logs.
+  - signin.user
+  - signin.app
+  - signin.src_ip
+  - signin.result
+  - signin.client_app
+  - signin.country
+  # audit.*: Microsoft Entra ID (Azure AD) audit logs.
+  - audit.operation
+  - audit.initiator
+  - audit.category
+  - audit.result
+  # okta.*: Okta System Log events.
+  - okta.event_type
+  - okta.actor
+  - okta.src_ip
+  - okta.outcome
+  - okta.reason
+  - okta.user_agent

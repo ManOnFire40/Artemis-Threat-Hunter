@@ -42,6 +42,7 @@ from artemis import intel_targets
 from artemis import intel_text
 from artemis import rule_health
 from artemis import rule_quality
+from artemis.api_more import MoreApi
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -90,7 +91,7 @@ IMPORT_BUSY = {"error": "an import is running — wait for it to finish"}
 class AIEnvOff(ValueError):
     """An AI feature needs the analyst's environment data while the safeguard is off."""
 
-class Api:
+class Api(MoreApi):
     """Exposed to the page as window.pywebview.api. Public methods only; keep
     helpers underscored (pywebview exposes every public attribute)."""
 
@@ -1663,7 +1664,7 @@ class Api:
             return {"error": str(exc)}
 
     def convert_query(self, text: str, source_id: str, event: str | None = None,
-                      dest_ids: list | None = None, title: str | None = None) -> dict:
+                      dest_ids: list | None = None, title: str | None = None, os_name: str | None = None) -> dict:
         """Read a query written for `source_id` and write it for every other target (or `dest_ids`).
         A query Artemis can't read exactly is refused: {"error", "pos", "line", "column"}."""
         try:
@@ -1674,7 +1675,8 @@ class Api:
             if event is not None and event not in convmod.EVENT_LABELS:
                 raise ValueError(f"unknown event kind {event!r}")
             try:
-                parsed = convmod.parse_query(text, by_id[source_id], event or None, self._vocab_order())
+                parsed = convmod.parse_query(text, by_id[source_id], event or None, self._vocab_order(),
+                                             os_name if os_name in ("linux", "macos") else None)
             except convmod.ParseError as e:
                 out = {"error": str(e), "pos": e.pos}
                 if e.pos is not None and isinstance(text, str):
@@ -1684,7 +1686,7 @@ class Api:
                 return out
             dests = [v for v in versions if (dest_ids is None or v.id in dest_ids) and v.id != source_id]
             name = (title or "").strip()[:200] or "Converted query"
-            return {"source_id": source_id, "event": parsed.event,
+            return {"source_id": source_id, "event": parsed.event, "os": parsed.os,
                     "event_label": convmod.EVENT_LABELS.get(parsed.event, parsed.event) if parsed.event else None,
                     "detected": parsed.detected, "candidates": parsed.candidates, "notes": parsed.notes,
                     "neutral": convmod.neutral_text(parsed.ast), "conditions": parsed.conditions,

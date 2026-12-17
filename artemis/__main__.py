@@ -5,7 +5,8 @@ standalone HTML file;
 `--intel-refresh [--intel-only SOURCES]` pulls the Intel feed (for a daily cron job or scheduled task; API keys
 from ARTEMIS_NVD_API_KEY, ARTEMIS_OTX_API_KEY, ARTEMIS_MISP_URL / ARTEMIS_MISP_KEY, ARTEMIS_GIB_USER /
 ARTEMIS_GIB_API_KEY); `--intel-digest PATH [--intel-platform ID]` writes the top of the feed as .md or .pdf;
-`--build-catalog`, `--build-sigma-bundle` and `--build-yara-bundle` build the bundled content at build time."""
+`--run-scheduled [--all]` runs the scheduled hunts that are due (connections from ARTEMIS_<PLATFORM>_URL /
+ARTEMIS_<PLATFORM>_TOKEN); `--build-atomic-index`, `--build-catalog`, `--build-sigma-bundle` and `--build-yara-bundle` build the bundled content at build time."""
 import argparse
 import json
 import sys
@@ -147,6 +148,30 @@ def _intel_digest(path: Path, platform: str) -> int:
     return 0
 
 
+def _run_scheduled(run_all: bool) -> int:
+    """Run the scheduled hunts that are due (or all with --all), with connections from the environment."""
+    from datetime import datetime
+    from artemis import schedule
+    api = _intel_api()
+    base = api._data_dir
+    hunts = schedule.load(base)["hunts"]
+    todo = [h for h in hunts if h.get("enabled", True)] if run_all else schedule.due(hunts, datetime.now().astimezone())
+    if not todo:
+        print("No scheduled hunt is due.")
+        return 0
+    failed = 0
+    for h in todo:
+        rec = schedule.run_one(base, h["id"], api._run_query)
+        if rec["status"] == "ok":
+            print(f"  {h['title']}: {rec['count']} row(s), {rec['new']} new")
+        else:
+            failed += 1
+            print(f"  {h['title']}: {rec['status'].upper()} - {rec['error']}")
+    s = schedule.summary(base)
+    print(f"{len(todo)} scheduled hunt(s) run; {s['new_hits']} new hit(s) since the summary was last read")
+    return 1 if failed == len(todo) else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="artemis", description="Artemis Threat Hunter")
     parser.add_argument("--export-html", metavar="PATH", type=Path,
@@ -175,6 +200,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="write the highest-priority Intel feed items as Markdown (.md) or PDF (.pdf) and exit")
     parser.add_argument("--intel-platform", metavar="ID", default="splunk_spl",
                         help="with --intel-digest: the platform whose query coverage counts (default splunk_spl)")
+    parser.add_argument("--run-scheduled", action="store_true",
+                        help="run the scheduled hunts that are due (for Windows Task Scheduler or cron); connections "
+                             "from ARTEMIS_<PLATFORM>_URL / ARTEMIS_<PLATFORM>_TOKEN")
+    parser.add_argument("--all", action="store_true", help="with --run-scheduled: run every enabled schedule now")
+    parser.add_argument("--build-atomic-index", nargs=2, metavar=("INDEX_YAML", "OUT_JSON"), type=Path,
+                        help="build content/atomic_tests.json from Atomic Red Team's atomics/Indexes/index.yaml")
     parser.add_argument("--check-yara-curated", action="store_true",
                         help="compile every curated YARA rule with yara-python (warns only) and exit")
     args = parser.parse_args(argv)
@@ -182,6 +213,14 @@ def main(argv: list[str] | None = None) -> int:
         args.with_sigma = True
     if args.check_yara_curated:
         return _check_yara_curated()
+    if args.run_scheduled:
+        return _run_scheduled(args.all)
+    if args.build_atomic_index:
+        from artemis import atomic
+        doc = atomic.build_index(args.build_atomic_index[0].read_text(encoding="utf-8"))
+        args.build_atomic_index[1].write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"Wrote {args.build_atomic_index[1]} ({len(doc['techniques'])} techniques)")
+        return 0
     if args.intel_refresh:
         return _intel_refresh(args.intel_only)
     if args.intel_digest is not None:

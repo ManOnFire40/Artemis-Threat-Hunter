@@ -31,6 +31,10 @@ event_types:
   pipe: null             # Pipe Create (319662), Pipe Connect (319663)
   console_input: null    # Process Console Input (319658)
   script_scan: null      # AMSI Scan (319657)
+  cloud_api: null        # cloud and identity logs are not endpoint telemetry
+  signin: null
+  directory_audit: null
+  okta: null
 # Field names only from content/kedr8_reference.yaml (help page ids in comments). Exact-meaning matches only
 # (spec 9.4). On every type other than Process, the Process* fields describe the ACTING process, so they map to
 # actor.* there, never to process.* / parent.* (no actor.command_line / actor.name exist in the vocabulary, so

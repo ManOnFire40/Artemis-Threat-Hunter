@@ -1,0 +1,37 @@
+id: T1070.003
+name: Clear Command History
+tactic: Defense Evasion
+detections:
+  - title: Shell history cleared or disabled on Linux
+    description: Hunts commands that clear bash history, point HISTFILE at /dev/null or turn history off.
+    false_positives: Rare; some hardening scripts set HISTSIZE.
+    event: process_start
+    os: linux
+    detection:
+      selection:
+        process.command_line|contains:
+        - 'history -c'
+        - 'rm ~/.bash_history'
+        - 'rm -f ~/.bash_history'
+        - '.bash_history -'
+        - 'unset HISTFILE'
+        - 'HISTFILE=/dev/null'
+        - 'HISTSIZE=0'
+        - 'set +o history'
+        - 'ln -sf /dev/null'
+      condition: 'selection'
+  - title: Shell history cleared on macOS
+    description: Hunts the same history-clearing commands for zsh and bash on macOS.
+    false_positives: Rare.
+    event: process_start
+    os: macos
+    detection:
+      selection:
+        process.command_line|contains:
+        - 'history -c'
+        - 'rm ~/.zsh_history'
+        - 'rm -f ~/.zsh_history'
+        - 'unset HISTFILE'
+        - 'HISTFILE=/dev/null'
+        - 'rm ~/.bash_history'
+      condition: 'selection'

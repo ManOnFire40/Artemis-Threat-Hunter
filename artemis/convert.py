@@ -26,6 +26,7 @@ from types import SimpleNamespace
 from artemis.compiler import compile_card
 from artemis.detection_ast import And, Cond, Not, Or, normalize
 from artemis.dialects import FALCON_BASENAME_FIELDS, FALCON_DEVICE_PATH_FIELDS
+from artemis.versions import CLOUD_KINDS, OS_NAMES
 
 MAX_TEXT = 200_000
 
@@ -46,6 +47,8 @@ KIND_FAMILIES = {
 }
 
 EVENT_LABELS = {
+    "cloud_api": "AWS CloudTrail", "signin": "Entra ID sign-in", "directory_audit": "Entra ID audit",
+    "okta": "Okta System Log",
     "process_start": "Process start", "file_change": "File created or changed", "registry": "Registry change",
     "network": "Network connection", "dns": "DNS query", "winlog": "Windows event log",
     "process_access": "Process access", "injection": "Code injection", "wmi": "WMI activity",
@@ -99,6 +102,7 @@ class Parsed:
     notes: list = field(default_factory=list)
     conditions: int = 0
     candidates: list = field(default_factory=list)   # kinds the event filter fits when it fits several
+    os: str | None = None          # "linux" / "macos" when the query is for those endpoints, None for Windows
 
 
 # ----------------------------------------------------------------------------- string and pattern helpers
@@ -1128,25 +1132,47 @@ def _flex(text: str) -> str:
     return "".join(out)
 
 
-def split_template(text: str, version):
-    """[(event kind, conditions text, offset of the conditions)] for every event filter of `version` whose
-    filled-in template matches the whole text, longest event filter first. [] when none matches."""
-    tpl = version.query_template
-    if not tpl or "{conditions}" not in tpl:
-        return []
-    before, after = tpl.split("{conditions}", 1)
-    found = []
+def template_variants(version, os_hint: str | None = None):
+    """[(event kind, os, template, event filter)] the target writes: the default template and filters, a kind's
+    own template (cloud logs), and each Linux / macOS variant. With `os_hint`, that OS's variants come first."""
+    out = []
+    base_tpl = version.query_template
     for kind, flt in (version.event_filters or {}).items():
-        if not flt:
+        if flt and (version.query_templates.get(kind) or base_tpl):
+            out.append((kind, None, version.query_templates.get(kind) or base_tpl, flt))
+    for os_name, entry in (getattr(version, "os_targets", None) or {}).items():
+        entry = entry or {}
+        filters = entry.get("event_filters") or version.event_filters or {}
+        for kind, flt in filters.items():
+            if kind in CLOUD_KINDS:
+                continue
+            tpl = entry.get("query_template") or version.query_templates.get(kind) or base_tpl
+            if flt and tpl:
+                out.append((kind, os_name, tpl, flt))
+    if os_hint:
+        out.sort(key=lambda v: v[1] != os_hint)
+    return out
+
+
+def split_template(text: str, version, os_hint: str | None = None):
+    """[(event kind, conditions text, offset of the conditions, os)] for every template variant of `version`
+    whose filled-in template matches the whole text, longest template first (an OS-specific one before the
+    generic one it extends). [] when none matches."""
+    found = []
+    seen = set()
+    for i, (kind, os_name, tpl, flt) in enumerate(template_variants(version, os_hint)):
+        if "{conditions}" not in tpl:
             continue
+        before, after = tpl.split("{conditions}", 1)
         head = before.replace("{event_filter}", flt)
         tail = after.replace("{event_filter}", flt)
         rx = re.compile(r"\s*" + _flex(head) + r"\s*(.*?)\s*" + _flex(tail) + r"\s*\Z", re.DOTALL)
         m = rx.match(text)
-        if m:
-            found.append((len(flt), kind, m.group(1), m.start(1)))
-    found.sort(key=lambda x: -x[0])
-    return [(k, c, off) for _, k, c, off in found]
+        if m and (kind, os_name) not in seen:
+            seen.add((kind, os_name))
+            found.append((len(head) + len(tail), i, kind, m.group(1), m.start(1), os_name))
+    found.sort(key=lambda x: (-x[0], x[1]))
+    return [(k, c, off, o) for _, _, k, c, off, o in found]
 
 
 def _items(node):
@@ -1194,6 +1220,7 @@ def kind_filters(version) -> dict:
     whose filter Artemis can read. KATA: the EventType condition."""
     cache_key = (version.id, version.dialect, version.query_template,
                  json.dumps(version.event_filters, sort_keys=True, default=str),
+                 json.dumps(version.query_templates, sort_keys=True, default=str),
                  json.dumps(version.event_types, sort_keys=True, default=str))
     if cache_key in _FILTER_CACHE:
         return _FILTER_CACHE[cache_key]
@@ -1203,11 +1230,11 @@ def kind_filters(version) -> dict:
             if isinstance(value, str) and value:
                 out[kind] = [Cond("EventType", "eq", value)]
     else:
-        tpl = version.query_template or "{event_filter} and {conditions}"
         scope = SCOPE_FIELDS.get(version.dialect, set())
         for kind, flt in (version.event_filters or {}).items():
             if not flt:
                 continue
+            tpl = version.query_templates.get(kind) or version.query_template or "{event_filter} and {conditions}"
             text = tpl.replace("{event_filter}", flt).replace("{conditions}", _PLACEHOLDER_TOKEN)
             try:
                 tree, _ = _parse_text(text, version.dialect)
@@ -1396,9 +1423,11 @@ def _to_generic(node, version, kind, vocabulary_order, notes):
 
 # ----------------------------------------------------------------------------- reading a query
 
-def parse_query(text: str, version, event: str | None = None, vocabulary_order: list[str] | None = None) -> Parsed:
+def parse_query(text: str, version, event: str | None = None, vocabulary_order: list[str] | None = None,
+                os: str | None = None) -> Parsed:
     """Read `text` (a query for `version`) into a Parsed tree with generic fields. Raises ParseError.
-    `event`: the event kind the analyst picked, used when the query's own event filter can't be found."""
+    `event`: the event kind the analyst picked, used when the query's own event filter can't be found.
+    `os`: the endpoint OS the analyst picked ("linux" / "macos"), used when the template doesn't say."""
     if not isinstance(text, str) or not text.strip():
         raise ParseError("paste a query first")
     if len(text) > MAX_TEXT:
@@ -1410,13 +1439,14 @@ def parse_query(text: str, version, event: str | None = None, vocabulary_order: 
     notes: list[str] = []
     kind, detected, cands, tree = None, "", [], None
     first_error = None
-    for k, cond_text, off in split_template(text, version):
+    os_found = None
+    for k, cond_text, off, o in split_template(text, version, os):
         try:
             tree, notes = parse_conditions(cond_text, version.dialect)
         except ParseError as e:
             first_error = first_error or ParseError(str(e), None if e.pos is None else e.pos + off)
             continue
-        kind, detected = k, "template"
+        kind, detected, os_found = k, "template", o
         break
     if kind is None:
         try:
@@ -1439,7 +1469,9 @@ def parse_query(text: str, version, event: str | None = None, vocabulary_order: 
         notes.append(f"The query's own event filter is for {EVENT_LABELS.get(kind, kind)} events; it was used "
                      f"instead of the {EVENT_LABELS.get(event, event)} you picked.")
     generic = _to_generic(normalize(tree), version, kind, vocabulary_order, notes)
-    return Parsed(generic, kind, detected, notes, sum(1 for _ in _cond_list(generic)), cands)
+    if os_found is None and os in OS_NAMES and kind not in CLOUD_KINDS:
+        os_found = os
+    return Parsed(generic, kind, detected, notes, sum(1 for _ in _cond_list(generic)), cands, os_found)
 
 
 # ----------------------------------------------------------------------------- resolving and rendering
@@ -1484,7 +1516,7 @@ def convert(parsed: Parsed, dest, title: str = "Converted query") -> dict:
     except ParseError as e:
         return {**base, "unavailable_reason": str(e), "notes": notes}
     det = SimpleNamespace(title=title, description="", false_positives="", event=parsed.event, ast=ast,
-                          source="convert", sigma_id=None, raw_queries=None)
+                          source="convert", sigma_id=None, raw_queries=None, os=parsed.os)
     card = compile_card(det, "convert", dest)
     return {**base, "query": card.query, "unavailable_reason": card.unavailable_reason,
             "notes": notes + [n for n in card.notes if n not in notes]}

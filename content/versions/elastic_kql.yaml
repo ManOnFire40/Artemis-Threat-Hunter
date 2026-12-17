@@ -9,6 +9,10 @@ supported: true
 unsupported_message: null
 query_template: "{event_filter} and {conditions}"
 event_filters:
+  cloud_api: 'event.dataset : "aws.cloudtrail"'
+  signin: 'event.dataset : "azure.signinlogs"'
+  directory_audit: 'event.dataset : "azure.auditlogs"'
+  okta: 'event.dataset : "okta.system"'
   process_start: 'event.category : "process" and event.type : "start"'
   file_change: 'event.category : "file" and event.type : ("creation" or "change")'
   registry: 'event.category : "registry"'
@@ -35,3 +39,7 @@ notes:
   - "UNVERIFIED: event.type values for Sysmon file events ('creation','change') and network events ('start'); event.code '10', '8', '17', '18', '19-21', '4104' are the Sysmon / PowerShell event ids as strings."
   - "winlog filter: winlog.event_id : * (any Windows event log document); the ECS docs fetched do not define a better module-level discriminator across winlogbeat and Elastic Agent."
   - "net.remote_ip is unmapped: destination.ip is an ip field and KQL wildcards on ip fields fail. net.remote_port maps to the numeric destination.port (equality only)."
+# ECS process and file events are the same on Linux and macOS (Elastic Defend, Auditbeat).
+os:
+  linux: {}
+  macos: {}

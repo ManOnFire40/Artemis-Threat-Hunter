@@ -25,6 +25,11 @@ class VersionSpec:
     field_overrides: dict[str, dict[str, str]] = field(default_factory=dict)
     caveats: list[str] = field(default_factory=list)
     unmapped_reason: str | None = None
+    # Per event kind: a template that replaces query_template (cloud logs have their own columns).
+    query_templates: dict[str, str] = field(default_factory=dict)
+    # Linux and macOS hunts: {"linux": {"query_template"?, "event_filters"?, "caveats"?}}. An OS that is not
+    # listed is not mapped on this target; an empty entry means the default filters already cover that OS.
+    os_targets: dict[str, dict] = field(default_factory=dict)
 
 
 def load_vocabulary(content_dir: Path) -> tuple[set[str], set[str]]:
@@ -53,6 +58,11 @@ def _resolve(name: str, raw: dict[str, tuple[Path, dict]], seen: tuple[str, ...]
 # Platform groups in menu order. SIEM and EDR/XDR targets are templated: `<event filter>` + `(<conditions>)`.
 GROUPS = ("kaspersky", "siem", "edr")
 TEMPLATED_GROUPS = ("siem", "edr")
+# Operating systems a detection can be written for besides Windows (the default).
+OS_NAMES = ("linux", "macos")
+OS_LABELS = {"linux": "Linux", "macos": "macOS"}
+# Cloud and identity log kinds: only SIEMs that ingest these logs map them.
+CLOUD_KINDS = ("cloud_api", "signin", "directory_audit", "okta")
 
 _REQUIRED = ("id", "label", "order", "status", "supported")
 
@@ -103,6 +113,26 @@ def _build_spec(stem: str, path: Path, raw: dict[str, tuple[Path, dict]],
         caveats = []
     if not _is_str_list(caveats):
         raise ValueError(f"{path.name}: caveats must be a list of strings")
+    query_templates = d.get("query_templates") or {}
+    if not isinstance(query_templates, dict) or not all(
+            isinstance(t, str) and "{event_filter}" in t and "{conditions}" in t for t in query_templates.values()):
+        raise ValueError(f"{path.name}: query_templates must map event kinds to templates with "
+                         "{{event_filter}} and {{conditions}}")
+    os_targets = d.get("os") or {}
+    if not isinstance(os_targets, dict):
+        raise ValueError(f"{path.name}: os must be a mapping")
+    for os_name, entry in os_targets.items():
+        if os_name not in OS_NAMES:
+            raise ValueError(f"{path.name}: os {os_name!r} must be one of {', '.join(OS_NAMES)}")
+        entry = entry or {}
+        if not isinstance(entry, dict) or not set(entry) <= {"query_template", "event_filters", "caveats"}:
+            raise ValueError(f"{path.name}: os.{os_name} may hold query_template, event_filters and caveats")
+        t = entry.get("query_template")
+        if t is not None and not (isinstance(t, str) and "{event_filter}" in t and "{conditions}" in t):
+            raise ValueError(f"{path.name}: os.{os_name}.query_template needs {{event_filter}} and {{conditions}}")
+        if not isinstance(entry.get("event_filters") or {}, dict) or not _is_str_list(entry.get("caveats") or []):
+            raise ValueError(f"{path.name}: os.{os_name}: event_filters must be a mapping, caveats a list")
+        os_targets[os_name] = entry
     return VersionSpec(
         id=d["id"], label=d["label"], order=d["order"], dialect=dialect,
         status=d["status"], supported=d["supported"],
@@ -113,6 +143,8 @@ def _build_spec(stem: str, path: Path, raw: dict[str, tuple[Path, dict]],
         field_overrides=d.get("field_overrides") or {},
         caveats=caveats,
         unmapped_reason=unmapped_reason,
+        query_templates=query_templates,
+        os_targets=os_targets,
     )
 
 
