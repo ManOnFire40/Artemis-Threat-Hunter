@@ -827,8 +827,10 @@ def fetch_article(url: str, opener=None) -> tuple[list[dict], list[str], str]:
             "Accept-Language": "en-US,en;q=0.9"}, max_bytes=MAX_PAGE)
     except FeedError as e:
         if e.status in (401, 403, 429, 503):
-            raise FeedError(f"{host} doesn't let apps read its pages ({e.status}). The feed's summary is shown; "
-                            "use View source to read the full article in your browser.", e.status) from None
+            why = {401: "requires a sign-in", 403: "blocks automated readers", 429: "is rate-limiting requests",
+                   503: "is behind a bot check"}[e.status]
+            raise FeedError(f"{host} {why} ({e.status}). Open it with View source to read it in your browser.",
+                            e.status) from None
         raise
     html = r.body.decode("utf-8", errors="replace")
     return itext.article_blocks(html, r.url if str(r.url).startswith("https://") else url)

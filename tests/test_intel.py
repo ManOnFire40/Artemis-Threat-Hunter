@@ -447,7 +447,7 @@ def test_fetch_article_blocked_site_falls_back_to_the_summary(tmp_path):
         raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, None)
     api._live_opener = refuse
     res = api.intel_article(news["id"], True)
-    assert "View source" in res["error"] and "API key" not in res["error"]
+    assert "blocks automated readers (403)" in res["error"] and "View source" in res["error"] and "API key" not in res["error"]
     assert seen[0]["user-agent"].startswith("Mozilla/5.0") and "Artemis" in seen[0]["user-agent"]
     assert "accept-language" in seen[0]
     it = api.intel_get(news["id"], "splunk_spl")

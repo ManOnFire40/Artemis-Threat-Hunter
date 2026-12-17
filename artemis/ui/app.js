@@ -12802,17 +12802,22 @@
       if (failed) setButtonContent(fb, "retry", "Try again");
       fetchRow.appendChild(fb);
       if (!failed) fetchRow.appendChild(el("span", "tool-note", short ? "The feed carries only a summary." : "Reads the page from " + (it.url.split("/")[2] || "the site") + "."));
+      var fetchAt = read.childNodes.length;
       read.appendChild(fetchRow);
       if (failed) {
         var warn = el("div", "news-fetch-failed");
-        warn.setAttribute("role", "status");
-        warn.appendChild(el("p", "tool-note is-warning", "Couldn't fetch the full article: " + failed));
+        warn.setAttribute("role", "alert");
+        warn.appendChild(icon("alert"));
+        var wt = el("div", "news-fetch-failed-text");
+        wt.appendChild(el("strong", null, "Couldn't fetch the full article"));
+        wt.appendChild(el("p", null, failed));
+        warn.appendChild(wt);
         if (hasApi("intel_open_link")) {
           warn.appendChild(button("", "send", "View source", function () {
             apiCall(function () { return state.api.intel_open_link(it.id, it.url); }, function () {}, "Couldn't open the source");
           }));
         }
-        read.appendChild(warn);
+        read.insertBefore(warn, read.childNodes[fetchAt] || null);
       }
     }
     if (art && art.blocks && art.blocks.length) renderArticle(read, art);
