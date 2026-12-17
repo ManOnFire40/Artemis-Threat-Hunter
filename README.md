@@ -36,6 +36,33 @@ An 11-minute narrated video shows every feature used and tested in the app, in 1
 
 ## What's new
 
+- **Scheduled hunts and a morning summary.** **Schedule** next to Copy runs a
+  query every night on a connected platform (read-only). The **Scheduled** tab
+  (Hunt, `g s`) lists only the hits that are new since you last looked; save
+  them to a case, or export the summary. `python -m artemis --run-scheduled`
+  runs them from Task Scheduler or cron with `ARTEMIS_<PLATFORM>_URL/_TOKEN`.
+- **Attack simulation.** The **Attack simulation** tab (Detect, `g x`) or
+  **Simulate** on a card lists the Atomic Red Team tests for a technique. Run
+  one in a lab, then **Check my hunt**: Artemis runs the hunt over the time
+  since the test and records caught or missed. Proven techniques show in
+  Coverage, reports and detection-as-code files.
+- **Linux, macOS and cloud hunts.** 24 new techniques and more detections for
+  Linux and macOS endpoints, AWS CloudTrail, Entra ID sign-in and audit logs and
+  Okta, written for each platform that holds that data. Convert reads them back
+  (pick **Endpoint OS**).
+- **Coverage over time.** Coverage > **Over time**: a heatmap per tactic, month
+  by month, and a management report (PDF, Markdown or CSV).
+- **Team sharing.** Share cases, hunts, rules and campaigns through a shared
+  folder or a Git working copy, with conflicts to decide and a change history
+  (`HISTORY.jsonl`).
+- **Detection-as-code.** Export rules to a Git repository: one YAML file per
+  detection, a checker and GitHub Actions / GitLab CI pipelines.
+- **IOC enrichment (optional).** **Enrich** on the IOCs tab asks VirusTotal,
+  AbuseIPDB and Shodan (your keys); private addresses are never sent.
+- **Customer POC report.** One click from a customer's platform (or mapped SIEM
+  fields), sector and country to a tailored readiness report, with a neutral
+  wording option.
+
 - **A simpler layout.** Artemis opens on **Home** ("What do you want to do?")
   with a card for each common task and your setup at a glance. The 13 tabs are
   grouped into five sections (**Home, Hunt, Detect, Intel, Investigate**), and
@@ -326,8 +353,9 @@ SIEMs and EDR/XDR). A dot says whether the rule converts to a query there; hover
 reason when it does not.
 
 **Empty states.** A technique without a Sigma rule says why: `Sigma doesn't
-apply: <reason>` (for example Reconnaissance), `No Windows Sigma rule — Linux,
-macOS and cloud rules come with later phases`, or `No Sigma rules yet`.
+apply: <reason>` (for example Reconnaissance), `No Sigma rule yet for this
+technique's platforms (Linux, macOS or cloud)`, or `No Sigma rules yet`. Linux and
+macOS Sigma rules (process, file and network) convert like Windows ones.
 
 **Add / Edit Sigma.** `Add Sigma` on a technique (or in the Rules tab) opens an
 editor: paste the rule, pick the techniques, and a live preview shows parse

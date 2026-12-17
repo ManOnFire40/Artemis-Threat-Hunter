@@ -180,6 +180,32 @@
     positives, ready for a hunting ticket or a report.</p>
 </section>
 
+<section id="doc-linux-cloud">
+  <h2>Linux, macOS and cloud hunts</h2>
+  <figure><img src="docs/linux-cloud.jpg" alt="A cloud technique with hunt queries for AWS CloudTrail and Entra ID sign-in logs">
+    <figcaption>Cloud hunts: AWS CloudTrail, Entra ID (Azure AD) sign-in and audit logs and Okta System Log, written
+      for each platform that holds those logs.</figcaption></figure>
+  <ul>
+    <li>Besides Windows, Artemis has hunts for <b>Linux</b> and <b>macOS</b> endpoints (cron and systemd persistence,
+      reverse shells, SUID and capability abuse, launch agents and daemons, Keychain access, Gatekeeper bypass…) and
+      for the cloud: <b>AWS CloudTrail</b> (CloudTrail switched off, root sign-in, new access keys, snapshots shared
+      out), <b>Entra ID</b> (legacy-protocol sign-ins, consent to risky apps, new federation trust) and <b>Okta</b>
+      (MFA push fatigue, password spraying).</li>
+    <li>Search the technique list for Linux, macOS, AWS, Entra ID or Okta. A card says <b>Linux hunt</b> or
+      <b>macOS hunt</b> under its title.</li>
+    <li>Each platform writes them only when it holds that data: Splunk, Elastic, Microsoft Sentinel and QRadar for
+      the cloud logs; CrowdStrike, Cortex XDR, SentinelOne, Defender XDR and Elastic for Linux and macOS endpoints.
+      Elsewhere the card says <b>not collected</b> and why (for example <i>KATA 7.1 does not hold AWS CloudTrail
+      logs</i>).</li>
+    <li>Splunk Linux hunts expect Sysmon for Linux (<code>sourcetype=sysmon:linux</code>); QRadar cloud hunts use the
+      custom properties of the AWS, Microsoft and Okta DSMs. Check the names in your deployment, as the caveat on the
+      card says.</li>
+    <li><b>Convert</b> reads these queries back too: pick <b>Endpoint OS</b> (Windows, Linux or macOS) when a pasted
+      query is for a Linux or macOS endpoint. Linux and macOS Sigma rules (process, file and network) now import
+      as well.</li>
+  </ul>
+</section>
+
 <section id="doc-live">
   <h2>Run and export hunts</h2>
   <p class="doc-lead">Run a hunt on your own SIEM or EDR and see the hits inside Artemis, or turn it into a saved
@@ -303,6 +329,18 @@
     <li>The chips under the summary show how many queries every other platform gets; click one to switch.</li>
     <li>Each card keeps <b>Copy</b>, and <b>Copy all</b> copies them together. On a connected platform you can also
       <b>Run</b> or <b>Export…</b> them.</li>
+  </ul>
+  <h3 id="doc-enrich">Enrich IOCs with VirusTotal, AbuseIPDB and Shodan (optional)</h3>
+  <figure><img src="docs/enrich.jpg" alt="Enrichment results: each indicator with its verdict and what each service says">
+    <figcaption><b>Enrich</b>: what VirusTotal, AbuseIPDB and Shodan say about each indicator.</figcaption></figure>
+  <ul>
+    <li>Optional. Add a key in <b>Settings › Team, Git and customer reports › IOC enrichment keys</b>, or set
+      <code>ARTEMIS_VT_API_KEY</code>, <code>ARTEMIS_ABUSEIPDB_API_KEY</code> or <code>ARTEMIS_SHODAN_API_KEY</code>.
+      Keys typed in the window stay in memory until you close Artemis.</li>
+    <li><b>Enrich</b> above the queries looks up up to 25 indicators a run (VirusTotal: hashes, IPs, domains and
+      URLs; AbuseIPDB and Shodan: IPs), most dangerous first. Private, internal and reserved IP addresses are
+      <b>never sent</b>. Answers are cached for 24 hours; the free VirusTotal API allows 4 lookups a minute.</li>
+    <li><b>Open</b> shows the indicator on the service's site; <b>Copy results</b> copies a tab-separated list.</li>
   </ul>
 </section>
 
@@ -657,6 +695,57 @@
   </ul>
 </section>
 
+<section id="doc-schedule">
+  <h2>Scheduled hunts and the morning summary</h2>
+  <figure><img src="docs/schedule.jpg" alt="The Scheduled tab: the morning summary with new hits and the list of scheduled hunts">
+    <figcaption>The <b>Scheduled</b> tab (Hunt section, <kbd>g</kbd> <kbd>s</kbd>): what is new since you last
+      looked, and your scheduled hunts.</figcaption></figure>
+  <ul>
+    <li>Press <b>Schedule</b> next to <b>Copy</b> on any query card, or <b>Schedule a hunt</b> on the tab to paste
+      your own. Pick the time (your clock), the days and how far back each run searches (last hour to last 30
+      days).</li>
+    <li>Runs are read-only, the same single search with a row cap as <b>Run</b>. A row the hunt has not returned
+      before counts as <b>new</b>, so each morning you see only new hits, hunts with new hits first.</li>
+    <li>While Artemis is open, due hunts run on their own in the background (a hunt that was due while Artemis was
+      closed runs when you open it). The platform must be connected (see <a href="#doc-live">Run and export
+      hunts</a>); otherwise the hunt waits and says <b>not connected</b>.</li>
+    <li><b>Run them when Artemis is closed</b> shows a Windows Task Scheduler command and a cron line for
+      <code>python -m artemis --run-scheduled</code>. That run connects with environment variables such as
+      <code>ARTEMIS_SPLUNK_URL</code> and <code>ARTEMIS_SPLUNK_TOKEN</code>; <code>--all</code> runs every
+      schedule now.</li>
+    <li><b>Open</b> on a line shows the rows of that run (only the new ones, or all) and <b>Save new rows to a new
+      case</b> turns them into case evidence. <b>Mark as read</b> starts the next summary from now;
+      <b>Summary (PDF)</b> and <b>Summary (Markdown)</b> save it for the team.</li>
+    <li>Each schedule has <b>Run now</b>, <b>Edit</b>, <b>Pause</b>, <b>Copy query</b> and <b>Delete</b>. Runs are
+      kept for 90 days in <code>schedule-runs</code> in the data folder.</li>
+  </ul>
+  <figure><img src="docs/schedule-run.jpg" alt="One run of a scheduled hunt with its new rows and Save new rows to a new case">
+    <figcaption>A run's new rows, ready to save to a case.</figcaption></figure>
+</section>
+
+<section id="doc-simulate">
+  <h2>Attack simulation: prove a hunt catches the technique</h2>
+  <figure><img src="docs/simulate.jpg" alt="The Attack simulation tab with the Atomic Red Team tests for T1003.001 and the checks so far">
+    <figcaption>The <b>Attack simulation</b> tab (Detect section, <kbd>g</kbd> <kbd>x</kbd>): Atomic Red Team tests
+      for a technique, the hunts Artemis has for it on your platform, and every check so far.</figcaption></figure>
+  <ol>
+    <li>Type a technique ID, or press <b>Simulate</b> next to <b>Copy</b> on a query card. Artemis lists the
+      <b>Atomic Red Team</b> tests for it (Red Canary, MIT licence), with the <code>Invoke-AtomicTest</code>
+      commands (prerequisites, run, cleanup) and what each test runs.</li>
+    <li>Run the test on a <b>lab machine</b> your platform collects from. Artemis never runs a test itself.</li>
+    <li>Press <b>Check my hunt</b>, pick the hunt and when the test ran. <b>Run the hunt now and record the
+      result</b> runs it read-only over the time since the test: rows found means <b>caught</b>, none means
+      <b>missed</b>. With no connection, <b>record the result yourself</b> (caught, partly caught or missed).</li>
+  </ol>
+  <ul>
+    <li>Techniques whose latest check caught them count as <b>proven</b> in <a href="#doc-coverage">Coverage over
+      time</a>, in the customer POC report, and in detection-as-code files (the <code>validation</code> list).</li>
+    <li>The test index ships with Artemis; <b>Update the test index from GitHub</b> downloads the current one.</li>
+  </ul>
+  <figure><img src="docs/simulate-check.jpg" alt="Check my hunt: the hunt ran over the time since the test and caught it">
+    <figcaption><b>Check my hunt</b>: the hunt ran since the test and caught it.</figcaption></figure>
+</section>
+
 <section id="doc-plans">
   <h2>Hunt plan (hypothesis builder)</h2>
   <figure><img src="docs/hunt-plan.jpg" alt="A hunt plan with the hypothesis, the data you need and the queries in order">
@@ -739,6 +828,17 @@
   <figure><img src="docs/coverage-compare.jpg" alt="Coverage compared across every platform">
     <figcaption><b>Compare platforms</b>: one row per platform with its coverage per tactic. Click a platform to
       switch to it.</figcaption></figure>
+  <h3 id="doc-coverage-time">Coverage over time (the management report)</h3>
+  <figure><img src="docs/coverage-history.jpg" alt="Coverage over time: a heatmap of coverage per tactic, month by month">
+    <figcaption><b>Over time</b>: coverage per tactic, month by month, with what attack simulation proved.</figcaption></figure>
+  <ul>
+    <li>Artemis keeps one coverage snapshot a month (taken when you open Coverage, the latest of the month wins);
+      <b>Take today's snapshot</b> takes one now.</li>
+    <li>The heatmap shows each tactic's share of techniques you can hunt, per month, then the totals: techniques,
+      <b>Proven (caught)</b> by attack simulation, and queries in your rule library.</li>
+    <li><b>Report (PDF)</b> and <b>Report (Markdown)</b> save a short report for management (progress, the heatmap,
+      new techniques); <b>Numbers (CSV)</b> saves the figures for a spreadsheet.</li>
+  </ul>
 </section>
 
 <section id="doc-gaps">
@@ -761,6 +861,50 @@
       ATT&amp;CK id are listed so you can map them.</li>
     <li><b>Gap report</b> saves the result as Markdown, gaps first, for the detection engineering backlog. From a
       gap, <b>Export…</b> on the technique's query turns the hunt into a detection.</li>
+  </ul>
+</section>
+
+<section id="doc-team">
+  <h2>Team sharing, detection-as-code and customer POC reports</h2>
+  <p>These are in <b>Settings › Team, Git and customer reports</b>.</p>
+  <h3 id="doc-team-share">Team sharing (shared folder or Git)</h3>
+  <figure><img src="docs/team.jpg" alt="Team sharing: what will be published and pulled, and the change history">
+    <figcaption><b>Team sharing</b>: what Sync will publish and pull, conflicts to decide, and the change history.</figcaption></figure>
+  <ul>
+    <li>Pick a folder every analyst can reach (a network share, a synced drive or a Git working copy), enter your
+      name and what to share: cases, my hunts, my Sigma and YARA rules, the rule library and campaigns.</li>
+    <li><b>Sync now</b> publishes what you changed and pulls what teammates changed. When both of you changed the
+      same item, it waits until you choose <b>Keep mine</b> or <b>Take theirs</b>; nothing is overwritten
+      silently.</li>
+    <li>Every change goes into <code>HISTORY.jsonl</code> in the shared folder (who, when, what), shown as the
+      <b>Change history</b>. In Git mode Sync also pulls and commits; <b>Push to the remote</b> pushes only when
+      you press it, and the Git commits are listed too.</li>
+  </ul>
+  <h3 id="doc-dac">Detection-as-code: export to Git</h3>
+  <figure><img src="docs/dac.jpg" alt="Detection-as-code export: detections written to a repository and every check passing">
+    <figcaption><b>Detection-as-code</b>: rules written as files, checked, ready to commit.</figcaption></figure>
+  <ul>
+    <li>Writes one YAML file per detection (<code>detections/&lt;platform&gt;/</code>, schema
+      <code>artemis-detection/1</code>) from your rule library and your own hunts, your Sigma rules in
+      <code>sigma/</code>, a checker <code>tests/check_detections.py</code> and CI pipelines for GitHub Actions and
+      GitLab CI, so every change is checked before it is deployed.</li>
+    <li><b>Export and check</b> runs the same checks the pipeline runs (schema, unique ids, ATT&amp;CK ids, query
+      sanity). Files from an earlier export that no longer match a rule are listed, never deleted.</li>
+    <li>In a Git working copy, <b>Commit</b> commits the files and <b>Push</b> pushes them after you confirm.
+      Detections proven by attack simulation carry the Atomic tests they caught.</li>
+  </ul>
+  <h3 id="doc-poc">Customer POC report</h3>
+  <figure><img src="docs/poc.jpg" alt="Customer POC report: customer, platform, sector and country, and the preview">
+    <figcaption><b>Customer POC report</b>: one click from a customer's platform, sector and country to a tailored
+      demo report.</figcaption></figure>
+  <ul>
+    <li>Enter the customer's name, their platform (a mapped SIEM environment from <a href="#doc-siem">Connect
+      SIEM</a> counts only what their SIEM collects), their sector and country.</li>
+    <li>The report gives what they can hunt today, the detection gaps of a mapped environment, coverage by tactic,
+      the threat actors that target their sector or country, the hunts to run first with their queries, what attack
+      simulation proved, and next steps.</li>
+    <li><b>Neutral wording</b> keeps their platform off the cover. <b>Preview</b>, then <b>Save report (PDF)</b> or
+      <b>Save report (Markdown)</b>.</li>
   </ul>
 </section>
 
@@ -1057,7 +1201,7 @@
     <tbody>
       <tr><td><kbd>/</kbd></td><td>Search techniques (or rules in the Rules tab)</td></tr>
       <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next technique</td></tr>
-      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>f</kbd>, <kbd>g</kbd> <kbd>n</kbd>, <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>o</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Intel feed, News, Docs, Home</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>f</kbd>, <kbd>g</kbd> <kbd>n</kbd>, <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>o</kbd>, <kbd>g</kbd> <kbd>s</kbd>, <kbd>g</kbd> <kbd>x</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Intel feed, News, Docs, Home, Scheduled, Attack simulation</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Find a feature by name</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in, out, reset</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close a menu, window or the technique drawer</td></tr>

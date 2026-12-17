@@ -210,7 +210,7 @@ def test_payload_sigma_keys(tmp_path):
     ids = {t["id"] for t in p["techniques"]}
     assert set(p["sigma_empty"]) == ids - set(p["sigma_coverage"])
     for tid, text in p["sigma_empty"].items():
-        assert text.startswith(("Sigma doesn't apply: ", "No Windows Sigma rule", "No Sigma rules yet"))
+        assert text.startswith(("Sigma doesn't apply: ", "No Sigma rule yet for", "No Sigma rules yet"))
     assert all(isinstance(v, list) and v for v in p["sigma_reasons"].values())
     assert p["sigma_coverage"] == store.sigma_coverage()
 
@@ -222,7 +222,7 @@ def test_sigma_empty_text_selection():
     assert sigma_empty_text({"id": "T1583", "tactics": ["Resource Development"], "platforms": []}, {}) == \
         "Sigma doesn't apply: happens outside your environment's logs"
     assert sigma_empty_text({"id": "T1548.006", "tactics": ["Defense Evasion"], "platforms": ["macOS"]}, {}) == \
-        "No Windows Sigma rule — Linux, macOS and cloud rules come with later phases"
+        "No Sigma rule yet for this technique's platforms (Linux, macOS or cloud)"
     assert sigma_empty_text({"id": "T1059", "tactics": ["Execution"], "platforms": ["Windows", "Linux"]}, {}) == \
         "No Sigma rules yet"
     assert sigma_empty_text({"id": "T9999", "tactics": ["Execution"], "platforms": []}, {}) == "No Sigma rules yet"

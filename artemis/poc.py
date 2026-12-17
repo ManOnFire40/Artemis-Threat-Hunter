@@ -87,7 +87,7 @@ def build(customer: str, version, catalog: list, coverage: dict, cards_for, gap_
                          (len(proven), "proven by attack simulation"),
                          (len(act_rows), "threat actors targeting you")])]
     blocks += [("h", "Summary"),
-               ("p", f"Artemis can hunt {len(huntable)} ATT&CK techniques on {customer}'s {platform}"
+               ("p", f"Artemis can hunt {len(huntable)} ATT&CK techniques on {customer}'s {'platform' if neutral else platform}"
                      + (f", using the field names found in {customer}'s environment" if environment else "") + ". "
                      + (f"Of those, {gap['counts']['gap']} have no detection rule alerting on them today: each one is a "
                         f"hunt that closes a gap. {gap['counts']['covered']} are already covered by a rule. "

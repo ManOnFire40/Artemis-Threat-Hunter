@@ -81,7 +81,7 @@
   var SIGMA_SOURCES = { sigmahq: "sigmahq", generated: "generated", mine: "mine" };
   var SIGMA_RANK = { mine: 0, sigmahq: 1, generated: 2 };
   var SIGMA_EMPTY_TEXT = "No Sigma rules yet";
-  var SIGMA_NO_WINDOWS_TEXT = "No Windows Sigma rule \u2014 Linux, macOS and cloud rules come with later phases";
+  var SIGMA_NO_WINDOWS_TEXT = "No Sigma rule yet for this technique's platforms (Linux, macOS or cloud)";
   var SIGMA_NA_PREFIX = "Sigma doesn't apply: ";
   var SIGMA_TEXT_MISSING = "Rule text not included in this export";
   var SIGMA_PICK_TECHNIQUE = "Pick at least one technique: add its ID here, or tag the rule with attack.tNNNN.";
@@ -15895,7 +15895,7 @@
         });
         body.appendChild(tiles);
         var md = el("div", "poc-preview");
-        markdownBlocks(md, dt.preview.markdown);
+        pocMarkdown(md, dt.preview.markdown);
         body.appendChild(md);
       }
     } });
@@ -15906,6 +15906,25 @@
       if (!r.targets.some(function (t) { return t.id === tw.data.target_id; }) && r.targets[0]) tw.data.target_id = r.targets[0].id;
       renderToolWin();
     }, "Couldn't read the POC options");
+  }
+
+  // The report preview: Markdown text with tables (rows that start with "|") shown as tables.
+  function pocMarkdown(host, md) {
+    var lines = String(md || "").split("\n"), text = [], i = 0;
+    function flush() { if (text.length) { markdownBlocks(host, text.join("\n")); text = []; } }
+    function cells(line) { return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim().replace(/\*\*/g, ""); }); }
+    while (i < lines.length) {
+      if (/^\s*\|/.test(lines[i])) {
+        flush();
+        var rows = [];
+        while (i < lines.length && /^\s*\|/.test(lines[i])) { if (!/^\s*\|[\s:|-]+\|\s*$/.test(lines[i])) rows.push(cells(lines[i])); i++; }
+        if (rows.length) host.appendChild(mTable(rows[0], rows.slice(1)));
+        continue;
+      }
+      text.push(lines[i]);
+      i++;
+    }
+    flush();
   }
 
   /* ---------- IOC enrichment: VirusTotal, AbuseIPDB, Shodan (optional, keyed) ---------- */

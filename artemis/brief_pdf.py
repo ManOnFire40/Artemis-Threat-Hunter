@@ -76,14 +76,18 @@ class _Brief:
             return
         gap = 8
         w = (W - gap * (len(items) - 1)) / len(items)
-        d.need(62)
+        d.need(70)
         top = d.y - 6
         for i, (value, label) in enumerate(items):
             x = L + i * (w + gap)
-            d.rect(x, top - 52, w, 52, fill=RAISED, radius=6)
+            d.rect(x, top - 60, w, 60, fill=RAISED, radius=6)
             d.text(x + 10, top - 26, _fit(str(value), "bold", 18, w - 20), "bold", 18, ACCENT_TEXT)
-            d.text(x + 10, top - 42, _fit(label, "regular", 8, w - 20), "regular", 8, MUTED)
-        d.y = top - 60
+            lines = wrap(str(label), "regular", 8, w - 20)
+            if len(lines) > 2:
+                lines = [lines[0], _fit(" ".join(lines[1:]), "regular", 8, w - 20)]
+            for k, ln in enumerate(lines):
+                d.text(x + 10, top - 40 - 10 * k, ln, "regular", 8, MUTED)
+        d.y = top - 68
 
     def table(self, headers, rows, widths):
         d = self.doc
@@ -96,6 +100,7 @@ class _Brief:
             d.rect(L, d.y - 4, W, 16, fill=RAISED)
             for x, h, w in zip(cols, headers, cw):
                 d.text(x + 4, d.y + 1, _fit(h, "bold", 7.8, w), "bold", 7.8, INK)
+            d.y -= 4
 
         header()
         for n, row in enumerate(rows):

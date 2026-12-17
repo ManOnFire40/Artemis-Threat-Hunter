@@ -61,6 +61,12 @@ def test_sections_and_anchors():
     "Let AI see my environment", "off by default", "Explain", "Plan it with AI", "Triage hits with AI", "Draft report with AI",
     "Read a threat report with AI", "Fix with AI", "Suggest tuning with AI", "Ask AI about your coverage, cases and intel",
     "hi/open_threats", "osi/vulnerability", "Not in this licence",
+    "Scheduled hunts", "--run-scheduled", "Mark as read", "Save new rows to a new case", "ARTEMIS_SPLUNK_TOKEN",
+    "Attack simulation", "Atomic Red Team", "Invoke-AtomicTest", "Check my hunt", "Proven (caught)", "Over time",
+    "Take today's snapshot", "Numbers (CSV)", "Team sharing", "HISTORY.jsonl", "Keep mine", "Take theirs",
+    "Detection-as-code", "artemis-detection/1", "check_detections.py", "GitHub Actions", "Customer POC report",
+    "Neutral wording", "VirusTotal", "AbuseIPDB", "Shodan", "never sent", "AWS CloudTrail", "Entra ID", "Okta",
+    "Linux hunt", "macOS hunt", "Endpoint OS",
 ])
 def test_covers_feature(term):
     assert term.lower() in htmllib.unescape(DOCS).lower()

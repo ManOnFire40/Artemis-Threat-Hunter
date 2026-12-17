@@ -378,6 +378,8 @@ class MoreApi:
         """The management report: coverage by tactic month by month (PDF or Markdown), or the numbers (CSV)."""
         try:
             base = self._need_data()
+            if not covhist.taken_today(base):
+                self._coverage_snapshot()
             cat = self._catalog()
             h = covhist.history(base, target_id, cat)
             label = self._labels().get(target_id, target_id)

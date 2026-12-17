@@ -3905,3 +3905,4 @@ p.ai-env.is-on > .icon { color: var(--amber); }
 .cot-table td.cot-cell { min-width: calc(64 * var(--u)); }
 .tool-body .live-table-wrap { margin-bottom: var(--sp-3); }
 .cov-mode { align-self: stretch; }
+.poc-preview, .tool-win-body .live-table-wrap, .poc-multi { flex: none; }
