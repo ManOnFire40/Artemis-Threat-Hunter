@@ -49,7 +49,7 @@ SOURCES = {
     "misp": {"label": "MISP", "kind": "campaign", "key": "required",
              "about": "Events from your own MISP instance, with ATT&CK tags and attributes. Your MISP key."},
     "gib": {"label": "Group-IB TI", "kind": "campaign", "key": "required",
-            "about": "Threat reports of nation-state and financially motivated actors. Group-IB licence."},
+            "about": "Group-IB threat reports (campaigns), open threats (News) and new vulnerabilities (CVEs). Group-IB licence."},
 }
 KINDS = ("cve", "campaign", "news")
 KIND_LABELS = {"cve": "CVE", "campaign": "Campaign", "news": "News"}
@@ -497,6 +497,12 @@ def score(item: dict, ctx: dict) -> tuple[int, list[str], bool]:
             if str(k.get("ransomware") or "").lower() == "known":
                 s += 10
                 reasons.append("Used in ransomware campaigns")
+        elif item.get("gib_in_wild"):
+            s += 25
+            reasons.append("Group-IB: exploited in the wild")
+        if item.get("gib_exploit") and not k:
+            s += 8
+            reasons.append("Group-IB: a public exploit exists")
         e = (ctx.get("epss") or {}).get(cid)
         if e:
             s += round(25 * e[0])

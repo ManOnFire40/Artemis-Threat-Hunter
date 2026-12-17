@@ -16,6 +16,7 @@ send a key to another host after a redirect. Keys are passed in by the caller an
 Each source fails on its own: one unreachable feed does not stop the others.
 """
 import gzip
+import html
 import io
 import json
 import re
@@ -453,6 +454,124 @@ def parse_misp(resp, base_url: str) -> list[dict]:
     return out
 
 
+GIB_COLLECTIONS = ("apt/threat", "hi/threat", "hi/open_threats", "osi/vulnerability")
+GIB_COLLECTION_LABELS = {"apt/threat": "nation-state threat reports", "hi/threat": "cybercrime threat reports",
+                         "hi/open_threats": "open threats (news)", "osi/vulnerability": "vulnerabilities"}
+_GIB_ID = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
+
+
+def _gib_date(it: dict, keys) -> str:
+    for k in keys:
+        if it.get(k):
+            d = itext.parse_date(str(it[k]))
+            if d:
+                return d
+    return ""
+
+
+def _gib_names(v) -> list[str]:
+    from artemis import gib
+    out = []
+    for x in v if isinstance(v, list) else [v]:
+        n = gib._txt(x.get("name") if isinstance(x, dict) else x)
+        if n and n not in out:
+            out.append(n)
+    return out
+
+
+def parse_gib_open_threat(it: dict) -> tuple[dict, list] | None:
+    """A News item (and its article blocks) from one hi/open_threats record: a public report Group-IB collected."""
+    from artemis import gib
+    tid = str(it.get("id") or "")
+    if not _GIB_ID.fullmatch(tid):
+        return None
+    data = it.get("data") if isinstance(it.get("data"), dict) else {}
+    link = str(it.get("link") or "")
+    link = link if link.startswith("https://") else ""
+    body = gib._txt(it.get("text")) or gib._txt(it.get("original"))
+    blocks, _ = itext.html_blocks(body if "<" in body else "".join(
+        f"<p>{html.escape(p)}</p>" for p in re.split(r"\n\s*\n", body) if p.strip()), link)
+    title = re.sub(r"\s+", " ", itext.plain(gib._txt(it.get("title")), 300)).strip() or "(untitled)"
+    iocs = []
+    for k in ("domains", "ip", "urls", "hashes"):
+        for v in data.get(k) or []:
+            v = gib._txt(v) if not isinstance(v, str) else v.strip()
+            if v and len(iocs) < MAX_IOC_LINES:
+                iocs.append(v)
+    for f in data.get("files") or []:
+        if isinstance(f, dict):
+            hs = f.get("hashes") if isinstance(f.get("hashes"), dict) else f
+            for h in ("sha256", "sha1", "md5"):
+                v = hs.get(h)
+                if isinstance(v, str) and v and len(iocs) < MAX_IOC_LINES:
+                    iocs.append(v)
+    actors = _gib_names(it.get("threatActors") or [])
+    cves = [str(c.get("id") if isinstance(c, dict) else c).upper() for c in data.get("cve") or []]
+    source = gib._txt(it.get("source"))
+    item = {"id": f"gib:ot-{tid}", "kind": "news", "source": "gib", "feed": "gib",
+            "source_label": "Group-IB TI" + (f" \u00b7 {source}" if source else ""), "title": title, "url": link,
+            "published": _gib_date(it, ("dateDetected", "createdAt", "updatedAt")) or store.now_iso(),
+            "author": "", "categories": ["Open threat"] + _gib_names(data.get("tags") or [])[:10],
+            "summary": itext.plain(body, 600), "text_len": sum(len(b["text"]) for b in blocks),
+            "adversary": ", ".join(actors)[:200], "malware": _gib_names(data.get("malware") or [])[:20],
+            "cves_listed": [c for c in cves if re.fullmatch(r"CVE-\d{4}-\d{4,7}", c)][:50]}
+    if iocs:
+        item["ioc_text"] = "\n".join(iocs)
+    return item, blocks
+
+
+def parse_gib_vulnerability(it: dict) -> list[dict]:
+    """CVE records from one osi/vulnerability record (an advisory that names one or more CVEs)."""
+    from artemis import gib
+    adv = str(it.get("id") or "")
+    ids = [str(c).upper() for c in it.get("cveList") or [] if isinstance(c, str)]
+    if re.fullmatch(r"CVE-\d{4}-\d{4,7}", adv.upper()):
+        ids.insert(0, adv.upper())
+    ids = [c for c in dict.fromkeys(ids) if re.fullmatch(r"CVE-\d{4}-\d{4,7}", c)]
+    if not ids:
+        return []
+    cv = it.get("cvss") if isinstance(it.get("cvss"), dict) else {}
+    score = it.get("mergedCvss") if isinstance(it.get("mergedCvss"), (int, float)) else cv.get("score")
+    cvss = None
+    if isinstance(score, (int, float)) and 0 <= score <= 10:
+        sev = "Critical" if score >= 9 else "High" if score >= 7 else "Medium" if score >= 4 else "Low" if score > 0 else "None"
+        cvss = {"score": float(score), "severity": sev, "vector": str(it.get("mergedCvssVector") or cv.get("vector") or "")[:200],
+                "version": "", "source": "gib"}
+    products, vendors = [], []
+    for c in it.get("cpeTable") or []:
+        if isinstance(c, dict):
+            v, p = str(c.get("vendor") or "").replace("_", " ").strip(), str(c.get("product") or "").replace("_", " ").strip()
+            if p and len(products) < 10:
+                pv = " ".join(x for x in (v.title(), p) if x)
+                if pv not in products:
+                    products.append(pv)
+            if v and v not in vendors:
+                vendors.append(v)
+    desc = re.sub(r"\s+", " ", itext.plain(gib._txt(it.get("description")), 1500)).strip()
+    title = re.sub(r"\s+", " ", gib._txt(it.get("title"))).strip()
+    refs = [r for r in (it.get("references") or []) if isinstance(r, str) and r.startswith("https://")]
+    href = str(it.get("href") or "")
+    if href.startswith("https://"):
+        refs.insert(0, href)
+    flags = []
+    if it.get("seenInTheWild"):
+        flags.append("seen in the wild")
+    if it.get("hasExploit"):
+        n = it.get("exploitCount")
+        flags.append(f"{n} public exploit{'s' if n != 1 else ''}" if isinstance(n, int) and n > 0 else "public exploit")
+    out = []
+    for cid in ids:
+        rec = {"id": cid, "kind": "cve", "title": (title or cid)[:300],
+               "summary": ((f"Group-IB: {', '.join(flags)}. " if flags else "") + desc)[:1500],
+               "vendor": vendors[0].title() if vendors else "", "products": products,
+               "published": _gib_date(it, ("datePublished", "dateModified")), "sources": ["gib"],
+               "refs": refs[:15], "gib_exploit": bool(it.get("hasExploit")), "gib_in_wild": bool(it.get("seenInTheWild"))}
+        if cvss:
+            rec["cvss"] = cvss
+        out.append(rec)
+    return out
+
+
 def parse_gib_threat(it: dict, kind: str) -> dict | None:
     from artemis import gib
     tid = str(it.get("id") or "")
@@ -480,7 +599,8 @@ def parse_gib_threat(it: dict, kind: str) -> dict | None:
     walk(it.get("indicators") or it.get("indicatorsIds") or [])
     return {"id": f"gib:{tid}", "kind": "campaign", "source": "gib", "source_label": "Group-IB TI",
             "title": title[:300], "summary": gib._txt(it.get("shortDescription") or it.get("description"))[:2000],
-            "url": "", "published": pub or store.now_iso(), "categories": [gib.KINDS.get(kind, kind)],
+            "url": f"https://tap.group-ib.com/ta/last-threats?threat={urllib.parse.quote(tid)}",
+            "published": pub or store.now_iso(), "categories": [gib.KINDS.get(kind, kind)],
             "listed": gib._techniques(it), "adversary": ", ".join(n for _, n in gib._actor_refs(it))[:200],
             "cves_listed": imap.cves_in(blob)[:50], "ioc_text": "\n".join(iocs)}
 
@@ -787,7 +907,12 @@ class Refresh:
         return added
 
     def _gib(self, sid):
+        """Group-IB TI: threat reports (campaigns), open threats (News) and new vulnerabilities (CVEs).
+
+        Each collection is read from its own cursor; one the licence doesn't include (401/403/404) is skipped
+        and named in the source's note, so the others still update."""
         from artemis import gib
+        from artemis.siem.http import ConnectError
         user, key = (self.keys.get("gib_user") or "").strip(), (self.keys.get("gib") or "").strip()
         if not user or not key:
             raise FeedError("enter the Group-IB user name and API key (or set ARTEMIS_GIB_USER and ARTEMIS_GIB_API_KEY)")
@@ -795,25 +920,82 @@ class Refresh:
                               opener=self.fetch._opener)
         st = store.source_state(self.base, sid)
         cursors = dict(st.get("cursors") or {})
-        got = []
-        for kind in ("apt", "hi"):
-            seq = cursors.get(kind)
-            for _ in range(10):
-                params = {"limit": gib.PAGE}
-                if seq is not None:
-                    params["seqUpdate"] = seq
-                data = conn.client.get_json(f"/{kind}/threat/updated", params)
-                rows = gib._items(data)
-                got += [x for x in (parse_gib_threat(i, kind) for i in rows) if x]
-                nxt = data.get("seqUpdate") if isinstance(data, dict) else None
-                if nxt is not None:
-                    cursors[kind] = nxt
-                if not rows or nxt is None or nxt == seq or len(rows) < gib.PAGE:
-                    break
-                seq = nxt
-        added = self._merge_items([enrich(p, self.m, self.matcher) for p in got])
-        store.set_source_state(self.base, sid, cursors=cursors)
+        since = (self.today - timedelta(days=self.cfg["first_days"])).isoformat()
+        items, cves, skipped, errors, done = [], [], [], [], 0
+        have = store.items(self.base)
+        for coll in GIB_COLLECTIONS:
+            ck = coll.split("/")[0] if coll.endswith("/threat") else coll   # old cursors were "apt" and "hi"
+            try:
+                rows = self._gib_rows(conn, coll, cursors, ck, since)
+            except (ConnectError, FeedError) as e:
+                msg = str(e)
+                if "(401)" in msg:
+                    raise FeedError("Group-IB refused the user name or API key (401). Check both in the source settings") from None
+                if re.search(r"\((403|404)\)", msg):
+                    skipped.append(coll)
+                else:
+                    errors.append(f"{coll}: {msg[:160]}")
+                continue
+            done += 1
+            for it in rows:
+                if coll.endswith("/threat"):
+                    x = parse_gib_threat(it, coll.split("/")[0])
+                    if x:
+                        items.append(enrich(x, self.m, self.matcher))
+                elif coll == "hi/open_threats":
+                    x = parse_gib_open_threat(it)
+                    if x and x[0]["id"] not in have:
+                        item, blocks = x
+                        store.save_article(self.base, item["id"], blocks, [], item["text_len"] >= 1500)
+                        items.append(enrich(item, self.m, self.matcher, itext.blocks_text(blocks)))
+                else:
+                    cves += parse_gib_vulnerability(it)
+        if not done:
+            raise FeedError("; ".join(errors) or "this Group-IB licence has none of the threat report, open threat or "
+                            "vulnerability collections")
+        added = self._merge_items(items)
+        if cves:
+            recs = dict(store.cves(self.base))
+            for x in cves:
+                if x["id"] not in recs:
+                    added += 1
+                recs[x["id"]] = enrich_cve(store.merge_cve(recs.get(x["id"]), x), self.m)
+            store.save_cves(self.base, recs)
+        note = ""
+        if skipped:
+            note = "Not in this licence: " + ", ".join(GIB_COLLECTION_LABELS[c] for c in skipped) + "."
+        if errors:
+            note = (note + " " if note else "") + "Failed: " + "; ".join(errors)
+        store.set_source_state(self.base, sid, cursors=cursors, note=note[:400])
         return added
+
+    def _gib_rows(self, conn, coll, cursors, ck, since):
+        """New items of one collection since its cursor (the first run starts `first_days` ago)."""
+        from artemis import gib
+        seq = cursors.get(ck)
+        if seq is None:
+            try:
+                data = conn.client.get_json("/sequence_list", {"date": since, "collection": coll})
+                lst = data.get("list") if isinstance(data, dict) and isinstance(data.get("list"), dict) else data
+                if isinstance(lst, dict) and isinstance(lst.get(coll), int):
+                    seq = lst[coll]
+            except Exception:
+                seq = None   # read from the start of the feed instead (pages are capped below)
+        rows = []
+        for _ in range(10):
+            params = {"limit": gib.PAGE}
+            if seq is not None:
+                params["seqUpdate"] = seq
+            data = conn.client.get_json(f"/{coll}/updated", params)
+            page = gib._items(data)
+            rows += page
+            nxt = data.get("seqUpdate") if isinstance(data, dict) else None
+            if nxt is not None:
+                cursors[ck] = nxt
+            if not page or nxt is None or nxt == seq or len(page) < gib.PAGE:
+                break
+            seq = nxt
+        return rows
 
 
 # ---------------------------------------------------------------------------------------------- articles and offline import

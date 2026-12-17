@@ -58,6 +58,9 @@ def test_sections_and_anchors():
     "local model", "ARTEMIS_ANTHROPIC_API_KEY", "What will be sent", "Draft rule with AI", "Write a briefing with AI",
     "Rule quality", "suggested fix", "Backtest first (30 days)", "Exclusions to review", "Monitor deployed rules",
     "false or benign positives", "Black and red",
+    "Let AI see my environment", "off by default", "Explain", "Plan it with AI", "Triage hits with AI", "Draft report with AI",
+    "Read a threat report with AI", "Fix with AI", "Suggest tuning with AI", "Ask AI about your coverage, cases and intel",
+    "hi/open_threats", "osi/vulnerability", "Not in this licence",
 ])
 def test_covers_feature(term):
     assert term.lower() in htmllib.unescape(DOCS).lower()

@@ -475,3 +475,67 @@ def test_gap_analysis_saves_deployed_coverage(tmp_path):
 def test_cli_refresh_rejects_unknown_source(capsys):
     from artemis.__main__ import main
     assert main(["--intel-refresh", "--intel-only", "nope"]) == 2
+
+
+# ---------------------------------------------------------------------------------------------- Group-IB TI
+
+GIB = "https://tap.group-ib.com/api/v2"
+
+
+def test_parse_gib_open_threat_and_vulnerability():
+    item, blocks = feeds.parse_gib_open_threat(json.loads(fix("gib-open-threats.json"))["items"][0])
+    assert item["kind"] == "news" and item["source"] == "gib" and item["url"] == "https://research.example.org/bluefinch"
+    assert "Example Research" in item["source_label"] and item["adversary"] == "Fictional Spider"
+    assert "bluefinch-c2.example" in item["ioc_text"] and item["cves_listed"] == ["CVE-2026-99002"]
+    assert any("LSASS" in b["text"] for b in blocks)
+    recs = feeds.parse_gib_vulnerability(json.loads(fix("gib-vulnerability.json"))["items"][0])
+    assert [r["id"] for r in recs] == ["CVE-2026-99010", "CVE-2026-99011"]
+    r = recs[0]
+    assert r["cvss"]["score"] == 9.8 and r["cvss"]["severity"] == "Critical" and r["sources"] == ["gib"]
+    assert r["gib_in_wild"] and "seen in the wild" in r["summary"] and "2 public exploits" in r["summary"]
+    assert r["refs"][0] == "https://advisories.example.org/2026-0042" and all(x.startswith("https://") for x in r["refs"])
+    assert r["products"] == ["Example Corp example gateway"]
+    assert feeds.parse_gib_vulnerability({"id": "NO-CVE", "cveList": []}) == []
+    assert feeds.parse_gib_open_threat({"id": "bad id with spaces"}) is None
+
+
+def test_gib_refresh_fills_news_cves_and_campaigns(tmp_path):
+    store.save_config(tmp_path, m(), {"sources": {k: k == "gib" for k in store.SOURCES}})
+    seen = []
+    routes = {GIB + "/sequence_list": json.dumps({"list": {"hi/open_threats": 100}}).encode(),
+              GIB + "/apt/threat/updated": fix("gib-apt-threat.json"),
+              GIB + "/hi/open_threats/updated": fix("gib-open-threats.json"),
+              GIB + "/osi/vulnerability/updated": fix("gib-vulnerability.json")}   # hi/threat: not in this licence (404)
+    res = feeds.Refresh(tmp_path, CONTENT, {"gib_user": "analyst@example.org", "gib": "gib-secret"},
+                        fake_network(routes, seen), today=date(2026, 12, 17)).run()
+    assert res["results"]["gib"]["ok"], res
+    st = store.source_state(tmp_path, "gib")
+    assert "cybercrime threat reports" in st["note"]
+    assert st["cursors"]["hi/open_threats"] == 101 and st["cursors"]["apt"] == 303
+    assert any("seqUpdate=100" in u for u, _ in seen if "/hi/open_threats/updated" in u)
+    its = store.items(tmp_path)
+    news = its["gib:ot-ot-0001"]
+    assert news["kind"] == "news" and news["ioc_count"] >= 2
+    assert any(t["id"].startswith("T1003") for t in news["techniques"])           # LSASS dumping in the text
+    assert store.load_article(tmp_path, "gib:ot-ot-0001")["blocks"]
+    camp = its["gib:apt-0007"]
+    assert camp["kind"] == "campaign" and camp["url"].startswith("https://tap.group-ib.com/")
+    assert {"T1566.001", "T1059.001"} <= {t["id"] for t in camp["techniques"]}
+    cves = store.cves(tmp_path)
+    assert cves["CVE-2026-99010"]["cvss"]["score"] == 9.8
+    pr, reasons, _ = store.score(cves["CVE-2026-99010"], {})
+    assert "Group-IB: exploited in the wild" in reasons
+    for url, h in seen:
+        assert url.startswith(GIB + "/")
+    assert not any("gib-secret" in p.read_text() for p in (tmp_path / "intel").rglob("*.json"))
+
+
+def test_gib_wrong_key_is_one_clear_error(tmp_path):
+    import urllib.error
+    store.save_config(tmp_path, m(), {"sources": {k: k == "gib" for k in store.SOURCES}})
+
+    def opener(req):
+        raise urllib.error.HTTPError(req.full_url, 401, "unauthorized", {}, io.BytesIO(b"{}"))
+    res = feeds.Refresh(tmp_path, CONTENT, {"gib_user": "a@example.org", "gib": "bad"}, opener,
+                        today=date(2026, 12, 17)).run()
+    assert not res["results"]["gib"]["ok"] and "(401)" in res["results"]["gib"]["error"]

@@ -516,10 +516,28 @@
       <code>py -m artemis --intel-digest digest.md --intel-platform splunk_spl</code>.</li>
     <li>Everything is kept in the <code>intel</code> folder of the data folder.</li>
   </ul>
+  <h3 id="doc-intel-gib">Group-IB in the Intel feed and News</h3>
+  <figure><img src="docs/intel-gib.jpg" alt="A Group-IB open threat in the News tab with its IOCs, View source and Build hunt plan">
+    <figcaption>A Group-IB open threat in the <b>News</b> tab.</figcaption></figure>
+  <ul>
+    <li>Turn on <b>Group-IB TI</b> in <b>Choose sources, news feeds and API keys</b> and enter the portal user
+      name and API key (or set <code>ARTEMIS_GIB_USER</code> and <code>ARTEMIS_GIB_API_KEY</code>). It uses the
+      same connection as <a href="#doc-gib">Group-IB Threat Intelligence</a> on the Threat actors tab.</li>
+    <li><b>Threat reports</b> (nation-state and cybercrime, <code>apt/threat</code> and <code>hi/threat</code>)
+      become campaigns in the Intel feed, with their ATT&amp;CK techniques, actors, CVEs and IOCs.
+      <b>View source</b> opens the report in the Group-IB portal.</li>
+    <li><b>Open threats</b> (<code>hi/open_threats</code>): public research and news Group-IB collected appear in
+      the <b>News</b> tab with the full text, the actors, malware, CVEs and IOCs Group-IB tagged, and <b>Build
+      hunt plan</b>.</li>
+    <li><b>Vulnerabilities</b> (<code>osi/vulnerability</code>): new CVEs with CVSS, affected products and
+      whether a public exploit exists or it is <i>exploited in the wild</i>, which raises its priority.</li>
+    <li>Each collection is read from where the last refresh stopped. A collection your licence does not include
+      is skipped and named under the source (“Not in this licence: …”); the others still update.</li>
+  </ul>
 </section>
 
 <section id="doc-ai">
-  <h2>AI assistant (optional): rule drafts and threat briefings</h2>
+  <h2>AI assistant (optional): drafts, briefings, explanations and more</h2>
   <p>AI is optional. Every other feature of Artemis works without it, and nothing is sent to an AI provider until
     you pick one and ask for a draft or a briefing.</p>
   <figure><img src="docs/ai-settings.jpg" alt="The AI assistant window with Claude chosen, a key kept for this session and the model">
@@ -561,6 +579,54 @@
       and shows the briefing: what to act on today, what to watch and which hunts to run.</li>
     <li><b>Copy</b> it, or <b>Save as Markdown</b>. Check facts against the sources: the model only sees the
       feed items.</li>
+  </ul>
+  <h3 id="doc-ai-env">Let AI see my environment (the safeguard)</h3>
+  <figure><img src="docs/ai-env.jpg" alt="The AI assistant window with the Let AI see my environment switch turned off">
+    <figcaption>The safeguard in <b>Settings › AI assistant (optional) › Choose an AI provider and key</b>. It is
+      off until you turn it on.</figcaption></figure>
+  <ul>
+    <li><b>Let AI see my environment (SIEM and EDR logs, hits, live connections, deployed detections)</b> is
+      <b>off by default</b>. While it is off, Artemis never sends log rows, live-run hits, backtest values, case
+      evidence, the names of your live connections, SIEM profiles or deployed detections to the AI provider. This
+      is checked in the app itself, not only in the window.</li>
+    <li>While it is off, AI still helps with everything else in Artemis: explaining and fixing queries, hunt plans,
+      threat reports, rule drafts, briefings, case notes, your coverage and the Intel feed.</li>
+    <li>Two features need it, and say so when it is off: <b>Triage hits with AI</b> and <b>Suggest tuning with
+      AI</b>. Turn it on only if your organisation allows log data to go to the provider you chose.</li>
+  </ul>
+  <h3 id="doc-ai-more">More with AI: explain, plan, triage, report, read, fix, tune and ask</h3>
+  <figure><img src="docs/ai-hunt-question.jpg" alt="A hunt plan built from a question typed in the Or ask AI box">
+    <figcaption><b>Plan it with AI</b> on the Hunt plan tab: a question becomes ATT&amp;CK techniques and a full
+      hunt plan.</figcaption></figure>
+  <figure><img src="docs/ai-chat.jpg" alt="The Ask AI window answering a question about hunt coverage">
+    <figcaption><b>Ask AI about your coverage, cases and intel</b>.</figcaption></figure>
+  <figure><img src="docs/ai-report.jpg" alt="A threat report read by AI into techniques, IOCs and hunt ideas">
+    <figcaption><b>Read a threat report with AI</b>: techniques, IOCs and hunt ideas, then <b>Build hunt
+      plan</b> or <b>Hunt the IOCs</b>.</figcaption></figure>
+  <ul>
+    <li><b>Explain</b> (next to <b>Copy</b> on every query): what the query looks for, how it works and what a
+      hit means, in plain language. Only the query is sent.</li>
+    <li><b>Plan it with AI</b> (Hunt plan tab, under <b>Or ask AI</b>): type a question such as “Is anyone
+      dumping LSASS after a phishing e-mail?”. Only the question is sent. Artemis keeps the ATT&amp;CK techniques
+      it knows, lists the ones it left out and builds the plan with the AI's hypothesis.</li>
+    <li><b>Triage hits with AI</b> (in the Run window, under the hits): each row is marked likely malicious,
+      likely benign or unclear, with a reason and next steps. It sends up to 60 rows, so it needs
+      <b>Let AI see my environment</b>.</li>
+    <li><b>Draft report with AI</b> (on a case): a summary, timeline, findings and next steps from the case notes
+      and queries; evidence rows are added only when the safeguard is on. <b>Use the summary as the case
+      summary</b> copies it into the case.</li>
+    <li><b>Read a threat report with AI (PDF, link or text)</b> (<b>Settings › AI assistant</b>): pulls out
+      actors, techniques, IOCs and hunt ideas. IOCs are kept only when they appear in the report itself. PDF files
+      work with Claude, ChatGPT and Gemini.</li>
+    <li><b>Fix with AI</b>: on a query <b>Convert</b> cannot read, and on a Sigma rule with lint errors. Artemis
+      checks the fixed query or rule again before you press <b>Use the fixed version</b>.</li>
+    <li><b>Suggest tuning with AI</b> (under a backtest): exclusions and changes for a noisy rule, from the
+      backtest's noisy values. It needs <b>Let AI see my environment</b>.</li>
+    <li><b>Ask AI about your coverage, cases and intel</b> (<b>Settings › AI assistant</b>): a chat that knows
+      your query coverage, case names and summaries and the top of the Intel feed. Deployed detections, live
+      connection names and case evidence are added only when the safeguard is on.</li>
+    <li>Every window shows <b>What will be sent</b> before anything goes, and every answer names the provider
+      and model that wrote it. Answers are drafts: check them before you act.</li>
   </ul>
 </section>
 

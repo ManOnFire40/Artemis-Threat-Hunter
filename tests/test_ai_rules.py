@@ -370,3 +370,120 @@ def test_api_ai_briefing(tmp_path, monkeypatch):
     api._ai_opener = FakeAI({"choices": [{"message": {"content": "## Act today\n- patch"}}]})
     res = api.ai_briefing(None)
     assert "error" in res or res["text"].startswith("## Act today")
+
+
+# ------------------------------------------------------------------------------------------------ more AI helpers
+
+def _ai_api(tmp_path, monkeypatch, answer, share=False):
+    monkeypatch.delenv("ARTEMIS_ANTHROPIC_API_KEY", raising=False)
+    api = Api(data_dir=tmp_path)
+    api.ai_settings({"provider": "anthropic", "share_environment": share})
+    api.ai_set_key("anthropic", "sk-ant-secret")
+    f = FakeAI({"content": [{"type": "text", "text": answer}], "stop_reason": "end_turn"})
+    api._ai_opener = f
+    return api, f
+
+
+def _sent(f):
+    return json.dumps(json.loads(f.calls[-1].data))
+
+
+def test_environment_safeguard_defaults_off(tmp_path):
+    api = Api(data_dir=tmp_path)
+    assert api.ai_info()["share_environment"] is False
+    assert api.ai_settings({"share_environment": True})["share_environment"] is True
+    assert "error" in api.ai_settings({"share_environment": "yes"})
+
+
+def test_triage_and_tune_refuse_without_the_safeguard(tmp_path, monkeypatch):
+    api, f = _ai_api(tmp_path, monkeypatch, "{}")
+    run = {"columns": ["host", "cmd"], "rows": [["SECRET-HOST", "powershell -enc AAA"]], "query": "q"}
+    res = api.ai_triage("splunk_spl", run)
+    assert res.get("env_off") and "Let AI see my environment" in res["error"]
+    res = api.ai_tune("splunk_spl", "q", {"count": 3, "noisy": [{"column": "host", "values": [{"value": "SECRET-HOST", "count": 3}]}]})
+    assert res.get("env_off")
+    assert f.calls == []  # nothing left the computer
+
+
+def test_triage_with_the_safeguard_on(tmp_path, monkeypatch):
+    ans = json.dumps({"summary": "One looks bad.", "rows": [{"row": 1, "verdict": "likely_tp", "reason": "encoded"},
+                                                             {"row": 9, "verdict": "likely_tp", "reason": "out of range"}],
+                      "next_steps": ["isolate"]})
+    api, f = _ai_api(tmp_path, monkeypatch, ans, share=True)
+    run = {"columns": ["host", "cmd"], "rows": [["WS-1", "powershell -enc AAA"]], "query": "q"}
+    res = api.ai_triage("splunk_spl", run, "Encoded PowerShell")
+    assert res["rows"] == [{"row": 1, "verdict": "likely_tp", "reason": "encoded"}]
+    assert "WS-1" in _sent(f)
+
+
+def test_case_report_hides_evidence_unless_shared(tmp_path, monkeypatch):
+    api, f = _ai_api(tmp_path, monkeypatch, "## Summary\nok")
+    case = api.case_save({"name": "Lateral movement"})["case"]
+    api.case_add_evidence(case["id"], "SECRET-HOST ran psexec", "seen once")
+    api.case_note(case["id"], "Analyst note about the hunt")
+    mat = api.ai_case_material(case["id"])
+    assert "SECRET-HOST" not in mat["material"] and "Analyst note" in mat["material"]
+    assert mat["evidence_shared"] == 0 and mat["evidence_total"] == 1
+    res = api.ai_case_report(case["id"])
+    assert res["markdown"].startswith("## Summary") and "SECRET-HOST" not in _sent(f)
+    api.ai_settings({"share_environment": True})
+    api.ai_case_report(case["id"])
+    assert "SECRET-HOST" in _sent(f)
+
+
+def test_chat_context_respects_the_safeguard(tmp_path, monkeypatch):
+    api, f = _ai_api(tmp_path, monkeypatch, "Use the Coverage tab.")
+    case = api.case_save({"name": "C1"})["case"]
+    api.case_add_evidence(case["id"], "SECRET-HOST evil")
+    res = api.ai_chat("splunk_spl", [{"role": "user", "content": "What should I hunt next?"}])
+    assert res["text"] == "Use the Coverage tab." and res["share_environment"] is False
+    sent = _sent(f)
+    assert "C1" in sent and "SECRET-HOST" not in sent and "NOT shared" in sent
+    api.ai_settings({"share_environment": True})
+    api.ai_chat("splunk_spl", [{"role": "user", "content": "And now?"}])
+    assert "SECRET-HOST" in _sent(f)
+
+
+def test_explain_and_fix_query(tmp_path, monkeypatch):
+    api, f = _ai_api(tmp_path, monkeypatch, "It looks for encoded PowerShell.")
+    res = api.ai_explain_query("splunk_spl", "index=sysmon EventCode=1 CommandLine=\"*-enc*\"")
+    assert res["markdown"].startswith("It looks") and "-enc" in _sent(f)
+    f.answer = {"content": [{"type": "text", "text": "```yaml\n" + GOOD_SIGMA + "```\nWhat changed\n- fixed"}],
+                "stop_reason": "end_turn"}
+    res = api.ai_fix_query("sigma", "title: x\ndetection: [", "bad yaml")
+    assert res["ok"] and res["fixed"].startswith("title:")
+    assert api.ai_fix_query("sigma", "", "x")["error"]
+
+
+def test_hunt_question_keeps_known_techniques(tmp_path, monkeypatch):
+    ans = json.dumps({"hypothesis": "An attacker dumps LSASS.", "techniques": [
+        {"id": "T1003.001", "why": "LSASS"}, {"id": "T9999", "why": "made up"}, "T1059.001"], "notes": "Sysmon 10"})
+    api, f = _ai_api(tmp_path, monkeypatch, ans)
+    res = api.ai_hunt_question("splunk_spl", "Did anyone dump credentials from LSASS?")
+    assert [t["id"] for t in res["techniques"]] == ["T1003.001", "T1059.001"]
+    assert res["unknown"] == ["T9999"] and res["hypothesis"]
+    plan = api.hypothesis_build("splunk_spl", [t["id"] for t in res["techniques"]])
+    assert plan["steps"]
+
+
+def test_read_report_text_and_pdf(tmp_path, monkeypatch):
+    ans = json.dumps({"title": "Report", "summary": "s", "actors": ["APT29"],
+                      "techniques": [{"id": "T1003.001", "why": "mimikatz"}],
+                      "iocs": ["evil-update.example[.]com", "8.8.4.4", "invented.example.org"], "hunts": ["LSASS access"]})
+    api, f = _ai_api(tmp_path, monkeypatch, ans)
+    res = api.ai_read_report("splunk_spl", {"text": "They used mimikatz and contacted evil-update.example.com and 8.8.4.4."})
+    assert [t["id"] for t in res["techniques"]] == ["T1003.001"]
+    assert "evil-update.example.com" in res["iocs"] and "8.8.4.4" in res["iocs"]
+    assert "invented.example.org" not in res["iocs"]  # not in the report: dropped
+    pdf = tmp_path / "r.pdf"
+    pdf.write_bytes(b"%PDF-1.4 fake")
+    api._ask = lambda kind, name="": str(pdf)
+    res = api.ai_read_report("splunk_spl", {})
+    body = json.loads(f.calls[-1].data)
+    assert body["messages"][0]["content"][0]["type"] == "document"
+    assert res["techniques"]
+
+
+def test_pdf_refused_for_providers_without_pdf_input():
+    with pytest.raises(aimod.AIError, match="PDF"):
+        aimod.Assistant("grok", "m", "k", opener=FakeAI({})).complete("s", "p", pdf=b"%PDF-1")

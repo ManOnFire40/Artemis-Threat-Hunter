@@ -36,6 +36,17 @@ An 11-minute narrated video shows every feature used and tested in the app, in 1
 
 ## What's new
 
+- **More optional AI help, with an environment safeguard.** **Explain** any
+  query, **Plan it with AI** from a hunt question, **Draft report with AI** on a
+  case, **Read a threat report with AI** (PDF, link or text), **Fix with AI** when
+  Convert or Sigma lint reports an error, and **Ask AI about your coverage, cases
+  and intel**. **Let AI see my environment** is off by default: while it is off,
+  no SIEM or EDR logs, hits, case evidence or connection details are ever sent.
+  **Triage hits with AI** and **Suggest tuning with AI** need it turned on.
+- **Group-IB in the Intel feed and News.** With a Group-IB TI licence, threat
+  reports become campaigns, open threats (`hi/open_threats`) appear in the News
+  tab with their IOCs, and new vulnerabilities (`osi/vulnerability`) add CVEs
+  with exploit status.
 - **Optional AI assistant.** Pick Claude, ChatGPT, Gemini, Grok or a local
   model (Ollama, LM Studio) in **Settings > AI assistant (optional)** to draft a
   Sigma rule from a CVE, a news article or IOCs (**Draft rule with AI**), and to

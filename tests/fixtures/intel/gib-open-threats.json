@@ -1,0 +1,53 @@
+{
+ "count": 1,
+ "seqUpdate": 101,
+ "items": [
+  {
+   "id": "ot-0001",
+   "title": "Fictional loader BLUEFINCH targets clinics through fake invoices",
+   "text": "<p>Researchers describe BLUEFINCH, a fictional loader spread by fake invoice e-mails.</p><p>It runs <b>rundll32</b> to load its DLL, dumps LSASS memory and adds a Run key for persistence. It exploits CVE-2026-99002 on exposed gateways.</p>",
+   "link": "https://research.example.org/bluefinch",
+   "source": "Example Research",
+   "sourceType": "blog",
+   "threatActors": [
+    {
+     "id": "ta1",
+     "name": "Fictional Spider"
+    }
+   ],
+   "data": {
+    "malware": [
+     {
+      "id": "m1",
+      "name": "BLUEFINCH"
+     }
+    ],
+    "cve": [
+     {
+      "id": "CVE-2026-99002"
+     }
+    ],
+    "domains": [
+     "bluefinch-c2.example"
+    ],
+    "ip": [
+     "203.0.113.77"
+    ],
+    "urls": [],
+    "hashes": [
+     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "tags": [
+     "loader"
+    ],
+    "countries": [
+     {
+      "countryCode": "DE"
+     }
+    ]
+   },
+   "createdAt": "2026-12-15T08:00:00+00:00",
+   "dateDetected": "2026-12-15T07:30:00+00:00"
+  }
+ ]
+}

@@ -1472,6 +1472,7 @@
       copy.setAttribute("aria-label", "Copy query: " + card.title);
       bar.appendChild(copy);
       liveButtons(bar, card, version, technique);
+      aiExplainButton(bar, card, version);
       wrap.appendChild(bar);
       var pre = el("pre", "query");
       pre.tabIndex = 0;
@@ -3903,6 +3904,18 @@
       li.addEventListener("click", function () { gotoLine(sed.dom.text, i.line); });
       host.appendChild(li);
     });
+    if (n.error && aiReady() && hasApi("ai_fix_query")) {
+      var fx = el("li", "lint-item lint-ai");
+      fx.appendChild(button("button-ghost", "edit", "Fix with AI", function () {
+        var errs = issues.filter(function (i) { return i.level === "error"; }).map(function (i) { return "line " + i.line + ": " + i.message; }).join("; ");
+        openAiFix("sigma", sed.text, errs, null, function (fixed) {
+          sed.dom.text.value = fixed;
+          sed.dom.text.dispatchEvent(new Event("input", { bubbles: true }));
+          runSigmaLint();
+        });
+      }));
+      host.appendChild(fx);
+    }
   }
 
   function gotoLine(ta, line) {
@@ -8311,6 +8324,17 @@
       pre.appendChild(document.createTextNode(snippet + "\n" + new Array((from ? 1 : 0) + res.column - from).join(" ") + "^"));
       box.appendChild(pre);
     }
+    if (res.sourceId && aiReady() && hasApi("ai_fix_query")) {
+      var fr = el("div", "tool-actions");
+      fr.appendChild(button("", "edit", "Fix with AI", function () {
+        openAiFix(res.sourceId, cvt.text, res.error + (res.line ? " (line " + res.line + ", column " + res.column + ")" : ""), cvt.event || null, function (fixed) {
+          cvt.text = fixed;
+          if (cvt.input) cvt.input.value = fixed;
+          runConvert();
+        });
+      }));
+      box.appendChild(fr);
+    }
     return box;
   }
 
@@ -9725,6 +9749,7 @@
     var row = el("div", "tool-actions");
     row.appendChild(button("button-primary", "zoom", "Build hunt plan", function () { runHypothesis(); }));
     f.appendChild(row);
+    aiHuntBox(f);
   }
 
   function hypothesisArgs() {
@@ -9741,7 +9766,7 @@
   }
 
   function runHypothesis(given) {
-    var a = given && (given.actor || given.intel) ? given : hypothesisArgs();
+    var a = given && (given.actor || given.intel || given.ids) ? given : hypothesisArgs();
     if (!a) { showToast(hyp.mode === "group" ? "Pick a group from the list" : "Enter at least one technique id", true); return; }
     var vid = state.versionId, seq = ++hyp.seq;
     Promise.resolve(state.api.hypothesis_build(vid, a.ids, a.actor, a.intel || null)).then(function (res) {
@@ -9749,7 +9774,7 @@
       if (!res || res.error) { showToast("Couldn't build the plan: " + ((res && res.error) || "no answer"), true); return; }
       hyp.plan = res;
       hyp.planFor = { vid: vid, args: a };
-      hyp.statement = null;
+      hyp.statement = (given && given.statement) || null;
       renderHypothesis();
     });
   }
@@ -10395,6 +10420,7 @@
     var acts = el("div", "camp-actions");
     acts.appendChild(button("button-primary", "download", "Report (PDF)", function () { caseReport("pdf"); }));
     acts.appendChild(button("", "download", "Report (Markdown)", function () { caseReport("md"); }));
+    if (aiReady() && hasApi("ai_case_report")) acts.appendChild(button("", "edit", "Draft report with AI", function () { openAiCaseReport(c); }));
     acts.appendChild(button("", c.status === "closed" ? "retry" : "check", c.status === "closed" ? "Reopen" : "Close case", function () {
       caseDo(function () { return state.api.case_save({ id: c.id, status: c.status === "closed" ? "open" : "closed" }); }, "Couldn't change the case");
     }));
@@ -10955,6 +10981,7 @@
   function liveRun() {
     if (!lw || lw.busy) return;
     lw.error = null;
+    lw.triage = null;
     liveBusy(true);
     renderLive();
     Promise.resolve(state.api.live_run(lw.version.id, lw.card.query, lw.window, lw.limit)).then(function (res) {
@@ -10993,6 +11020,7 @@
     head.appendChild(sent);
     box.appendChild(head);
     if (n) box.appendChild(liveSaveToCase(res));
+    if (n) box.appendChild(aiTriageBox(res));
     if (!n) {
       box.appendChild(el("p", "tool-note", "Nothing matched in " + res.window_label.toLowerCase() +
         ". Try a longer time range, or check that the data is collected (Coverage tab)."));
@@ -11115,7 +11143,10 @@
     box.appendChild(row);
     if (lw.backtest && lw.backtest !== "running") {
       if (lw.backtest.error) box.appendChild(el("p", "tool-note is-warning", "Backtest: " + lw.backtest.error));
-      else backtestPanel(box, lw.backtest);
+      else {
+        if (!lw.tune || lw.tune.query !== lw.card.query) lw.tune = { targetId: lw.version.id, query: lw.card.query, res: null };
+        backtestPanel(box, lw.backtest, lw.tune);
+      }
     }
     return box;
   }
@@ -12937,6 +12968,7 @@
       row.appendChild(el("p", "field-hint", s.about));
       if (s.fetched) row.appendChild(el("p", "tool-note" + (s.ok === false ? " is-warning" : ""), s.ok === false ? "Failed " + intelAgo(s.fetched) + ": " + s.error
         : "Pulled " + intelAgo(s.fetched) + (s.added ? ": " + s.added + " new" : "")));
+      if (s.note && s.ok !== false) row.appendChild(el("p", "tool-note", s.note));
       (INTEL_KEY_FIELDS[s.id] || []).forEach(function (f) {
         var inp = el("input", "input intel-key");
         var secret = f[0] !== "misp_url" && f[0] !== "gib_user";
@@ -13302,7 +13334,7 @@
   }
 
   /* -- Backtest -- */
-  function backtestPanel(host, r) {
+  function backtestPanel(host, r, ctx) {
     var box = el("div", "backtest-panel is-" + r.verdict);
     box.appendChild(el("p", "backtest-summary", r.summary));
     var facts = el("dl", "case-kv intel-facts");
@@ -13347,6 +13379,7 @@
       box.appendChild(det);
     }
     host.appendChild(box);
+    aiTuneBox(box, r, ctx);
   }
 
   function runBacktest(targetId, query, done) {
@@ -13365,7 +13398,8 @@
         }));
         return;
       }
-      backtestPanel(body, dt.res);
+      dt.tune = dt.tune || { targetId: targetId, query: query, res: null };
+      backtestPanel(body, dt.res, dt.tune);
     } });
     liveInfo(false).then(function () {
       runBacktest(targetId, query, function (res) { if (tw) { tw.data.res = res; renderToolWin(); } });
@@ -13526,6 +13560,19 @@
       list.appendChild(row);
     });
     body.appendChild(list);
+    var envBox = el("div", "ai-env " + (inf.share_environment ? "is-on" : "is-off"));
+    var envLab = el("label", "ai-env-head");
+    var envCb = el("input");
+    envCb.type = "checkbox"; envCb.id = "ai-share-env"; envCb.checked = !!inf.share_environment;
+    envCb.addEventListener("change", function () { aiSave({ share_environment: envCb.checked }); });
+    envLab.appendChild(envCb);
+    envLab.appendChild(el("span", "ai-env-title", "Let AI see my environment (SIEM and EDR logs, hits, live connections, deployed detections)"));
+    envLab.appendChild(el("span", "intel-badge " + (inf.share_environment ? "is-warn" : "is-plan"), inf.share_environment ? "On" : "Off"));
+    envBox.appendChild(envLab);
+    envBox.appendChild(el("p", "field-hint", inf.share_environment
+      ? "On: AI triage of live-run hits, false positive tuning from backtests, case evidence and your live connections can be sent to the AI provider. You still see what will be sent before anything goes."
+      : "Off (the default): no log rows, hits, case evidence, live connection details or deployed detections are ever sent to the AI. AI still helps with everything else in Artemis: explaining and fixing queries, hunt plans, threat reports, case notes, coverage and the Intel feed."));
+    body.appendChild(envBox);
     body.appendChild(el("p", inf.ready ? "tool-note" : "tool-note is-warning",
       inf.ready ? "Ready: " + inf.label + " (" + inf.model + ")." : inf.provider ? "Add the key and the model to use " + inf.label + "." : "AI is off."));
   }
@@ -13542,6 +13589,8 @@
     if (state.view === "intel" && iv.built) { renderIntelSide(); renderIntelItem(); }
     if (state.view === "news" && nv.built) renderNewsItem();
     if (iocv.built) renderIocResults();
+    if (state.view === "plans" && hyp.built) renderHypothesisSide();
+    if (lw && typeof renderLive === "function") renderLive();
   }
 
   /* -- AI rule draft -- */
@@ -13639,6 +13688,384 @@
     } });
   }
 
+  /* -- More AI helpers (all optional) and the environment safeguard -- */
+
+  function aiEnvShared() { return !!(ai.info && ai.info.share_environment); }
+
+  function aiEnvNote(host, needs) {
+    var on = aiEnvShared();
+    var p = el("p", "ai-env " + (on ? "is-on" : "is-off"));
+    p.appendChild(icon(on ? "alert" : "check"));
+    p.appendChild(el("span", null, on ? "Environment shared: SIEM and EDR results in this window can be sent to " + ((ai.info && ai.info.label) || "your AI provider") + "."
+      : needs ? "Off: 'Let AI see my environment' is off, so SIEM and EDR results stay on this computer." : "Environment not shared: no SIEM or EDR logs, hits or connections are sent."));
+    var ch = el("button", "link-button", "Change");
+    ch.type = "button";
+    ch.addEventListener("click", function () { closeToolWin(); openAiSettings(); });
+    p.appendChild(ch);
+    host.appendChild(p);
+  }
+
+  function aiByLine(host, res, extra) {
+    host.appendChild(el("p", "camp-item-meta", "By " + res.provider + " (" + res.model + ")" + (extra ? ". " + extra : ". Check it before you act on it.")));
+  }
+
+  function aiError(host, res) {
+    host.appendChild(el("p", "tool-note is-warning", res.error));
+    if (res.env_off) host.appendChild(button("", "gear", "Open AI settings", function () { closeToolWin(); openAiSettings(); }));
+  }
+
+  // One request, then its result: { kicker, title, intro, sendLabel, call(), render(body, res), material? }
+  function openAiTask(o) {
+    openToolWin({ kicker: o.kicker, title: o.title, data: {}, render: function (body, dt) {
+      if (!dt.res) {
+        if (o.intro) body.appendChild(el("p", "field-hint", o.intro));
+        if (o.material) {
+          var det = el("details", "ai-sent");
+          det.appendChild(el("summary", null, "What will be sent (" + o.material.length.toLocaleString("en-US") + " characters)"));
+          det.appendChild(el("pre", "ai-material", o.material));
+          body.appendChild(det);
+        }
+        aiEnvNote(body, false);
+        var row = el("div", "tool-actions");
+        var go = button("button-primary", "send", dt.loading ? "Asking " + ((ai.info && ai.info.label) || "AI") + "\u2026" : o.sendLabel || "Send to " + ((ai.info && ai.info.label) || "AI"), function () {
+          dt.loading = true; tw.busy = true; renderToolWin();
+          Promise.resolve(o.call()).then(function (res) {
+            if (!tw) return;
+            tw.busy = false; dt.loading = false; dt.res = res || { error: "no answer" }; renderToolWin();
+          }, function (err) { if (tw) { tw.busy = false; dt.loading = false; dt.res = { error: String(err && err.message || err) }; renderToolWin(); } });
+        });
+        go.disabled = !!dt.loading || !aiReady();
+        row.appendChild(go);
+        body.appendChild(row);
+        return;
+      }
+      if (dt.res.error) { aiError(body, dt.res); return; }
+      o.render(body, dt.res);
+    } });
+    if (o.auto && aiReady()) {
+      var b = els.toolWin.querySelector(".tool-actions .button-primary");
+      if (b) b.click();
+    }
+  }
+
+  function aiMarkdownResult(body, res, fileStem) {
+    aiByLine(body, res);
+    var row = el("div", "tool-actions");
+    var cp = button("button-ghost copy-button", "copy", "Copy", function () { copyWithFeedback(cp, res.markdown, "copy", "Copy"); });
+    row.appendChild(cp);
+    if (fileStem && hasApi("save_text")) row.appendChild(button("button-ghost", "download", "Save as Markdown", function () {
+      apiCall(function () { return state.api.save_text(fileStem + ".md", res.markdown); }, function (r) { showToast("Saved " + (r.path || "")); }, "Couldn't save");
+    }));
+    body.appendChild(row);
+    markdownBlocks(body, res.markdown);
+  }
+
+  /* 1. Explain a query */
+  function openAiExplain(targetId, query, title) {
+    var v = findVersion(targetId);
+    openAiTask({ kicker: "Explain with AI", title: title || "Explain this query", auto: true,
+      intro: "Sends this query and the platform name (" + (v ? v.label : targetId) + ") and nothing else.",
+      material: query, sendLabel: "Explain",
+      call: function () { return state.api.ai_explain_query(targetId, query, title || ""); },
+      render: function (body, res) { aiMarkdownResult(body, res, null); body.appendChild(codeBox(v ? v.label : "Query", query, "")); } });
+  }
+
+  function aiExplainButton(bar, card, version) {
+    if (!aiReady() || !hasApi("ai_explain_query") || !card.query || !version) return;
+    var b = button("button-ghost", "info", "Explain", function () { openAiExplain(version.id, card.query, card.title); });
+    b.title = "Explain this query in plain language with " + ((ai.info && ai.info.label) || "AI");
+    b.setAttribute("aria-label", "Explain query with AI: " + card.title);
+    bar.appendChild(b);
+  }
+
+  /* 2. Hunt plan from a question */
+  function aiHuntBox(f) {
+    if (!aiReady() || !hasApi("ai_hunt_question")) return;
+    var box = el("div", "ai-hunt-box");
+    box.appendChild(el("p", "popover-label", "Or ask AI"));
+    var ta = el("textarea", "input");
+    ta.rows = 3;
+    ta.placeholder = "e.g. Is anyone dumping credentials from LSASS after a phishing email?";
+    ta.value = hyp.aiQuestion || "";
+    ta.addEventListener("input", function () { hyp.aiQuestion = ta.value; });
+    box.appendChild(field("Hunt question", ta, "Only the question is sent. Artemis keeps the ATT&CK techniques it knows and builds the plan."));
+    var go = button("", "send", hyp.aiBusy ? "Thinking\u2026" : "Plan it with AI", function () {
+      if (!String(hyp.aiQuestion || "").trim()) { showToast("Type a question first", true); return; }
+      hyp.aiBusy = true; renderHypothesisSide();
+      Promise.resolve(state.api.ai_hunt_question(state.versionId, hyp.aiQuestion)).then(function (res) {
+        hyp.aiBusy = false;
+        if (!res || res.error) { hyp.aiNote = null; renderHypothesisSide(); showToast("AI couldn't plan it: " + ((res && res.error) || "no answer"), true); return; }
+        hyp.aiNote = res;
+        hyp.mode = "techniques";
+        hyp.text = res.techniques.map(function (t) { return t.id; }).join(", ");
+        renderHypothesisSide();
+        runHypothesis({ ids: res.techniques.map(function (t) { return t.id; }), actor: null, intel: null, statement: res.hypothesis });
+      });
+    });
+    go.disabled = !!hyp.aiBusy;
+    box.appendChild(go);
+    var n = hyp.aiNote;
+    if (n) {
+      var ul = el("ul", "ai-list ai-hunt-why");
+      n.techniques.forEach(function (t) { ul.appendChild(el("li", null, t.id + " " + t.name + (t.why ? ": " + t.why : ""))); });
+      box.appendChild(ul);
+      if (n.notes) box.appendChild(el("p", "field-hint", n.notes));
+      if (n.unknown && n.unknown.length) box.appendChild(el("p", "field-hint", "Left out (not ATT&CK ids Artemis knows): " + n.unknown.join(", ")));
+      box.appendChild(el("p", "camp-item-meta", "Suggested by " + n.provider + " (" + n.model + ")."));
+    }
+    f.appendChild(box);
+  }
+
+  /* 3. Triage live-run hits (needs the environment safeguard) */
+  function aiTriageBox(res) {
+    var box = el("div", "ai-triage");
+    if (!aiReady() || !hasApi("ai_triage") || !res.rows || !res.rows.length) return box;
+    var t = lw.triage;
+    if (!aiEnvShared()) {
+      var off = el("p", "tool-note ai-env is-off");
+      off.appendChild(icon("block"));
+      off.appendChild(el("span", null, "AI triage is off: these hits are SIEM or EDR data, and 'Let AI see my environment' is off. "));
+      var ch = el("button", "link-button", "Change in AI settings");
+      ch.type = "button";
+      ch.addEventListener("click", function () { closeLive(); openAiSettings(); });
+      off.appendChild(ch);
+      box.appendChild(off);
+      return box;
+    }
+    if (!t || t === "running") {
+      var b = button("", "send", t === "running" ? "Triaging\u2026" : "Triage hits with AI", function () {
+        lw.triage = "running"; renderLive();
+        Promise.resolve(state.api.ai_triage(lw.version ? lw.version.id : state.versionId,
+          { columns: res.columns, rows: res.rows.slice(0, 60), query: res.query }, lw.card ? lw.card.title : "")).then(function (r) {
+          if (!lw) return;
+          lw.triage = r || { error: "no answer" }; renderLive();
+        });
+      });
+      b.disabled = t === "running";
+      b.title = "Sends up to 60 rows and the query to " + ((ai.info && ai.info.label) || "your AI provider") + " (environment sharing is on)";
+      box.appendChild(b);
+      return box;
+    }
+    if (t.error) { box.appendChild(el("p", "tool-note is-warning", "Triage: " + t.error)); return box; }
+    box.appendChild(el("p", "ai-triage-sum", t.summary));
+    var labels = { likely_tp: ["Likely malicious", "is-bad"], likely_fp: ["Likely benign", "is-ok"], unclear: ["Unclear", "is-muted"] };
+    var ul = el("ul", "ai-triage-rows");
+    t.rows.forEach(function (r) {
+      var li = el("li");
+      var l = labels[r.verdict];
+      li.appendChild(el("span", "intel-badge rh-status " + l[1], "Row " + r.row + ": " + l[0]));
+      li.appendChild(el("span", null, r.reason));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    if (t.next_steps && t.next_steps.length) {
+      var ns = el("ul", "quality-fixes");
+      t.next_steps.forEach(function (s) { ns.appendChild(el("li", null, s)); });
+      box.appendChild(el("p", "quality-sub", "Next steps"));
+      box.appendChild(ns);
+    }
+    box.appendChild(el("p", "camp-item-meta", "By " + t.provider + " (" + t.model + ") from " + plural(t.sent_rows, "row") + ". A suggestion, not a verdict: tag the evidence yourself."));
+    return box;
+  }
+
+  /* 4. Draft the case report */
+  function openAiCaseReport(c) {
+    Promise.resolve(state.api.ai_case_material(c.id)).then(function (m) {
+      if (!m || m.error) { showToast("Couldn't read the case: " + ((m && m.error) || "no answer"), true); return; }
+      openAiTask({ kicker: "Case report with AI", title: "Draft the report for " + c.name,
+        intro: "Sends the case name, summary, queries, your notes and the timeline. " + (m.evidence_total ?
+          (m.evidence_shared ? plural(m.evidence_shared, "evidence row") + " are included (environment sharing is on)."
+            : "Its " + plural(m.evidence_total, "evidence row") + " are SIEM or EDR data and are not sent.") : ""),
+        material: m.material, sendLabel: "Draft the report",
+        call: function () { return state.api.ai_case_report(c.id); },
+        render: function (body, res) {
+          aiMarkdownResult(body, res, "case-report-" + c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40));
+          var sum = (res.markdown.split(/^##\s+Summary\s*$/m)[1] || "").split(/^##\s/m)[0].trim();
+          if (sum && hasApi("case_save")) {
+            body.insertBefore(button("", "check", "Use the summary as the case summary", function () {
+              apiCall(function () { return state.api.case_save({ id: c.id, summary: sum.slice(0, 4000) }); }, function () {
+                showToast("Case summary updated"); if (typeof caseRefresh === "function") caseRefresh();
+              }, "Couldn't update the case");
+            }), body.querySelector(".ai-text"));
+          }
+        } });
+    });
+  }
+
+  /* 5. Read a threat report */
+  function openAiReadReport() {
+    openToolWin({ kicker: "Read a threat report with AI", title: "Read a threat report", data: { text: "", url: "" }, render: function (body, dt) {
+      if (dt.res && !dt.res.error) { renderAiReport(body, dt.res); return; }
+      body.appendChild(el("p", "field-hint", "Open a PDF or text file, paste a link or paste the text. " + ((ai.info && ai.info.label) || "The AI provider") +
+        " reads it and lists the techniques, IOCs and hunt ideas; Artemis keeps the ATT&CK techniques it knows and the IOCs that appear in the report."));
+      aiEnvNote(body, false);
+      var row = el("div", "tool-actions");
+      var file = button("button-primary", "upload", dt.loading ? "Reading\u2026" : "Open a PDF or text file\u2026", function () { send({}); });
+      file.disabled = !!dt.loading || !aiReady();
+      row.appendChild(file);
+      body.appendChild(row);
+      var u = el("input", "input");
+      u.type = "url"; u.placeholder = "https://"; u.value = dt.url;
+      u.addEventListener("input", function () { dt.url = u.value; });
+      body.appendChild(field("Or a link", u, "Artemis downloads the page and sends its text."));
+      var ta = el("textarea", "input");
+      ta.rows = 6; ta.value = dt.text;
+      ta.addEventListener("input", function () { dt.text = ta.value; });
+      body.appendChild(field("Or paste the text", ta));
+      var r2 = el("div", "tool-actions");
+      var go = button("", "send", "Read it", function () {
+        if (String(dt.url).trim()) send({ url: dt.url.trim() });
+        else if (String(dt.text).trim()) send({ text: dt.text });
+        else showToast("Paste a link or the text, or open a file", true);
+      });
+      go.disabled = !!dt.loading || !aiReady();
+      r2.appendChild(go);
+      body.appendChild(r2);
+      if (dt.res && dt.res.error) aiError(body, dt.res);
+      function send(src) {
+        dt.loading = true; tw.busy = true; dt.res = null; renderToolWin();
+        Promise.resolve(state.api.ai_read_report(state.versionId, src)).then(function (res) {
+          if (!tw) return;
+          tw.busy = false; dt.loading = false;
+          dt.res = res && res.cancelled ? null : res || { error: "no answer" };
+          renderToolWin();
+        });
+      }
+    } });
+  }
+
+  function renderAiReport(body, res) {
+    body.appendChild(el("h3", "ai-h", res.title));
+    aiByLine(body, res, "From " + res.source + ". Check it against the report.");
+    if (res.summary) body.appendChild(el("p", "ai-text", res.summary));
+    var row = el("div", "tool-actions");
+    if (res.techniques.length) row.appendChild(button("button-primary", "zoom", "Build hunt plan (" + plural(res.techniques.length, "technique") + ")", function () {
+      var ids = res.techniques.map(function (t) { return t.id; });
+      closeToolWin();
+      setView("plans");
+      hyp.mode = "techniques"; hyp.text = ids.join(", ");
+      runHypothesis({ ids: ids, actor: null, intel: null, statement: res.summary });
+    }));
+    if (res.iocs.length) row.appendChild(button("", "scan", "Hunt the " + plural(res.iocs.length, "IOC"), function () {
+      closeToolWin();
+      iocv.text = res.iocs.join("\n");
+      setView("iocs");
+      if (iocv.input) iocv.input.value = iocv.text;
+      runIocHunt();
+    }));
+    body.appendChild(row);
+    if (res.actors.length) body.appendChild(el("p", "camp-item-meta", "Threat actors: " + res.actors.join(", ")));
+    if (res.techniques.length) {
+      var ul = el("ul", "ai-list");
+      res.techniques.forEach(function (t) { ul.appendChild(el("li", null, t.id + " " + t.name + (t.why ? ": " + t.why : ""))); });
+      body.appendChild(el("p", "quality-sub", "Techniques"));
+      body.appendChild(ul);
+    }
+    if (res.iocs.length) body.appendChild(codeBox("IOCs", res.iocs.join("\n"), "lang-generic"));
+    if (res.hunts.length) {
+      var hl = el("ul", "ai-list");
+      res.hunts.forEach(function (h) { hl.appendChild(el("li", null, h)); });
+      body.appendChild(el("p", "quality-sub", "Hunt ideas"));
+      body.appendChild(hl);
+    }
+  }
+
+  /* 6. Fix a broken query or Sigma rule */
+  function openAiFix(targetId, text, error, event, apply) {
+    var v = targetId === "sigma" ? null : findVersion(targetId);
+    openAiTask({ kicker: "Fix with AI", title: v ? "Fix the " + v.label + " query" : "Fix the Sigma rule",
+      intro: "Sends the " + (v ? "query" : "rule") + " and the error. Artemis checks the fix before you use it.",
+      material: "Error: " + error + "\n\n" + text, sendLabel: "Fix it",
+      call: function () { return state.api.ai_fix_query(targetId, text, error, event || null); },
+      render: function (body, res) {
+        aiByLine(body, res);
+        body.appendChild(el("p", res.ok ? "tool-note" : "tool-note is-warning", res.ok ? "Artemis reads the fixed " + (v ? "query" : "rule") + " without errors."
+          : "Still not right: " + (res.still || (res.issues || []).filter(function (i) { return i.level === "error"; }).map(function (i) { return "line " + i.line + ": " + i.message; }).join("; "))));
+        body.appendChild(codeBox(v ? v.label : "Sigma", res.fixed, v ? "" : "lang-sigma"));
+        if (apply) {
+          var row = el("div", "tool-actions");
+          row.appendChild(button("button-primary", "check", "Use the fixed version", function () { closeToolWin(); apply(res.fixed); }));
+          body.appendChild(row);
+        }
+        if (res.notes) markdownBlocks(body, res.notes);
+      } });
+  }
+
+  /* 7. Tuning suggestions from a backtest (needs the environment safeguard) */
+  function aiTuneBox(host, r, ctx) {
+    if (!ctx || !aiReady() || !hasApi("ai_tune") || !r.count) return;
+    var box = el("div", "ai-tune");
+    host.appendChild(box);
+    function draw() {
+      box.textContent = "";
+      if (!aiEnvShared()) {
+        box.appendChild(el("p", "tool-note ai-env is-off", "AI tuning suggestions are off: the backtest values are SIEM or EDR data, and 'Let AI see my environment' is off (Settings > AI assistant)."));
+        return;
+      }
+      if (!ctx.res || ctx.res === "running") {
+        var b = button("", "send", ctx.res === "running" ? "Asking\u2026" : "Suggest tuning with AI", function () {
+          ctx.res = "running"; draw();
+          Promise.resolve(state.api.ai_tune(ctx.targetId, ctx.query, r)).then(function (res) { ctx.res = res || { error: "no answer" }; draw(); });
+        });
+        b.disabled = ctx.res === "running";
+        box.appendChild(b);
+        return;
+      }
+      if (ctx.res.error) { box.appendChild(el("p", "tool-note is-warning", ctx.res.error)); return; }
+      aiByLine(box, ctx.res, "Add an exclusion only if the value is known good.");
+      markdownBlocks(box, ctx.res.markdown);
+    }
+    draw();
+  }
+
+  /* 8. Chat about coverage, cases and the Intel feed */
+  function openAiChat() {
+    ai.chat = ai.chat || [];
+    openToolWin({ kicker: "Ask AI", title: "Ask about your coverage, cases and intel", data: { text: "" }, render: function (body, dt) {
+      body.appendChild(el("p", "field-hint", "Each question sends your query coverage for " + ((currentVersion() || {}).label || "this platform") +
+        ", your case names and summaries, and the top of the Intel feed" + (aiEnvShared() ? ", plus deployed detections, live connection names and case evidence (environment sharing is on)." : ".")));
+      aiEnvNote(body, false);
+      var log = el("div", "ai-chat-log");
+      log.setAttribute("aria-live", "polite");
+      if (!ai.chat.length) log.appendChild(el("p", "tool-note", "Try: Which tactics have the fewest hunt queries? What should I hunt first this week? Summarise my open cases."));
+      ai.chat.forEach(function (m) {
+        var b = el("div", "ai-chat-msg is-" + m.role);
+        if (m.role === "assistant") markdownBlocks(b, m.content); else b.appendChild(el("p", null, m.content));
+        log.appendChild(b);
+      });
+      if (dt.loading) log.appendChild(el("p", "tool-note", "Thinking\u2026"));
+      body.appendChild(log);
+      var ta = el("textarea", "input ai-chat-input");
+      ta.rows = 3; ta.value = dt.text;
+      ta.placeholder = "Ask a question";
+      ta.setAttribute("aria-label", "Question");
+      ta.addEventListener("input", function () { dt.text = ta.value; });
+      ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+      body.appendChild(ta);
+      var row = el("div", "tool-actions");
+      var go = button("button-primary", "send", "Send", send);
+      go.disabled = !!dt.loading || !aiReady();
+      row.appendChild(go);
+      if (ai.chat.length) row.appendChild(button("button-ghost", "close", "Clear the conversation", function () { ai.chat = []; renderToolWin(); }));
+      body.appendChild(row);
+      if (dt.error) body.appendChild(el("p", "tool-note is-warning", dt.error));
+      setTimeout(function () { log.scrollTop = log.scrollHeight; if (!dt.loading) ta.focus({ preventScroll: true }); }, 0);
+      function send() {
+        var q = String(dt.text || "").trim();
+        if (!q || dt.loading) return;
+        ai.chat.push({ role: "user", content: q });
+        dt.text = ""; dt.loading = true; dt.error = null; tw.busy = true; renderToolWin();
+        Promise.resolve(state.api.ai_chat(state.versionId, ai.chat.slice(-20))).then(function (res) {
+          if (!tw) return;
+          tw.busy = false; dt.loading = false;
+          if (!res || res.error) { ai.chat.pop(); dt.text = q; dt.error = (res && res.error) || "no answer"; }
+          else ai.chat.push({ role: "assistant", content: res.text });
+          renderToolWin();
+        });
+      }
+    } });
+  }
+
   function aiSettingsItems(item) {
     var out = [];
     if (!hasApi("ai_info")) return out;
@@ -13648,6 +14075,10 @@
       function () { closePopover(false); if (aiReady()) openAiBriefing(); else openAiSettings(); }));
     out.push(item("edit", "Draft a rule with AI from a description\u2026", "Describe the behaviour or paste a report: get a Sigma rule, its query, a quality score",
       function () { closePopover(false); openAiFromText(); }));
+    out.push(item("send", "Ask AI about your coverage, cases and intel\u2026", "A chat that knows your hunt coverage, case notes and the Intel feed. SIEM and EDR data only if you allow it",
+      function () { closePopover(false); if (aiReady()) openAiChat(); else openAiSettings(); }));
+    out.push(item("upload", "Read a threat report with AI (PDF, link or text)\u2026", "Pulls out techniques, IOCs and hunt ideas, then builds a hunt plan",
+      function () { closePopover(false); if (aiReady()) openAiReadReport(); else openAiSettings(); }));
     return out;
   }
 

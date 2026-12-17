@@ -1,0 +1,35 @@
+{
+ "count": 1,
+ "seqUpdate": 303,
+ "items": [
+  {
+   "id": "apt-0007",
+   "title": "Fictional Bear phishing wave against ministries",
+   "shortDescription": "A fictional nation-state group sends ISO attachments.",
+   "threatActor": {
+    "id": "ta9",
+    "name": "Fictional Bear",
+    "isAPT": true
+   },
+   "mitreMatrix": [
+    {
+     "mitreId": "T1566.001",
+     "attackTactic": "initial-access"
+    },
+    {
+     "mitreId": "T1059.001",
+     "attackTactic": "execution"
+    }
+   ],
+   "indicators": [
+    {
+     "params": {
+      "domain": "fictional-bear.example",
+      "ipv4": "198.51.100.23"
+     }
+    }
+   ],
+   "datePublished": "2026-12-13T00:00:00+00:00"
+  }
+ ]
+}

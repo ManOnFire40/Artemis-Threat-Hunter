@@ -11,6 +11,7 @@ provider, the model names and the local server address are saved (<data dir>/ai.
 Standard library only (the project keeps its dependencies to PyYAML, pywebview and openpyxl), so each provider is
 called over its documented REST API.
 """
+import base64
 import json
 import re
 from pathlib import Path
@@ -19,6 +20,7 @@ from artemis.siem.http import Client, ConnectError
 
 AI_TIMEOUT = 300
 MAX_PROMPT = 120_000
+MAX_PDF = 20 * 1024 * 1024
 
 PROVIDERS = {
     "anthropic": {"label": "Claude (Anthropic)", "base": "https://api.anthropic.com",
@@ -65,7 +67,8 @@ def load_settings(base: Path | None) -> dict:
     provider = raw.get("provider") if raw.get("provider") in PROVIDERS else ""
     models = {k: str((raw.get("models") or {}).get(k) or PROVIDERS[k]["model"])[:120] for k in PROVIDERS}
     local_url = str(raw.get("local_url") or PROVIDERS["local"]["base"])[:300]
-    return {"provider": provider, "models": models, "local_url": local_url}
+    return {"provider": provider, "models": models, "local_url": local_url,
+            "share_environment": raw.get("share_environment") is True}
 
 
 def save_settings(base: Path, changes: dict) -> dict:
@@ -82,6 +85,10 @@ def save_settings(base: Path, changes: dict) -> dict:
         if v and not re.fullmatch(r"[\w.:/@+-]{1,120}", v):
             raise ValueError("a model name has only letters, digits and . : / @ + - _")
         cur["models"][k] = v
+    if "share_environment" in changes:
+        if not isinstance(changes["share_environment"], bool):
+            raise ValueError("share_environment is true or false")
+        cur["share_environment"] = changes["share_environment"]
     if "local_url" in changes:
         url = str(changes["local_url"] or "").strip().rstrip("/")
         try:
@@ -134,27 +141,46 @@ class Assistant:
         except ConnectError as e:
             raise AIError(_clean(str(e), self.key)) from None
 
-    def complete(self, system: str, prompt: str, max_tokens: int = 16000) -> dict:
-        """{"text", "model", "provider"}: one answer to `prompt`."""
+    def complete(self, system: str, prompt: str, max_tokens: int = 16000, pdf: bytes | None = None) -> dict:
+        """{"text", "model", "provider"}: one answer to `prompt` (optionally about a PDF document)."""
+        return self.chat(system, [{"role": "user", "content": prompt[:MAX_PROMPT]}], max_tokens, pdf)
+
+    def chat(self, system: str, messages: list[dict], max_tokens: int = 16000, pdf: bytes | None = None) -> dict:
+        """{"text", "model", "provider"}: the next answer in a conversation of {"role": "user"|"assistant",
+        "content": str} turns (the last one from the user). `pdf` is attached to the first user turn."""
         if not self.model:
             raise AIError("choose a model for " + PROVIDERS[self.provider]["label"] + " in Settings > AI assistant")
-        prompt = prompt[:MAX_PROMPT]
+        msgs = [{"role": m["role"], "content": str(m["content"])[:MAX_PROMPT]} for m in messages
+                if isinstance(m, dict) and m.get("role") in ("user", "assistant") and str(m.get("content") or "").strip()]
+        if not msgs or msgs[-1]["role"] != "user":
+            raise AIError("nothing to send")
+        if pdf is not None:
+            if len(pdf) > MAX_PDF:
+                raise AIError(f"the PDF is larger than {MAX_PDF // (1024 * 1024)} MB")
+            if self.provider not in ("anthropic", "gemini", "openai"):
+                raise AIError(PROVIDERS[self.provider]["label"] + " can't read PDF files here: paste the report's text, "
+                              "or use Claude, Gemini or ChatGPT")
         try:
             if self.provider == "anthropic":
-                text = self._anthropic(system, prompt, max_tokens)
+                text = self._anthropic(system, msgs, max_tokens, pdf)
             elif self.provider == "gemini":
-                text = self._gemini(system, prompt, max_tokens)
+                text = self._gemini(system, msgs, max_tokens, pdf)
             else:
-                text = self._chat(system, prompt, max_tokens)
+                text = self._chat(system, msgs, max_tokens, pdf)
         except ConnectError as e:
             raise AIError(_clean(str(e), self.key)) from None
         if not text.strip():
             raise AIError("the model returned no text")
         return {"text": text, "model": self.model, "provider": PROVIDERS[self.provider]["label"]}
 
-    def _anthropic(self, system, prompt, max_tokens):
-        body = {"model": self.model, "max_tokens": max_tokens, "system": system,
-                "messages": [{"role": "user", "content": prompt}]}
+    def _anthropic(self, system, msgs, max_tokens, pdf=None):
+        out = [dict(m) for m in msgs]
+        if pdf is not None:
+            first = next(m for m in out if m["role"] == "user")
+            first["content"] = [{"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
+                                                                 "data": base64.b64encode(pdf).decode()}},
+                                {"type": "text", "text": first["content"]}]
+        body = {"model": self.model, "max_tokens": max_tokens, "system": system, "messages": out}
         if _FALLBACK_MODELS.match(self.model):
             # Server-side fallback: if the model declines, the API re-runs the request on a fallback model.
             body["fallbacks"] = "default"
@@ -165,12 +191,18 @@ class Assistant:
             raise AIError("Claude declined this request" + (f" ({det.get('category')})" if det.get("category") else ""))
         return "".join(b.get("text", "") for b in (data or {}).get("content") or [] if b.get("type") == "text")
 
-    def _gemini(self, system, prompt, max_tokens):
+    def _gemini(self, system, msgs, max_tokens, pdf=None):
         model = self.model.split("/", 1)[-1]
         if not re.fullmatch(r"[\w.-]+", model):
             raise AIError("the Gemini model name is not valid")
-        body = {"systemInstruction": {"parts": [{"text": system}]},
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        contents, attached = [], pdf is None
+        for m in msgs:
+            parts = [{"text": m["content"]}]
+            if not attached and m["role"] == "user":
+                parts.insert(0, {"inline_data": {"mime_type": "application/pdf", "data": base64.b64encode(pdf).decode()}})
+                attached = True
+            contents.append({"role": "model" if m["role"] == "assistant" else "user", "parts": parts})
+        body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
                 "generationConfig": {"maxOutputTokens": max_tokens}}
         data = self.client.post_json(f"/models/{model}:generateContent", body=body)
         cands = (data or {}).get("candidates") or []
@@ -179,9 +211,14 @@ class Assistant:
             raise AIError("Gemini returned no answer" + (f" ({fb})" if fb else ""))
         return "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts") or [])
 
-    def _chat(self, system, prompt, max_tokens):
-        body = {"model": self.model, "messages": [{"role": "system", "content": system},
-                                                  {"role": "user", "content": prompt}]}
+    def _chat(self, system, msgs, max_tokens, pdf=None):
+        out = [{"role": "system", "content": system}] + [dict(m) for m in msgs]
+        if pdf is not None:
+            first = next(m for m in out if m["role"] == "user")
+            first["content"] = [{"type": "file", "file": {"filename": "report.pdf", "file_data":
+                                 "data:application/pdf;base64," + base64.b64encode(pdf).decode()}},
+                                {"type": "text", "text": first["content"]}]
+        body = {"model": self.model, "messages": out}
         if self.provider != "openai":
             body["max_tokens"] = max_tokens
         data = self.client.post_json("/chat/completions", body=body)
@@ -243,3 +280,85 @@ def extract_sigma(text: str) -> tuple[str, str]:
         raise AIError("the answer has no Sigma rule in a yaml code block")
     rest = (text[:m.start()] + text[m.end():]).strip()
     return m.group(1).strip() + "\n", rest
+
+
+# ------------------------------------------------------------------------------------------------ more assistants
+
+EXPLAIN_SYSTEM = (
+    "You explain threat hunting queries to SOC analysts in plain language. Say what the query looks for, which "
+    "events and fields it reads, what each condition does, which attack technique it hunts and why, what it would "
+    "miss, and what legitimate activity may match. Markdown, short sections, under 300 words. Do not rewrite the "
+    "query unless it has an error; then point it out.")
+
+HUNT_SYSTEM = (
+    "You turn a threat hunting question into MITRE ATT&CK techniques to hunt. Answer with one JSON object only, "
+    'no prose: {"hypothesis": "one or two sentences: what the attacker would do and what we expect to see", '
+    '"techniques": [{"id": "T1059.001", "why": "short reason"}], "notes": "data or scope advice, one sentence"}. '
+    "Use 3 to 10 real ATT&CK technique or sub-technique ids, most important first.")
+
+TRIAGE_SYSTEM = (
+    "You are a SOC analyst triaging the results of a threat hunting query. For each row, judge whether it is "
+    "likely malicious (likely_tp), likely benign (likely_fp) or unclear, from the values alone, and give a short "
+    "reason that names the values that decided it. Be cautious: say unclear when the row does not show enough. "
+    'Answer with one JSON object only: {"summary": "two sentences", "rows": [{"row": 1, "verdict": '
+    '"likely_tp|likely_fp|unclear", "reason": "..."}], "next_steps": ["..."]}.')
+
+CASE_SYSTEM = (
+    "You write threat hunting case reports. From the case below write Markdown with: '## Summary' (3 to 5 "
+    "sentences: what was hunted, what was found, the conclusion), '## Timeline' (the key events in order, with "
+    "times), '## Findings' (what the evidence shows; say when evidence was not shared), and '## Next steps' (3 to 6 "
+    "concrete actions). Only use facts from the case; write 'unknown' rather than guess.")
+
+REPORT_SYSTEM = (
+    "You read threat intelligence reports for a threat hunting team. Answer with one JSON object only: "
+    '{"title": "...", "summary": "3 sentences", "actors": ["..."], "techniques": [{"id": "T1003.001", '
+    '"why": "what the report says the attacker did"}], "iocs": ["hashes, IP addresses, domains, URLs, file names '
+    'exactly as written in the report"], "hunts": ["one hunt idea per line"]}. Only list techniques and IOCs the '
+    "report supports; never invent indicators.")
+
+FIX_SYSTEM = (
+    "You fix threat hunting queries and Sigma rules that fail to convert or lint. Keep the detection logic and "
+    "intent; change only what the error requires. Answer with the corrected query or rule in one code block, then "
+    "'What changed' with 1 to 4 bullet points.")
+
+TUNE_SYSTEM = (
+    "You are a detection engineer tuning a noisy rule from its backtest results. Suggest exclusions and changes "
+    "that cut false positives without hiding attacks: say which values look like known-good activity and why, "
+    "what an attacker could abuse if it were excluded, and give the exclusion clauses in the platform's query "
+    "language in code blocks. Markdown, under 350 words.")
+
+CHAT_SYSTEM = (
+    "You are the assistant inside Artemis Threat Hunter, a desktop app for threat hunters: hunt queries for many "
+    "SIEM and EDR platforms, Sigma and YARA rules, ATT&CK coverage, hunt plans, campaigns, cases and a daily intel "
+    "feed. Answer questions about the user's Artemis data given in <context>, and about threat hunting in general. "
+    "Be concise and practical; name the Artemis tab or button to use. When the context says environment data is "
+    "not shared, you have no SIEM or EDR logs, live connections or deployed detections: say so if asked about them, "
+    "and never guess them.")
+
+_CODE_BLOCK = re.compile(r"```[\w|.+-]*\s*\n(.*?)```", re.S)
+
+
+def extract_code(text: str) -> tuple[str, str]:
+    """(the first code block, the rest of the answer)."""
+    m = _CODE_BLOCK.search(text or "")
+    if not m:
+        raise AIError("the answer has no code block")
+    return m.group(1).strip() + "\n", (text[:m.start()] + text[m.end():]).strip()
+
+
+def extract_json(text: str) -> dict:
+    """The JSON object in a model answer (bare, or in a code block)."""
+    t = (text or "").strip()
+    m = _CODE_BLOCK.search(t)
+    if m:
+        t = m.group(1).strip()
+    i, j = t.find("{"), t.rfind("}")
+    if i < 0 or j < i:
+        raise AIError("the answer is not in the expected format (no JSON object)")
+    try:
+        data = json.loads(t[i:j + 1])
+    except ValueError:
+        raise AIError("the answer is not in the expected format (bad JSON)") from None
+    if not isinstance(data, dict):
+        raise AIError("the answer is not in the expected format")
+    return data
