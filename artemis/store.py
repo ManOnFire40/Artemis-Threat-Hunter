@@ -158,6 +158,14 @@ class CardStore:
     def get_cards(self, target_id: str, technique_id: str) -> list[dict]:
         return self._cards.get(target_id, {}).get(technique_id, [])
 
+    def target_cards(self, target_id: str) -> list[dict]:
+        """Every card of one target that has a query, technique by technique (the vendor rule library's
+        built-in rules)."""
+        out = []
+        for tid in sorted(self._cards.get(target_id, {})):
+            out.extend(c for c in self._cards[target_id][tid] if c.get("query"))
+        return out
+
     def yara(self, technique_id: str) -> list[dict]:
         """YARA rules mapped to a technique: the analyst's own first, then curated, then YARA Forge. Each dict
         has rule_id, name, text (self-contained), source, author, license, reference, mapping, compiled_ok and

@@ -29,6 +29,8 @@
         <li><b>Hunt plan</b>: turn a hypothesis or a threat actor into a plan: data sources to check and queries in order.</li>
         <li><b>Cases</b>: keep an investigation's evidence, verdicts, notes and timeline, then export the hunt report.</li>
         <li><b>IOCs</b>: paste hashes, IPs, domains or URLs and get hunt queries for them on your platform.</li>
+        <li><b>Convert</b>: paste a query for one platform and get it for every other platform.</li>
+        <li><b>Rule library</b>: your saved queries for each platform next to the built-in ones.</li>
         <li><b>Docs</b>: how every feature works, with screenshots and keyboard shortcuts.</li>
       </ul></li>
     <li><b>Technique list:</b> grouped by tactic, with a search box (<kbd>/</kbd>), filter chips and a count of
@@ -225,6 +227,74 @@
     <li>The chips under the summary show how many queries every other platform gets; click one to switch.</li>
     <li>Each card keeps <b>Copy</b>, and <b>Copy all</b> copies them together. On a connected platform you can also
       <b>Run</b> or <b>Export…</b> them.</li>
+  </ul>
+</section>
+
+<section id="doc-convert">
+  <h2>Convert between platforms</h2>
+  <figure><img src="docs/convert.jpg" alt="The Convert tab with a Splunk query on the left and the same query for KATA on the right">
+    <figcaption>The Convert tab: a Splunk search pasted on the left, the same hunt for every other platform on
+      the right, each with its Copy button.</figcaption></figure>
+  <ul>
+    <li>Open the <b>Convert</b> tab (<kbd>g</kbd> <kbd>v</kbd>) and paste a query written for any of the 17
+      platforms: KATA 7.1, 7.0, 6.1, 6.0, 5.1 and 5.0, KEDR Expert 8.0, QRadar, Splunk, Elastic (KQL, EQL and
+      ES|QL), Microsoft Sentinel, CrowdStrike, Cortex XDR, SentinelOne and Microsoft Defender XDR.</li>
+    <li><b>Written for</b> is detected from the text as you type; change it if Artemis guessed wrong.
+      <b>Convert to</b> is every other platform, or just one.</li>
+    <li>Artemis reads the query into its own neutral form (shown under <b>Neutral form</b>), maps every field
+      back through the platform's field map, and writes it again with the same templates it uses for its
+      built-in queries. Each converted query keeps <b>Copy</b>, and <b>Copy all</b> copies them together.</li>
+    <li><b>Event kind</b>: Artemis reads the event filter (for example <code>EventCode=1</code> in Splunk or the
+      <code>DeviceProcessEvents</code> table in Defender) to know which kind of event the query hunts. A bare list
+      of conditions, or a KATA process query, has no filter: pick the event kind yourself.</li>
+    <li>The notes above the results say what changed, for example that <code>index=*</code> was left out or that a
+      platform's event filter is narrower than yours. A field that can mean more than one thing on the other side
+      is listed too.</li>
+    <li><b>Save to rule library</b> keeps the pasted query, and <b>Save to … library</b> on a result keeps that
+      converted query (see <a href="#doc-vendor-library">Rule library</a>).</li>
+  </ul>
+  <h3 id="doc-convert-refused">What Artemis refuses to convert</h3>
+  <figure><img src="docs/convert-refused.jpg" alt="A refused conversion with the reason and a caret under the problem">
+    <figcaption>A wildcard in the middle of a value is refused, with the line, column and a caret under the
+      problem.</figcaption></figure>
+  <p>A converted query never matches more than the one you pasted. Anything Artemis can't convert exactly is
+    refused with the reason, the line and column, and a caret under the problem, instead of a query that is
+    quietly wider:</p>
+  <ul>
+    <li>wildcards in the middle of a value, or a value that is only a wildcard;</li>
+    <li>case-sensitive comparisons and regular expressions that are not plain text;</li>
+    <li>fields with no mapping on the other platform, and stages that filter or aggregate after the search
+      (<code>stats</code>, <code>summarize</code> and similar). Stages that only pick columns, sort or limit
+      (<code>table</code>, <code>project</code>, <code>keep</code>, <code>limit</code>) are dropped with a note;</li>
+    <li>CrowdStrike queries that mix AND and OR without brackets, and Cortex XDR queries without
+      <code>config case_sensitive = false</code>.</li>
+  </ul>
+  <p class="doc-note">A change that only narrows the query, such as reading a single-character wildcard as that
+    character, is allowed and named in the notes.</p>
+</section>
+
+<section id="doc-vendor-library">
+  <h2>Rule library</h2>
+  <figure><img src="docs/rule-library.jpg" alt="The Rule library with the platform list on the left and two saved Splunk rules">
+    <figcaption>The Rule library for Splunk: your saved rules first, then the built-in queries.</figcaption></figure>
+  <ul>
+    <li>Open the <b>Rule library</b> tab (<kbd>g</kbd> <kbd>l</kbd>). The list on the left has every platform,
+      grouped like the Platform menu, with how many rules are yours and how many are built in.</li>
+    <li>Search by title, query text, technique id or tag. Untick <b>Show built-in queries</b> to see only yours.</li>
+    <li><b>Add rule</b> opens the editor: title, platform, event kind, the query, ATT&amp;CK techniques, tags and a
+      description. While you type, it checks whether Artemis can convert the query and says why if it
+      can't. You can still save a rule Artemis can't convert.</li>
+    <li>Every rule keeps <b>Copy</b>, and <b>Run</b> and <b>Export…</b> on a connected platform.
+      <b>Convert</b> shows it for every other platform; <b>Convert and save to…</b> saves the converted query in
+      that platform's library, linked to the rule it came from. <b>Convert all of yours to…</b> does that for
+      every rule of yours on the platform. A built-in query can be kept with <b>Save a copy</b>.</li>
+    <li><b>Import</b> reads rule library files (<code>.json</code>) and plain query files (<code>.txt</code>,
+      <code>.spl</code>, <code>.kql</code>, <code>.aql</code> and similar, one query per file). The platform of a
+      plain query is detected from its text, or is the one open in the library when Artemis can't tell. A rule that is already in the
+      library is skipped.</li>
+    <li><b>Export</b> saves your rules, for one platform or all of them, as
+      <code>artemis-rules-&lt;platform&gt;.json</code> for a teammate to import.</li>
+    <li>Your rules are saved in the <code>vendor-rules</code> folder of the data folder, one file per rule.</li>
   </ul>
 </section>
 
@@ -677,7 +747,7 @@
     <tbody>
       <tr><td><kbd>/</kbd></td><td>Search techniques (or rules in the Rules tab)</td></tr>
       <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next technique</td></tr>
-      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Docs</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Docs</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in, out, reset</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close a menu, window or the technique drawer</td></tr>
     </tbody>
