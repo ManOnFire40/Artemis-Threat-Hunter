@@ -2392,7 +2392,8 @@ class Api:
                     raise ValueError("this article has no https address to read")
                 blocks, links, _title = intel_feeds.fetch_article(it["url"], getattr(self, "_live_opener", None))
                 if sum(len(b["text"]) for b in blocks) < 200:
-                    raise ValueError("the page had no readable article text (it may need a browser or a sign-in)")
+                    raise ValueError("the page had no readable article text (it may need a browser or a sign-in). "
+                                     "The feed's summary is shown; use View source to read it in your browser.")
                 intel_store.save_article(base, item_id, blocks, links, True)
                 m = self._intel_map()
                 matcher = intel_map.ActorMatcher(self._actor_profiles(), m.get("alias_stoplist"))

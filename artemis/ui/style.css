@@ -3745,3 +3745,5 @@ html.view-intel .drawer-button, html.view-news .drawer-button { display: none; }
   border-radius: var(--radius); padding: var(--sp-2) var(--sp-3); }
 .ai-off { color: var(--muted); }
 .lang-badge.lang-generic { color: var(--text-2); }
+.news-fetch-failed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-3); }
+.news-fetch-failed .tool-note { margin: 0; flex: 1 1 20em; }

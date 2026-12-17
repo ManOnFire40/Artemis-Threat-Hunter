@@ -12119,7 +12119,7 @@
   var intelJob = { timer: 0, running: false, autoDone: false, lastNote: "" };
   var iv = { built: false, filters: { kind: "all", days: 7, q: "", relevant: false, kev: false, unread: false, sort: "priority" },
              res: null, currentId: null, item: null, limit: 200, seq: 0, timer: 0 };
-  var nv = { built: false, filters: { kind: "news", days: 7, q: "", unread: false, source: "", sort: "newest" },
+  var nv = { fetchErr: {}, built: false, filters: { kind: "news", days: 7, q: "", unread: false, source: "", sort: "newest" },
              res: null, currentId: null, item: null, feeds: [], limit: 200, seq: 0, timer: 0 };
 
   function intelAgo(iso) {
@@ -12789,13 +12789,31 @@
         fb.disabled = true;
         setButtonContent(fb, "download", "Fetching…");
         Promise.resolve(state.api.intel_article(it.id, true)).then(function (res) {
-          if (!res || res.error) { showToast("Couldn't fetch the article: " + ((res && res.error) || "no answer"), true); fb.disabled = false; setButtonContent(fb, "download", "Fetch the full article"); return; }
+          if (!res || res.error) {
+            nv.fetchErr[it.id] = (res && res.error) || "no answer";
+            if (nv.item && nv.item.id === it.id) renderNewsItem();
+            return;
+          }
+          delete nv.fetchErr[it.id];
           intelOpen(nv, it.id);
-        });
+        }, function (err) { nv.fetchErr[it.id] = String(err && err.message || err); if (nv.item && nv.item.id === it.id) renderNewsItem(); });
       });
+      var failed = nv.fetchErr[it.id];
+      if (failed) setButtonContent(fb, "retry", "Try again");
       fetchRow.appendChild(fb);
-      fetchRow.appendChild(el("span", "tool-note", short ? "The feed carries only a summary." : "Reads the page from " + (it.url.split("/")[2] || "the site") + "."));
+      if (!failed) fetchRow.appendChild(el("span", "tool-note", short ? "The feed carries only a summary." : "Reads the page from " + (it.url.split("/")[2] || "the site") + "."));
       read.appendChild(fetchRow);
+      if (failed) {
+        var warn = el("div", "news-fetch-failed");
+        warn.setAttribute("role", "status");
+        warn.appendChild(el("p", "tool-note is-warning", "Couldn't fetch the full article: " + failed));
+        if (hasApi("intel_open_link")) {
+          warn.appendChild(button("", "send", "View source", function () {
+            apiCall(function () { return state.api.intel_open_link(it.id, it.url); }, function () {}, "Couldn't open the source");
+          }));
+        }
+        read.appendChild(warn);
+      }
     }
     if (art && art.blocks && art.blocks.length) renderArticle(read, art);
     else if (it.summary) renderArticle(read, { blocks: [{ t: "p", text: it.summary }] });

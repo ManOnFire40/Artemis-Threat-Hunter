@@ -436,6 +436,36 @@ def test_fetch_full_article(tmp_path):
     assert any(t["id"] == "T1558.003" for t in it["techniques"])
 
 
+def test_fetch_article_blocked_site_falls_back_to_the_summary(tmp_path):
+    import urllib.error
+    api, data = api_with_feed(tmp_path)
+    news = [r for r in api.intel_list("splunk_spl", {"days": 0, "kind": "news"})["items"] if "CVE-2024-3400" in r["title"]][0]
+    seen = []
+
+    def refuse(req):
+        seen.append(dict((k.lower(), v) for k, v in req.header_items()))
+        raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, None)
+    api._live_opener = refuse
+    res = api.intel_article(news["id"], True)
+    assert "View source" in res["error"] and "API key" not in res["error"]
+    assert seen[0]["user-agent"].startswith("Mozilla/5.0") and "Artemis" in seen[0]["user-agent"]
+    assert "accept-language" in seen[0]
+    it = api.intel_get(news["id"], "splunk_spl")
+    assert it["summary"] and not (it.get("article") or {}).get("fetched")   # the feed summary is still there
+
+
+def test_feed_403_mentions_the_key_only_when_one_was_sent():
+    import urllib.error
+
+    def refuse(req):
+        raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, None)
+    with pytest.raises(feeds.FeedError, match="API key"):
+        feeds.Fetcher(refuse).get("https://otx.example.org/x", headers={"X-OTX-API-KEY": "k"})
+    with pytest.raises(feeds.FeedError) as e:
+        feeds.Fetcher(refuse).get("https://news.example.org/feed")
+    assert "API key" not in str(e.value) and e.value.status == 403
+
+
 def test_gap_analysis_saves_deployed_coverage(tmp_path):
     api = Api(data_dir=tmp_path)
     api.gap_analyze("splunk_spl", [{"name": "r", "techniques": ["T1059.001"], "enabled": True}])

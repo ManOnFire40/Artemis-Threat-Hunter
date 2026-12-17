@@ -44,6 +44,10 @@ NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 ATTACK_URL = "https://raw.githubusercontent.com/mitre/cti/master/enterprise-attack/enterprise-attack.json"
 OTX_URL = "https://otx.alienvault.com/api/v1"
 UA = "Artemis-Threat-Hunter"
+# Article pages are read like a browser would (many news sites refuse unknown clients), still naming Artemis.
+PAGE_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+           "Chrome/131.0 Safari/537.36 Artemis-Threat-Hunter")
+_AUTH_HEADERS = ("authorization", "x-api-key", "x-otx-api-key", "apikey", "api-key", "x-goog-api-key")
 TIMEOUT = 90
 MAX_JSON = 250 * 1024 * 1024
 MAX_FEED = 15 * 1024 * 1024
@@ -54,7 +58,9 @@ MAX_IOC_LINES = 2000
 
 
 class FeedError(Exception):
-    pass
+    def __init__(self, msg: str, status: int | None = None):
+        super().__init__(msg)
+        self.status = status
 
 
 class Resp:
@@ -95,12 +101,16 @@ class Fetcher:
             if e.code == 304:
                 return Resp(304, b"", etag, last_modified, url)
             if e.code in (401, 403):
-                raise FeedError(f"{host} refused the request ({e.code}): check the API key, or a proxy blocks it") from None
+                if any(k.lower() in _AUTH_HEADERS for k in h):
+                    raise FeedError(f"{host} refused the request ({e.code}): check the API key, or a proxy blocks it",
+                                    e.code) from None
+                raise FeedError(f"{host} refused the request ({e.code}): the site blocks automatic readers, "
+                                "or a proxy blocks it", e.code) from None
             if e.code == 404:
-                raise FeedError(f"not found on {host} (404)") from None
+                raise FeedError(f"not found on {host} (404)", 404) from None
             if e.code == 429:
-                raise FeedError(f"{host} asks to slow down (429): try again later") from None
-            raise FeedError(f"{host} answered HTTP {e.code}") from None
+                raise FeedError(f"{host} asks to slow down (429): try again later", 429) from None
+            raise FeedError(f"{host} answered HTTP {e.code}", e.code) from None
         except urllib.error.URLError as e:
             raise FeedError(f"could not reach {host} ({e.reason})") from None
         except TimeoutError:
@@ -810,7 +820,16 @@ class Refresh:
 
 def fetch_article(url: str, opener=None) -> tuple[list[dict], list[str], str]:
     """The readable text of an article page (for feeds that only carry a summary)."""
-    r = Fetcher(opener).get(url, headers={"Accept": "text/html,application/xhtml+xml"}, max_bytes=MAX_PAGE)
+    host = urllib.parse.urlsplit(url).netloc
+    try:
+        r = Fetcher(opener).get(url, headers={
+            "User-Agent": PAGE_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9"}, max_bytes=MAX_PAGE)
+    except FeedError as e:
+        if e.status in (401, 403, 429, 503):
+            raise FeedError(f"{host} doesn't let apps read its pages ({e.status}). The feed's summary is shown; "
+                            "use View source to read the full article in your browser.", e.status) from None
+        raise
     html = r.body.decode("utf-8", errors="replace")
     return itext.article_blocks(html, r.url if str(r.url).startswith("https://") else url)
 
