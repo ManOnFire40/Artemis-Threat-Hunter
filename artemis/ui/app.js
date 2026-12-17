@@ -30,6 +30,7 @@
     filter: "M2.5 3.5h11l-4.3 5.1v4.1l-2.4 1.3V8.6z",
     scan: "M2 5V3.5A1.5 1.5 0 0 1 3.5 2H5M11 2h1.5A1.5 1.5 0 0 1 14 3.5V5M14 11v1.5a1.5 1.5 0 0 1-1.5 1.5H11M5 14H3.5A1.5 1.5 0 0 1 2 12.5V11M4.5 8h7",
     play: "M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z",
+    swap: "M3 5.5h9.5L10 3M13 10.5H3.5L6 13",
     send: "M2.5 8h7m-7 0L2 3.2a.5.5 0 0 1 .7-.5l10.8 4.9a.5.5 0 0 1 0 .9L2.7 13.3a.5.5 0 0 1-.7-.5z"
   };
 
@@ -84,6 +85,8 @@
     plans: "Turn a hypothesis or a threat actor into a plan: data sources to check and queries in order.",
     cases: "Keep an investigation's evidence, verdicts, notes and timeline, then export the hunt report.",
     iocs: "Paste hashes, IPs, domains or URLs and get hunt queries for them on your platform.",
+    convert: "Paste a query written for one platform and get the same query for every other platform.",
+    vendor: "Your saved queries for each platform next to the built-in ones: search, add, import, export and convert them.",
     docs: "How every feature works, with screenshots and keyboard shortcuts."
   };
   var TECHNIQUE_ID = /^T\d{4}(?:\.\d{3})?$/;
@@ -1409,6 +1412,16 @@
       var iocPill = el("span", "pill pill-ioc", "IOC \u00b7 " + (card.ioc_count || 0));
       iocPill.title = plural(card.ioc_count || 0, "indicator") + " in this query";
       return iocPill;
+    }
+    if (card.source === "convert") {
+      var cv = el("span", "pill pill-mine", "converted");
+      cv.title = "Converted by Artemis from the query you pasted";
+      return cv;
+    }
+    if (card.source === "vendor") {
+      var vp = el("span", "pill pill-mine", "yours");
+      vp.title = "A rule you saved in the rule library";
+      return vp;
     }
     if (card.source === "campaign") {
       var cp = el("span", "pill pill-mine", card.technique_id || "hunt");
@@ -8120,6 +8133,601 @@
     onPayload: function () { if (iocv.built && !hasApi("ioc_hunt") !== !iocv.input) { iocv.built = false; buildIocView(); } }
   };
 
+  /* ---------- Convert between platforms ---------- */
+  // Paste a query written for one platform (any KATA version, a SIEM or an EDR/XDR) and get it for every other
+  // platform. The desktop app reads the query back into Artemis' neutral form (artemis/convert.py) and writes it
+  // again with the same renderers as the Techniques tab; anything it can't read exactly is refused, never widened.
+
+  var cvt = { built: false, text: "", source: "", event: "", dest: "", res: null, timer: 0, seq: 0, info: null };
+  var CONVERT_EXAMPLE = "Paste a query, for example\n\nindex=* EventCode=1 CommandLine=\"*-enc*\" NOT ParentImage=\"*\\\\explorer.exe\"";
+
+  function convertTargets() {
+    return ((cvt.info && cvt.info.targets) || versions().map(function (v) {
+      return { id: v.id, label: v.label, group: groupOf(v), readable: !!v.supported };
+    }));
+  }
+
+  function targetSelect(opts) {
+    // A <select> of platforms grouped Kaspersky / SIEM / EDR/XDR. opts: {first: [value, label], readable, value}
+    var s = el("select", "input select convert-select");
+    if (opts.first) {
+      var f = el("option", null, opts.first[1]);
+      f.value = opts.first[0];
+      s.appendChild(f);
+    }
+    GROUPS.forEach(function (g) {
+      var og = el("optgroup");
+      og.label = g.label;
+      convertTargets().forEach(function (t) {
+        if (groupOf(t) !== g.id || (opts.readable && !t.readable)) return;
+        var o = el("option", null, t.label);
+        o.value = t.id;
+        og.appendChild(o);
+      });
+      if (og.children.length) s.appendChild(og);
+    });
+    if (opts.value !== undefined) s.value = opts.value;
+    return s;
+  }
+
+  function idField(labelText, control, id, hint) {
+    var f = field(labelText, control, hint);
+    control.id = id;
+    f.querySelector("label").htmlFor = id;
+    return f;
+  }
+
+  function eventSelect(firstLabel, value) {
+    var s = el("select", "input select convert-select");
+    var f = el("option", null, firstLabel);
+    f.value = "";
+    s.appendChild(f);
+    ((cvt.info && cvt.info.events) || []).forEach(function (e) {
+      var o = el("option", null, e.label);
+      o.value = e.id;
+      s.appendChild(o);
+    });
+    s.value = value || "";
+    return s;
+  }
+
+  function loadConvertInfo(then) {
+    if (cvt.info || !hasApi("convert_info")) { then(); return; }
+    Promise.resolve().then(function () { return state.api.convert_info(); }).then(function (res) {
+      if (res && !res.error) cvt.info = res;
+      then();
+    }, function () { then(); });
+  }
+
+  function buildConvertView() {
+    var main = els.convertView;
+    var parts = toolLayout(main, { title: "Convert between platforms",
+      sub: "Paste a query written for one platform and get it for every other one. Artemis refuses what it can't convert exactly, so a converted query never matches more than yours." });
+    cvt.body = parts.body;
+    cvt.side = parts.side;
+    cvt.built = true;
+    if (!hasApi("convert_query")) { desktopOnly(parts.body, "Query conversion"); return; }
+    loadConvertInfo(function () { fillConvertSide(parts.side); renderConvertResults(); });
+  }
+
+  function fillConvertSide(side) {
+    var head = side.firstChild;
+    side.textContent = "";
+    side.appendChild(head);
+    if (!cvt.source) {
+      var cur = currentVersion();
+      cvt.source = cur && convertTargets().some(function (t) { return t.id === cur.id && t.readable; }) ? cur.id : "auto";
+    }
+    var from = targetSelect({ first: ["auto", "Detect from the query"], readable: true, value: cvt.source });
+    from.addEventListener("change", function () { cvt.source = from.value; scheduleConvert(0); });
+    side.appendChild(idField("Written for", from, "convert-from"));
+    var ta = el("textarea", "input ioc-input convert-input");
+    ta.id = "convert-input";
+    ta.spellcheck = false;
+    ta.placeholder = CONVERT_EXAMPLE;
+    ta.setAttribute("aria-label", "Query to convert");
+    ta.value = cvt.text;
+    ta.addEventListener("input", function () { cvt.text = ta.value; scheduleConvert(450); });
+    side.appendChild(ta);
+    cvt.input = ta;
+    var ev = eventSelect("From the query's event filter", cvt.event);
+    ev.addEventListener("change", function () { cvt.event = ev.value; scheduleConvert(0); });
+    side.appendChild(idField("Event kind", ev, "convert-event", "Used when the query has no event filter Artemis recognises (a bare condition list, or KATA process queries)."));
+    var to = targetSelect({ first: ["", "Every other platform"], value: cvt.dest });
+    to.addEventListener("change", function () { cvt.dest = to.value; renderConvertResults(); });
+    side.appendChild(idField("Convert to", to, "convert-to"));
+    var row = el("div", "tool-actions");
+    row.appendChild(button("button-primary", "swap", "Convert", function () { runConvert(); }));
+    row.appendChild(button("", "plus", "Save to rule library", function () { saveConvertSource(); }));
+    row.appendChild(button("button-ghost", "close", "Clear", function () {
+      ta.value = ""; cvt.text = ""; cvt.res = null; renderConvertResults(); ta.focus();
+    }));
+    side.appendChild(row);
+    cvt.status = el("div", "convert-status");
+    cvt.status.setAttribute("aria-live", "polite");
+    side.appendChild(cvt.status);
+  }
+
+  function scheduleConvert(ms) {
+    clearTimeout(cvt.timer);
+    cvt.timer = setTimeout(runConvert, ms);
+  }
+
+  function runConvert() {
+    clearTimeout(cvt.timer);
+    if (!hasApi("convert_query")) return;
+    if (!cvt.text.trim()) { cvt.res = null; renderConvertResults(); return; }
+    var seq = ++cvt.seq;
+    var text = cvt.text;
+    var go = function (sourceId, detected) {
+      return Promise.resolve(state.api.convert_query(text, sourceId, cvt.event || null, null)).then(function (res) {
+        if (seq !== cvt.seq) return;
+        cvt.res = res || { error: "no answer" };
+        cvt.res.sourceId = sourceId;
+        cvt.res.detectedSource = detected || null;
+        renderConvertResults();
+      });
+    };
+    Promise.resolve().then(function () {
+      if (cvt.source !== "auto") return go(cvt.source);
+      return Promise.resolve(state.api.convert_detect(text)).then(function (d) {
+        if (seq !== cvt.seq) return;
+        var m = (d && d.matches) || [];
+        if (!m.length) {
+          cvt.res = { error: "Artemis couldn't read this query as any platform's language. Choose the platform it is written for to see where it stops.", sourceId: null };
+          renderConvertResults();
+          return;
+        }
+        return go(m[0].target_id, m);
+      });
+    }).catch(function (err) { showToast("Couldn't convert: " + (err && err.message ? err.message : err), true); });
+  }
+
+  function convertErrorBox(res) {
+    var box = el("div", "convert-error");
+    box.setAttribute("role", "alert");
+    var p = el("p");
+    p.appendChild(el("strong", null, "Can't convert this query. "));
+    p.appendChild(document.createTextNode(res.error.charAt(0).toUpperCase() + res.error.slice(1) + "."));
+    box.appendChild(p);
+    if (res.line && cvt.text) {
+      var lines = cvt.text.split("\n");
+      var line = lines[res.line - 1] || "";
+      var from = Math.max(0, res.column - 40);
+      var snippet = (from ? "\u2026" : "") + line.slice(from, res.column + 40);
+      box.appendChild(el("p", "tool-note", "Line " + res.line + ", column " + res.column + ":"));
+      var pre = el("pre", "convert-snippet mono");
+      pre.appendChild(document.createTextNode(snippet + "\n" + new Array((from ? 1 : 0) + res.column - from).join(" ") + "^"));
+      box.appendChild(pre);
+    }
+    return box;
+  }
+
+  function renderConvertStatus() {
+    var host = cvt.status;
+    if (!host) return;
+    host.textContent = "";
+    var res = cvt.res;
+    if (!res || res.error) return;
+    var src = findVersion(res.sourceId) || {};
+    var dl = el("dl", "convert-facts");
+    function fact(k, v) { dl.appendChild(el("dt", null, k)); dl.appendChild(el("dd", null, v)); }
+    fact("Read as", src.label || res.sourceId);
+    if (res.detectedSource && res.detectedSource.length > 1) {
+      fact("Also reads as", res.detectedSource.slice(1, 4).map(function (m) { return m.label; }).join(", "));
+    }
+    var how = { template: "from the query's event filter", filter: "from the query's event filter",
+                eventtype: "from the EventType condition", chosen: "as you chose" }[res.detected] || "";
+    fact("Event kind", res.event_label ? res.event_label + (how ? " (" + how + ")" : "") :
+      (res.candidates && res.candidates.length ? "could be " + res.candidates.join(" or ") + ": choose one" : "unknown: choose one"));
+    fact("Conditions", String(res.conditions));
+    host.appendChild(dl);
+    var neutral = el("details", "convert-neutral");
+    neutral.appendChild(el("summary", null, "Neutral form"));
+    neutral.appendChild(el("pre", "convert-snippet mono", res.neutral));
+    host.appendChild(neutral);
+  }
+
+  function convertCard(c) {
+    var v = findVersion(c.target_id) || { id: c.target_id, label: c.label, group: c.group };
+    var card = { title: c.label, description: "", query: c.query, unavailable_reason: c.unavailable_reason,
+                 notes: c.notes || [], source: "convert", false_positives: "" };
+    var node = renderCard(card, v, (v && v.caveats) || []);
+    if (c.query && hasApi("vlib_save")) {
+      var foot = el("div", "convert-card-actions");
+      var save = button("button-ghost", "plus", "Save to " + v.label + " library", function () {
+        apiCall(function () {
+          return state.api.vlib_save({ target_id: v.id, title: convertTitle(), query: c.query,
+                                       event: (cvt.res && cvt.res.event) || null,
+                                       converted_from: { target_id: cvt.res.sourceId, title: convertTitle() } });
+        }, function () {
+          setButtonContent(save, "check", "Saved");
+          save.disabled = true;
+          vlib.stale = true;
+          showToast("Saved to the " + v.label + " rule library");
+        }, "Couldn't save the rule");
+      });
+      foot.appendChild(save);
+      node.appendChild(foot);
+    }
+    return node;
+  }
+
+  function convertTitle() {
+    var first = (cvt.text || "").trim().split("\n")[0];
+    return cvt.title || ("Converted: " + first.slice(0, 70) + (first.length > 70 ? "\u2026" : ""));
+  }
+
+  function saveConvertSource() {
+    if (!cvt.text.trim()) { showToast("Paste a query first", true); return; }
+    var sid = cvt.res && cvt.res.sourceId || (cvt.source !== "auto" ? cvt.source : null);
+    if (!sid) { showToast("Choose the platform the query is written for", true); return; }
+    openVendorEditor({ target_id: sid, title: cvt.title || "", query: cvt.text,
+                       event: (cvt.res && cvt.res.event) || cvt.event || null });
+  }
+
+  function renderConvertResults() {
+    renderConvertStatus();
+    var body = cvt.body;
+    if (!body) return;
+    body.textContent = "";
+    var res = cvt.res;
+    if (!res) {
+      body.appendChild(stateBox("Paste a query to convert",
+        "Artemis reads queries for KATA 5.0 to 7.1, KEDR Expert 8.0, QRadar AQL, Splunk SPL, Elastic KQL, EQL and ES|QL, " +
+        "Microsoft Sentinel and Defender XDR KQL, CrowdStrike CQL, Cortex XQL and SentinelOne S1QL, and writes it for the " +
+        "others. It understands the queries it builds itself and hand-written ones in the same style."));
+      return;
+    }
+    if (res.error) { body.appendChild(convertErrorBox(res)); return; }
+    var all = (res.results || []).filter(function (c) { return !cvt.dest || c.target_id === cvt.dest; });
+    var ok = all.filter(function (c) { return !!c.query; });
+    var head = el("div", "cards-head");
+    var h = el("h2", "section-title");
+    h.appendChild(document.createTextNode(cvt.dest ? (ok.length ? "Converted for " : "Not available on ") :
+      ok.length + " of " + plural(all.length, "platform") + " "));
+    if (cvt.dest) h.appendChild(el("span", "section-target", (findVersion(cvt.dest) || {}).label || cvt.dest));
+    else h.appendChild(el("span", "section-target", "converted"));
+    head.appendChild(h);
+    if (ok.length) head.appendChild(copyAllButton(function () {
+      return ok.map(function (c) { return c.query; }).join("\n\n");
+    }));
+    body.appendChild(head);
+    if (res.notes && res.notes.length) {
+      var nb = el("div", "convert-notes");
+      nb.appendChild(icon("info"));
+      var ul = el("ul");
+      res.notes.forEach(function (n) { ul.appendChild(el("li", null, n)); });
+      nb.appendChild(ul);
+      body.appendChild(nb);
+    }
+    var listNode = el("div", "cards");
+    all.slice().sort(function (a, b) { return (a.query ? 0 : 1) - (b.query ? 0 : 1); })
+      .forEach(function (c) { listNode.appendChild(convertCard(c)); });
+    body.appendChild(listNode);
+  }
+
+  function openConverter(text, sourceId, event, title) {
+    cvt.text = text || "";
+    cvt.source = sourceId || "auto";
+    cvt.event = event || "";
+    cvt.title = title || "";
+    cvt.res = null;
+    if (cvt.built && cvt.side && hasApi("convert_query")) fillConvertSide(cvt.side);
+    setView("convert");
+    runConvert();
+  }
+
+  EXTRA_VIEWS.convert = {
+    key: "v",
+    main: function () { return els.convertView; },
+    show: function (fresh) {
+      if (!cvt.built) buildConvertView();
+      if (fresh && cvt.input) cvt.input.focus({ preventScroll: true });
+    },
+    onPayload: function () { cvt.info = null; if (cvt.built) { cvt.built = false; buildConvertView(); } }
+  };
+
+  /* ---------- Vendor rule library ---------- */
+  // Your saved queries for each platform (data/vendor-rules), next to the built-in queries Artemis writes for it.
+  // Add, edit, import and export them, and convert one or all of them to another platform.
+
+  var vlib = { built: false, target: "", query: "", builtin: true, res: null, seq: 0, timer: 0, editing: null, stale: false };
+
+  function buildVendorView() {
+    var main = els.vendorView;
+    var parts = toolLayout(main, { title: "Rule library",
+      sub: "Your saved queries for every platform, plus the queries Artemis ships for it. Search, add, import, export and convert them." });
+    vlib.body = parts.body;
+    vlib.side = parts.side;
+    vlib.built = true;
+    if (!hasApi("vlib_list")) { desktopOnly(parts.body, "The rule library"); return; }
+    if (!vlib.target) vlib.target = state.versionId || "";
+    var search = el("input", "input vendor-search");
+    search.type = "search";
+    search.id = "vendor-search";
+    search.placeholder = "Search title, query, technique";
+    search.setAttribute("aria-label", "Search rules");
+    search.value = vlib.query;
+    search.addEventListener("input", function () {
+      vlib.query = search.value;
+      clearTimeout(vlib.timer);
+      vlib.timer = setTimeout(vendorQuery, 250);
+    });
+    parts.side.appendChild(search);
+    vlib.search = search;
+    var acts = el("div", "tool-actions");
+    acts.appendChild(button("button-primary", "plus", "Add rule", function () {
+      openVendorEditor({ target_id: vlib.target || state.versionId });
+    }));
+    acts.appendChild(button("", "upload", "Import", vendorImport));
+    acts.appendChild(button("", "download", "Export", function () { vendorExport(null); }));
+    parts.side.appendChild(acts);
+    vlib.platforms = el("nav", "vendor-platforms");
+    vlib.platforms.setAttribute("aria-label", "Platforms");
+    parts.side.appendChild(vlib.platforms);
+    loadConvertInfo(vendorQuery);
+  }
+
+  function vendorQuery() {
+    var seq = ++vlib.seq;
+    Promise.resolve().then(function () {
+      return state.api.vlib_list(vlib.target || null, vlib.query, vlib.builtin, 300);
+    }).then(function (res) {
+      if (seq !== vlib.seq) return;
+      if (!res || res.error) { showToast("Couldn't load the rule library: " + ((res && res.error) || "no answer"), true); return; }
+      vlib.res = res;
+      vlib.stale = false;
+      renderVendorPlatforms();
+      renderVendorRules();
+    }, function (err) { showToast("Couldn't load the rule library: " + (err && err.message ? err.message : err), true); });
+  }
+
+  function renderVendorPlatforms() {
+    var host = vlib.platforms;
+    host.textContent = "";
+    var counts = (vlib.res && vlib.res.counts) || {};
+    GROUPS.forEach(function (g) {
+      var ts = convertTargets().filter(function (t) { return groupOf(t) === g.id; });
+      if (!ts.length) return;
+      host.appendChild(el("h3", "vendor-group", g.label));
+      ts.forEach(function (t) {
+        var c = counts[t.id] || { mine: 0, builtin: 0 };
+        var b = el("button", "vendor-platform" + (t.id === vlib.target ? " is-selected" : ""));
+        b.type = "button";
+        b.setAttribute("aria-pressed", t.id === vlib.target ? "true" : "false");
+        b.appendChild(el("span", "vendor-platform-name", t.label));
+        var n = el("span", "vendor-platform-count", c.mine ? c.mine + " yours" : "");
+        if (c.builtin) n.appendChild(el("span", "vendor-platform-builtin", (c.mine ? " \u00b7 " : "") + c.builtin + " built-in"));
+        b.appendChild(n);
+        b.addEventListener("click", function () { vlib.target = t.id; vlib.editing = null; vendorQuery(); });
+        host.appendChild(b);
+      });
+    });
+  }
+
+  function renderVendorRules() {
+    var body = vlib.body;
+    if (!body) return;
+    body.textContent = "";
+    if (vlib.editing) { renderVendorEditor(body); return; }
+    var res = vlib.res;
+    if (!res) return;
+    var v = findVersion(vlib.target);
+    var rules = res.rules || [];
+    var mine = rules.filter(function (r) { return r.kind === "mine"; });
+    var head = el("div", "cards-head");
+    var h = el("h2", "section-title");
+    h.appendChild(document.createTextNode(plural(mine.length, "rule") + " of yours for "));
+    h.appendChild(el("span", "section-target", v ? v.label : "every platform"));
+    head.appendChild(h);
+    var tools = el("div", "vendor-tools");
+    var bi = el("label", "check vendor-builtin-toggle");
+    var cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = vlib.builtin;
+    cb.addEventListener("change", function () { vlib.builtin = cb.checked; vendorQuery(); });
+    bi.appendChild(cb);
+    bi.appendChild(el("span", null, "Show built-in queries"));
+    tools.appendChild(bi);
+    if (mine.length) {
+      tools.appendChild(copyAllButton(function () { return mine.map(function (r) { return r.query; }).join("\n\n"); }, "Copy yours"));
+      var to = targetSelect({ first: ["", "Convert all of yours to\u2026"] });
+      to.setAttribute("aria-label", "Convert every rule of yours shown here to");
+      to.addEventListener("change", function () {
+        if (!to.value) return;
+        vendorConvert(mine, to.value);
+        to.value = "";
+      });
+      tools.appendChild(to);
+      if (v) tools.appendChild(button("button-ghost", "download", "Export " + v.label, function () { vendorExport(v.id); }));
+    }
+    head.appendChild(tools);
+    body.appendChild(head);
+    if (res.storage === false) body.appendChild(el("p", "tool-note is-warning", "Your rules can't be saved: the data folder is not available."));
+    if (!rules.length) {
+      body.appendChild(stateBox(vlib.query ? "No rule matches" : "No rules yet",
+        vlib.query ? "Try fewer words, or another platform." :
+          "Add a rule, import a file of queries, or save a converted query from the Convert tab."));
+      return;
+    }
+    var listNode = el("div", "cards");
+    rules.forEach(function (r) { listNode.appendChild(vendorRuleCard(r)); });
+    body.appendChild(listNode);
+    if (res.truncated) body.appendChild(el("p", "tool-note", "Showing the first " + rules.length + " rules: search to narrow them down."));
+  }
+
+  function vendorRuleCard(r) {
+    var v = findVersion(r.target_id) || { id: r.target_id, label: r.target_id };
+    var card = { title: r.title, description: r.description, query: r.query, notes: r.kind === "builtin" ? [] : [],
+                 source: r.kind === "mine" ? "vendor" : (r.source || "curated"), level: r.level, false_positives: "",
+                 technique_id: (r.techniques || [])[0] };
+    var node = renderCard(card, v, (v && v.caveats) || []);
+    node.classList.add("vendor-rule");
+    node.dataset.rule = r.id;
+    var meta = el("p", "vendor-meta");
+    var bits = [];
+    if (!vlib.target) bits.push(v.label);
+    if (r.techniques && r.techniques.length) bits.push(r.techniques.join(", ") + (r.technique_name ? " " + r.technique_name : ""));
+    if (r.event) bits.push(((cvt.info && cvt.info.events) || []).filter(function (e) { return e.id === r.event; }).map(function (e) { return e.label; })[0] || r.event);
+    if (r.tags && r.tags.length) bits.push(r.tags.join(" \u00b7 "));
+    if (r.converted_from) bits.push("converted from " + ((findVersion(r.converted_from.target_id) || {}).label || r.converted_from.target_id));
+    if (bits.length) { meta.textContent = bits.join("  \u2022  "); node.insertBefore(meta, node.children[1] || null); }
+    var acts = el("div", "convert-card-actions");
+    acts.appendChild(button("button-ghost", "swap", "Convert", function () {
+      openConverter(r.query, r.target_id, r.event, r.title);
+    }));
+    var to = targetSelect({ first: ["", "Convert and save to\u2026"] });
+    to.setAttribute("aria-label", "Convert " + r.title + " and save it to");
+    to.addEventListener("change", function () {
+      if (!to.value) return;
+      vendorConvert([r], to.value);
+      to.value = "";
+    });
+    acts.appendChild(to);
+    if (r.kind === "mine") {
+      acts.appendChild(button("button-ghost", "edit", "Edit", function () { openVendorEditor(r); }));
+      var del = button("button-ghost", "trash", "Delete", function () {
+        if (!del.classList.contains("is-armed")) {
+          del.classList.add("is-armed");
+          setButtonContent(del, "trash", "Delete rule?");
+          setTimeout(function () { del.classList.remove("is-armed"); setButtonContent(del, "trash", "Delete"); }, 4000);
+          return;
+        }
+        apiCall(function () { return state.api.vlib_delete(r.id); }, function () {
+          showToast("Deleted " + r.title);
+          vendorQuery();
+        }, "Couldn't delete the rule");
+      });
+      acts.appendChild(del);
+    } else {
+      acts.appendChild(button("button-ghost", "plus", "Save a copy", function () {
+        openVendorEditor({ target_id: r.target_id, title: r.title, description: r.description, query: r.query,
+                           event: r.event, techniques: r.techniques });
+      }));
+    }
+    node.appendChild(acts);
+    return node;
+  }
+
+  function vendorConvert(rules, destId) {
+    var dest = findVersion(destId);
+    apiCall(function () {
+      return state.api.vlib_convert(rules.map(function (r) {
+        return { id: r.kind === "mine" ? r.id : "", target_id: r.target_id, query: r.query, title: r.title,
+                 event: r.event, techniques: r.techniques, tags: r.tags, description: r.description };
+      }), destId, true);
+    }, function (res) {
+      var failed = (res.results || []).filter(function (x) { return x.error; });
+      var msg = "Converted " + plural(res.saved || 0, "rule") + " to " + (res.dest_label || (dest && dest.label) || destId) +
+        " and saved " + ((res.saved || 0) === 1 ? "it" : "them") + " in its library";
+      if (failed.length) msg += ". " + plural(failed.length, "rule") + " couldn't be converted: " +
+        failed.slice(0, 3).map(function (x) { return x.title + " (" + x.error + ")"; }).join("; ");
+      showToast(msg, !res.saved);
+      vendorQuery();
+    }, "Couldn't convert");
+  }
+
+  function vendorImport() {
+    apiCall(function () { return state.api.vlib_import(vlib.target || null); }, function (res) {
+      var msg = "Imported " + plural(res.added || 0, "rule");
+      if (res.skipped) msg += ", " + res.skipped + " already in the library";
+      if (res.errors && res.errors.length) msg += ". " + res.errors.slice(0, 3).join("; ");
+      showToast(msg, !res.added && !!(res.errors && res.errors.length));
+      if (res.targets && res.targets.length === 1) vlib.target = res.targets[0];
+      vendorQuery();
+    }, "Import failed");
+  }
+
+  function vendorExport(targetId) {
+    apiCall(function () { return state.api.vlib_export(null, targetId); }, function (res) {
+      showToast("Exported " + plural(res.count || 0, "rule") + (res.path ? " to " + res.path : ""));
+    }, "Export failed");
+  }
+
+  function openVendorEditor(rule) {
+    vlib.editing = Object.assign({ id: null, target_id: vlib.target || state.versionId, title: "", description: "",
+                                   query: "", event: null, techniques: [], tags: [] }, rule || {});
+    if (state.view !== "vendor") setView("vendor");
+    if (vlib.target !== vlib.editing.target_id) { vlib.target = vlib.editing.target_id; }
+    if (vlib.res) { renderVendorPlatforms(); renderVendorRules(); } else if (vlib.built) vendorQuery();
+  }
+
+  function renderVendorEditor(body) {
+    var r = vlib.editing;
+    var form = el("form", "vendor-editor");
+    form.addEventListener("submit", function (e) { e.preventDefault(); });
+    form.appendChild(el("h2", "section-title", r.id ? "Edit rule" : "Add a rule"));
+    var title = el("input", "input");
+    title.value = r.title || "";
+    title.maxLength = 200;
+    form.appendChild(field("Title", title));
+    var plat = targetSelect({ value: r.target_id });
+    form.appendChild(field("Platform", plat));
+    var ev = eventSelect("Not set (taken from the query)", r.event);
+    form.appendChild(field("Event kind", ev, "Conversion needs it when the query has no event filter of its own."));
+    var q = el("textarea", "input ioc-input");
+    q.spellcheck = false;
+    q.value = r.query || "";
+    form.appendChild(field("Query", q));
+    var check = el("p", "tool-note vendor-check");
+    check.setAttribute("aria-live", "polite");
+    form.appendChild(check);
+    var techs = el("input", "input");
+    techs.value = (r.techniques || []).join(", ");
+    techs.placeholder = "T1059.001, T1027";
+    form.appendChild(field("ATT&CK techniques", techs));
+    var tags = el("input", "input");
+    tags.value = (r.tags || []).join(", ");
+    form.appendChild(field("Tags", tags));
+    var desc = el("textarea", "input vendor-desc");
+    desc.value = r.description || "";
+    form.appendChild(field("Description", desc));
+    var timer = 0;
+    function checkQuery() {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (!q.value.trim()) { check.textContent = ""; return; }
+        Promise.resolve(state.api.convert_query(q.value, plat.value, ev.value || null, [])).then(function (res) {
+          check.classList.toggle("is-warning", !!(res && res.error));
+          check.textContent = res && res.error ? "Saved as is, but Artemis can't convert it: " + res.error :
+            "Artemis can convert this query" + (res && res.event_label ? " (" + res.event_label + " events)." : ".");
+        });
+      }, 350);
+    }
+    [q, plat, ev].forEach(function (c) { c.addEventListener(c.tagName === "TEXTAREA" ? "input" : "change", checkQuery); });
+    checkQuery();
+    var acts = el("div", "tool-actions");
+    acts.appendChild(button("button-primary", "check", "Save rule", function () {
+      var list = function (s) { return s.split(/[,\s]+/).filter(Boolean); };
+      apiCall(function () {
+        return state.api.vlib_save({ id: r.id || undefined, target_id: plat.value, title: title.value, query: q.value,
+                                     event: ev.value || null, description: desc.value,
+                                     techniques: list(techs.value), tags: tags.value.split(",").map(function (t) { return t.trim(); }).filter(Boolean),
+                                     converted_from: r.converted_from });
+      }, function (res) {
+        showToast("Saved " + res.rule.title);
+        vlib.editing = null;
+        vlib.target = res.rule.target_id;
+        vendorQuery();
+      }, "Couldn't save the rule");
+    }));
+    acts.appendChild(button("button-ghost", "close", "Cancel", function () { vlib.editing = null; renderVendorRules(); }));
+    form.appendChild(acts);
+    body.appendChild(form);
+    title.focus({ preventScroll: true });
+  }
+
+  EXTRA_VIEWS.vendor = {
+    key: "l",
+    main: function () { return els.vendorView; },
+    show: function () {
+      if (!vlib.built) buildVendorView();
+      else if (vlib.stale || !vlib.res) vendorQuery();
+    },
+    onPayload: function () { if (vlib.built) vlib.stale = true; }
+  };
+
   /* ---------- Hunt campaigns ---------- */
 
   var cv = { built: false, list: [], groups: 0, current: null, mode: "detail", draft: null, open: {} };
@@ -11679,7 +12287,7 @@
 
   /* html.narrow (technique list is a drawer) and html.stack (panes stack) from the zoom-adjusted width,
      so 150 % zoom on a 1366 px window lays out like a 910 px one. */
-  // When the brand, the nine tabs and the platform picker do not fit on one line, the tabs move to a second
+  // When the brand, the view tabs and the platform picker do not fit on one line, the tabs move to a second
   // header row of their own (html.tabs-row), so nothing is cut off or overlaps.
   function fitTopbar() {
     var root = document.documentElement;
@@ -11700,7 +12308,7 @@
     var effective = (window.innerWidth || root.clientWidth || 0) / (state.zoom || 1);
     root.classList.toggle("narrow", effective < NARROW_BELOW);
     root.classList.toggle("stack", effective < STACK_BELOW);
-    root.classList.toggle("tabs-compact", effective < 1560);   // nine view tabs: tighter below this width
+    root.classList.toggle("tabs-compact", effective < 1760);   // eleven view tabs: tighter below this width
     fitTopbar();
     positionViewIntro();
     if (state.drawerOpen && !drawerMode() && els.drawerButton) setDrawer(false);
@@ -11994,6 +12602,8 @@
     els.viewDocs = document.getElementById("view-docs");
     els.docsView = document.getElementById("docs-view");
     els.iocsView = document.getElementById("iocs-view");
+    els.convertView = document.getElementById("convert-view");
+    els.vendorView = document.getElementById("vendor-view");
     els.campaignsView = document.getElementById("campaigns-view");
     els.plansView = document.getElementById("plans-view");
     els.coverageView = document.getElementById("coverage-view");

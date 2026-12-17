@@ -30,6 +30,8 @@ from artemis import packs as packmod
 from artemis import cases as casemod
 from artemis import actors as actormod
 from artemis import gib as gibmod
+from artemis import convert as convmod
+from artemis import vendor_rules as vrmod
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -1589,6 +1591,231 @@ class Api:
             iocs = iocmod.parse_iocs(text)
             return {"iocs": iocs.to_dict(), "cards": iocmod.ioc_cards(iocs, by_id[target_id]),
                     "coverage": iocmod.coverage(iocs, versions)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ Convert between vendors and vendor rule libraries
+
+    def _vocab_order(self) -> list[str]:
+        import yaml
+        data = yaml.safe_load((resource_path("content") / "vocabulary.yaml").read_text(encoding="utf-8"))
+        return list(data.get("fields") or [])
+
+    def _vr_dir(self) -> Path:
+        if self._data_dir is None:
+            raise ValueError("the rule library is not available")
+        return self._data_dir
+
+    def convert_info(self) -> dict:
+        """Targets that queries can be converted from (every supported target) and the event kinds."""
+        try:
+            versions = self._versions()
+            return {"targets": [{"id": v.id, "label": v.label, "group": v.group,
+                                 "readable": bool(v.supported and v.dialect in convmod.DIALECT_PARSERS)}
+                                for v in versions],
+                    "events": [{"id": k, "label": label} for k, label in convmod.EVENT_LABELS.items()]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def convert_detect(self, text: str) -> dict:
+        """Which platforms `text` reads as, best first."""
+        try:
+            if not isinstance(text, str) or not text.strip():
+                return {"matches": []}
+            if len(text) > convmod.MAX_TEXT:
+                raise ValueError("the query is longer than 200,000 characters")
+            return {"matches": convmod.detect_source(text, self._versions(), self._vocab_order())}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def convert_query(self, text: str, source_id: str, event: str | None = None,
+                      dest_ids: list | None = None, title: str | None = None) -> dict:
+        """Read a query written for `source_id` and write it for every other target (or `dest_ids`).
+        A query Artemis can't read exactly is refused: {"error", "pos", "line", "column"}."""
+        try:
+            versions = self._versions()
+            by_id = {v.id: v for v in versions}
+            if source_id not in by_id:
+                raise ValueError(f"unknown platform {source_id!r}")
+            if event is not None and event not in convmod.EVENT_LABELS:
+                raise ValueError(f"unknown event kind {event!r}")
+            try:
+                parsed = convmod.parse_query(text, by_id[source_id], event or None, self._vocab_order())
+            except convmod.ParseError as e:
+                out = {"error": str(e), "pos": e.pos}
+                if e.pos is not None and isinstance(text, str):
+                    before = text[:e.pos]
+                    out["line"] = before.count("\n") + 1
+                    out["column"] = e.pos - (before.rfind("\n") + 1) + 1
+                return out
+            dests = [v for v in versions if (dest_ids is None or v.id in dest_ids) and v.id != source_id]
+            name = (title or "").strip()[:200] or "Converted query"
+            return {"source_id": source_id, "event": parsed.event,
+                    "event_label": convmod.EVENT_LABELS.get(parsed.event, parsed.event) if parsed.event else None,
+                    "detected": parsed.detected, "candidates": parsed.candidates, "notes": parsed.notes,
+                    "neutral": convmod.neutral_text(parsed.ast), "conditions": parsed.conditions,
+                    "results": [convmod.convert(parsed, v, name) for v in dests]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _vr_known(self):
+        versions = self._versions()
+        return {v.id for v in versions}, set(convmod.EVENT_LABELS), versions
+
+    def vlib_list(self, target_id: str | None = None, query: str = "", include_builtin: bool = True,
+                  limit: int = 300) -> dict:
+        """The rule library: per-platform counts, and the rules of `target_id` (or of every platform) whose
+        title, query, technique or tags contain every word of `query`. Your rules first, then built-in ones."""
+        try:
+            targets, _, versions = self._vr_known()
+            mine = vrmod.list_rules(self._vr_dir()) if self._data_dir is not None else []
+            store = self._card_store()
+            counts = {}
+            for v in versions:
+                counts[v.id] = {"mine": sum(1 for r in mine if r["target_id"] == v.id),
+                                "builtin": sum(sum(c.values()) for c in store.coverage(v.id).values())
+                                if v.supported else 0}
+            words = [w for w in (query or "").lower().split() if w]
+            limit = max(1, min(int(limit or 300), 2000))
+
+            def hit(text):
+                return all(w in text for w in words)
+
+            rows = []
+            for r in mine:
+                if target_id and r["target_id"] != target_id:
+                    continue
+                blob = " ".join([r["title"], r.get("description", ""), r["query"], " ".join(r.get("techniques", [])),
+                                 " ".join(r.get("tags", []))]).lower()
+                if hit(blob):
+                    rows.append({**r, "kind": "mine"})
+            total_builtin = 0
+            if include_builtin and target_id:
+                names = store.names
+                for c in store.target_cards(target_id):
+                    tid = c.get("technique_id") or ""
+                    blob = " ".join([c.get("title") or "", c.get("query") or "", tid, names.get(tid, "")]).lower()
+                    if not hit(blob):
+                        continue
+                    total_builtin += 1
+                    if len(rows) < limit:
+                        rows.append({"id": f"builtin:{tid}:{total_builtin}", "kind": "builtin", "target_id": target_id,
+                                     "title": c.get("title"), "description": c.get("description") or "",
+                                     "query": c["query"], "event": c.get("event"), "techniques": [tid] if tid else [],
+                                     "technique_name": names.get(tid, ""), "source": c.get("source"),
+                                     "level": c.get("level"), "notes": c.get("notes") or []})
+            return {"counts": counts, "rules": rows[:limit], "truncated": len(rows) > limit,
+                    "builtin_matches": total_builtin, "storage": self._data_dir is not None}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def vlib_save(self, rule: dict) -> dict:
+        try:
+            if busy := self._import_busy():
+                return busy
+            targets, events, _ = self._vr_known()
+            return {"rule": vrmod.save_rule(self._vr_dir(), rule, targets, events)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def vlib_delete(self, rule_id: str) -> dict:
+        try:
+            vrmod.delete_rule(self._vr_dir(), rule_id)
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def vlib_export(self, rule_ids: list | None = None, target_id: str | None = None) -> dict:
+        """Save your rules (the ones listed, or every rule of `target_id`, or all) as a rule library file."""
+        try:
+            rules = vrmod.list_rules(self._vr_dir())
+            if rule_ids:
+                wanted = set(rule_ids)
+                rules = [r for r in rules if r["id"] in wanted]
+            elif target_id:
+                rules = [r for r in rules if r["target_id"] == target_id]
+            if not rules:
+                raise ValueError("there are no saved rules to export")
+            name = f"artemis-rules-{target_id or 'all'}.json"
+            path = self._ask("save", name)
+            if path is None:
+                return {"cancelled": True}
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(vrmod.export_doc(rules))
+            return {"path": str(path), "count": len(rules)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def vlib_import(self, default_target: str | None = None) -> dict:
+        """Import rule library files (.json export) or plain query files (one query each; its platform is
+        detected from the text, or `default_target` when it can't be)."""
+        try:
+            if busy := self._import_busy():
+                return busy
+            paths = self._ask_many("open_many")
+            if not paths:
+                return {"cancelled": True}
+            targets, events, versions = self._vr_known()
+            if default_target and default_target not in targets:
+                raise ValueError(f"unknown platform {default_target!r}")
+            docs = []
+            for p in paths[:200]:
+                fp = Path(p)
+                if fp.stat().st_size > 20_000_000:
+                    docs.append((fp.name, ""))
+                    continue
+                docs.append((fp.name, fp.read_text(encoding="utf-8-sig", errors="replace")))
+            order = self._vocab_order()
+
+            def detect(text):
+                m = convmod.detect_source(text, versions, order)
+                return m[0]["target_id"] if m and m[0]["rank"] < 2 else None
+
+            res = vrmod.import_rules(self._vr_dir(), docs, targets, events, detect, default_target)
+            return {"added": len(res["added"]), "skipped": res["skipped"], "errors": res["errors"],
+                    "targets": sorted({r["target_id"] for r in res["added"]})}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def vlib_convert(self, rules: list, dest_id: str, save: bool = True) -> dict:
+        """Convert rules ({target_id, query, title, event, id?}) to `dest_id`; with `save`, each converted
+        query is saved in dest_id's library (linked to the rule it came from)."""
+        try:
+            targets, events, versions = self._vr_known()
+            by_id = {v.id: v for v in versions}
+            if dest_id not in by_id:
+                raise ValueError(f"unknown platform {dest_id!r}")
+            if not isinstance(rules, list) or not rules:
+                raise ValueError("pick at least one rule")
+            order = self._vocab_order()
+            out, saved = [], 0
+            for r in rules[:1000]:
+                src = by_id.get(r.get("target_id"))
+                title = (r.get("title") or "Converted rule")[:200]
+                row = {"id": r.get("id"), "title": title, "source_id": r.get("target_id")}
+                if src is None:
+                    out.append({**row, "error": "unknown platform"})
+                    continue
+                try:
+                    parsed = convmod.parse_query(r.get("query") or "", src, r.get("event") or None, order)
+                except convmod.ParseError as e:
+                    out.append({**row, "error": str(e)})
+                    continue
+                card = convmod.convert(parsed, by_id[dest_id], title)
+                row.update(query=card["query"], error=card["unavailable_reason"], notes=card["notes"],
+                           event=parsed.event)
+                if save and card["query"] and self._data_dir is not None:
+                    techs = [t for t in (r.get("techniques") or []) if isinstance(t, str)]
+                    rule = vrmod.save_rule(self._vr_dir(), {
+                        "target_id": dest_id, "title": title, "description": r.get("description") or "",
+                        "query": card["query"], "event": parsed.event, "techniques": techs,
+                        "tags": r.get("tags") or [],
+                        "converted_from": {"target_id": src.id, "rule_id": str(r.get("id") or ""), "title": title}},
+                        targets, events)
+                    row["saved_id"] = rule["id"]
+                    saved += 1
+                out.append(row)
+            return {"results": out, "saved": saved, "dest_label": by_id[dest_id].label}
         except Exception as exc:
             return {"error": str(exc)}
 

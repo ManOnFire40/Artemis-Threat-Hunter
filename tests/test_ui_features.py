@@ -360,7 +360,7 @@ def test_each_tab_has_a_usage_line_under_it(tmp_path):
             line = pg.locator("#view-intro .view-intro-text").bounding_box()
             assert abs(line["x"] + line["width"] / 2 - 700) <= 2
             seen[name] = desc
-        assert len(seen) == 9 and len(set(seen.values())) == 9
+        assert len(seen) == 11 and len(set(seen.values())) == 11
         assert not errors
 
 

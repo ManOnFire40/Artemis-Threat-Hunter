@@ -36,6 +36,17 @@ An 11-minute narrated video shows every feature used and tested in the app, in 1
 
 ## What's new
 
+- **Convert between platforms.** The **Convert** tab (`g v`) takes a query
+  written for any of the 17 platforms (every KATA version, KEDR, the SIEMs and
+  the EDRs) and writes it for every other one, each with **Copy**. Artemis reads
+  the query into its neutral form through the platforms' field maps; what it
+  can't convert exactly (wildcards in the middle of a value, case-sensitive
+  matches, regexes, unmapped fields, aggregating stages) is refused with the
+  line and column, so a converted query never matches more than yours.
+- **Rule library for each platform.** The **Rule library** tab (`g l`) keeps
+  your own queries per platform next to the built-in ones: search, add, edit,
+  import (rule library `.json` or plain query files), export, and convert a
+  rule, or all of yours, to another platform and save it there.
 - **Run hunts on your SIEM/EDR.** Next to **Copy**, query cards on Splunk,
   QRadar, Elastic (EQL, ES|QL), Defender XDR and Sentinel get **Run**: pick a time
   range and a row limit and the hits show in a table. Connect from
