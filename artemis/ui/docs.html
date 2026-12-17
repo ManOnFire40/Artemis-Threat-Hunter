@@ -225,7 +225,7 @@
       Kibana, so it can be exported but not run; Kaspersky, CrowdStrike, Cortex XDR and SentinelOne are copy-only.</li>
   </ul>
   <h3 id="doc-live-export">Export as a saved search, alert or detection rule</h3>
-  <figure><img src="docs/live-export.jpg" alt="The export review listing exactly what will be created in Elastic">
+  <figure><img src="docs/live-export.jpg" alt="The export review listing exactly what will be created in Splunk: a disabled alert">
     <figcaption>Nothing is created until you review the summary (and, if you like, the exact request) and press
       <b>Create</b>.</figcaption></figure>
   <ul>
@@ -431,11 +431,11 @@
 
 <section id="doc-intel">
   <h2>Intel feed: new CVEs, campaigns and news</h2>
-  <figure><img src="docs/intel-feed.jpg" alt="The Intel tab with the ranked feed on the left and a CISA KEV vulnerability open on the right">
-    <figcaption>The <b>Intel</b> tab: new CVEs, campaigns and news ranked by priority. The open CVE is in CISA KEV,
+  <figure><img src="docs/intel-feed.jpg" alt="The Intel feed tab with the ranked feed on the left and a CISA KEV vulnerability open on the right">
+    <figcaption>The <b>Intel feed</b> tab (in the <b>Intel</b> section): new CVEs, campaigns and news ranked by priority. The open CVE is in CISA KEV,
       with the techniques an attacker would use after the exploit and how many can be hunted on this platform.</figcaption></figure>
   <ul>
-    <li>Open the <b>Intel</b> tab (<kbd>g</kbd> <kbd>f</kbd>). Artemis keeps itself up to date every day from these
+    <li>Open <b>Intel › Intel feed</b> (<kbd>g</kbd> <kbd>f</kbd>). Artemis keeps itself up to date every day from these
       sources, each one on or off in <b>Settings › Threat intel feeds</b>:
       <ul>
         <li><b>CISA KEV</b>: vulnerabilities exploited in the wild, with CISA's due date and a ransomware flag.</li>
@@ -472,14 +472,14 @@
     <li><b>Sigma rules for this CVE</b>: Sigma rules tagged with the CVE are shown with their converted query.
       <b>Add SigmaHQ emerging-threat rules…</b> adds SigmaHQ's exploit rules as a Sigma repository.</li>
   </ul>
-  <figure><img src="docs/intel-industry.jpg" alt="The Intel tab filtered to My industry, with industry badges on each item">
+  <figure><img src="docs/intel-industry.jpg" alt="The Intel feed tab filtered to My industry, with industry badges on each item">
     <figcaption><b>My industry</b> on: only items about the industries you chose, each with its badge, and
       <b>Write a briefing with AI</b> when an AI provider is set.</figcaption></figure>
   <figure><img src="docs/intel-environment.jpg" alt="My environment with products, watched actors, industries and regions">
     <figcaption><b>My environment</b>: products, watched actors, <b>Your industry</b>, <b>Your regions</b> and
       <b>Your countries</b>.</figcaption></figure>
   <h3 id="doc-intel-plan">From an item to a hunt plan</h3>
-  <figure><img src="docs/intel-plan.jpg" alt="A hunt plan built from a CISA KEV vulnerability in the Intel tab">
+  <figure><img src="docs/intel-plan.jpg" alt="A hunt plan built from a CISA KEV vulnerability in the Intel feed tab">
     <figcaption><b>Build hunt plan</b> on a CVE: the hypothesis, the time window from when it was published, where
       to look for the product, the data you need and the queries in order.</figcaption></figure>
   <ul>
