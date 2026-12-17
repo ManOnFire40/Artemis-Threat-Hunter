@@ -33,11 +33,15 @@ from artemis import actors as actormod
 from artemis import gib as gibmod
 from artemis import convert as convmod
 from artemis import vendor_rules as vrmod
+from artemis import ai as aimod
 from artemis import intel_digest
 from artemis import intel_feeds
 from artemis import intel_map
 from artemis import intel_store
+from artemis import intel_targets
 from artemis import intel_text
+from artemis import rule_health
+from artemis import rule_quality
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -2069,7 +2073,9 @@ class Api:
                 feeds.append({**f, "fetched": s.get("fetched", ""), "ok": s.get("ok"), "error": s.get("error", ""),
                               "added": s.get("added", 0)})
             return {"sources": sources, "feeds": feeds, "config": {k: cfg[k] for k in (
-                        "retention", "refresh_on_start", "first_days", "products", "watch_actors", "misp_url", "gib_url")},
+                        "retention", "refresh_on_start", "first_days", "products", "watch_actors", "misp_url", "gib_url",
+                        "sectors", "countries", "regions")},
+                    "targets": intel_targets.catalog(resource_path("content")),
                     "keys": key_state, "has_key": {k: bool(v) for k, v in keys.items()},
                     "last_refresh": st.get("last_refresh", ""), "last_visit": st.get("last_visit", ""),
                     "job": self._intel_job_state(), "env": dict(self.INTEL_ENV)}
@@ -2167,7 +2173,11 @@ class Api:
         store = self._card_store()
         ctx = {"kev": intel_store.kev(base), "epss": intel_store.epss(base)["scores"], "products": cfg["products"],
                "watch": cfg["watch_actors"], "deployed": intel_store.deployed(base),
-               "cve_rules": set(self._cve_rules()), "now": datetime.now(timezone.utc)}
+               "cve_rules": set(self._cve_rules()), "now": datetime.now(timezone.utc),
+               "sectors": cfg["sectors"], "countries": cfg["countries"], "regions": cfg["regions"]}
+        if cfg["sectors"] or cfg["countries"] or cfg["regions"]:
+            content = resource_path("content")
+            ctx["target_match"] = lambda it: intel_targets.matches(it, cfg["sectors"], cfg["countries"], cfg["regions"], content)
         if target_id:
             try:
                 v = self._target(target_id)
@@ -2188,7 +2198,15 @@ class Api:
     def _intel_all(self) -> list[dict]:
         base = self._need_data()
         out = list(intel_store.cves(base).values())
-        out += list(intel_store.items(base).values())
+        cache = self.__dict__.setdefault("_intel_target_cache", {})
+        content = str(resource_path("content"))
+        for it in intel_store.items(base).values():
+            if "sectors" not in it:  # items pulled before industries and countries were read
+                key = (it["id"], it.get("updated") or it.get("published") or "")
+                if key not in cache:
+                    cache[key] = intel_targets.find(content, " ".join([it.get("title") or "", it.get("summary") or ""]))
+                it = {**it, "sectors": cache[key][0], "countries": cache[key][1]}
+            out.append(it)
         return out
 
     def _intel_row(self, it, ctx, read, last_visit) -> dict:
@@ -2209,7 +2227,9 @@ class Api:
                 "techniques": len(it.get("techniques") or []), "actors": [a["name"] for a in it.get("actors") or []][:3],
                 "ioc_count": it.get("ioc_count") or 0, "cves": (it.get("cves") or [])[:5],
                 "vendor": it.get("vendor") or (kv or {}).get("vendor") or "",
-                "product": it.get("product") or (kv or {}).get("product") or ""}
+                "product": it.get("product") or (kv or {}).get("product") or "",
+                "sectors": it.get("sectors") or [], "countries": it.get("countries") or [],
+                "mine": ctx["target_match"](it) if ctx.get("target_match") else {"sectors": [], "places": []}}
 
     def intel_list(self, target_id: str | None = None, filters: dict | None = None, offset: int = 0,
                    limit: int = 200) -> dict:
@@ -2241,6 +2261,10 @@ class Api:
                     continue
                 if f.get("unread") and row["read"]:
                     continue
+                if f.get("industry") and not row["mine"]["sectors"]:
+                    continue
+                if f.get("region") and not row["mine"]["places"]:
+                    continue
                 if f.get("kev") and not (row["kev"] or any(c in ctx["kev"] for c in it.get("cves") or [])):
                     continue
                 counts["all"] += 1
@@ -2257,6 +2281,8 @@ class Api:
             return {"items": rows[offset:offset + limit], "total": len(rows), "counts": counts, "offset": offset,
                     "last_refresh": st.get("last_refresh", ""), "last_visit": st.get("last_visit", ""),
                     "new": sum(1 for r in rows if r["new"]), "job": self._intel_job_state(),
+                    "mine_set": {"sectors": bool(ctx.get("sectors")),
+                                 "places": bool(ctx.get("countries") or ctx.get("regions"))},
                     "empty": not (intel_store.cves(base) or intel_store.items(base))}
         except Exception as exc:
             return {"error": str(exc)}
@@ -2266,7 +2292,12 @@ class Api:
         it = intel_store.cves(base).get(item_id) or intel_store.items(base).get(item_id)
         if it is None:
             raise ValueError("this item is no longer in the feed (it may have been cleared by retention)")
-        return copy.deepcopy(it)
+        it = copy.deepcopy(it)
+        if it["kind"] != "cve" and "sectors" not in it:
+            art = intel_store.load_article(base, item_id) or {}
+            text = " ".join([it.get("title") or "", it.get("summary") or "", intel_text.blocks_text(art.get("blocks") or [])])
+            it["sectors"], it["countries"] = intel_targets.find(str(resource_path("content")), text)
+        return it
 
     def intel_get(self, item_id: str, target_id: str | None = None) -> dict:
         """One item in full: why it ranks where it does, its techniques (with how each was found and how many
@@ -2323,6 +2354,9 @@ class Api:
                    "related": related[:40], "ioc_counts": {k: len(v) for k, v in iocs.values.items() if v} if iocs else {},
                    "article": article, "read": item_id in intel_store.read_map(base),
                    "platform": ctx.get("platform") or ""}
+            cat = intel_targets.load(str(resource_path("content")))
+            out["sector_labels"] = [cat["sectors"][x]["label"] for x in it.get("sectors") or [] if x in cat["sectors"]]
+            out["country_names"] = [cat["countries"][x]["name"] for x in it.get("countries") or [] if x in cat["countries"]]
             out["huntable"] = sum(1 for t in techs if t["queries"] or t["via_queries"])
             out["can_plan"] = bool(techs or rules or (iocs and iocs.count()))
             if not out["can_plan"]:
@@ -2521,6 +2555,238 @@ class Api:
         except Exception as exc:
             return {"error": str(exc)}
 
+    # ------------------------------------------------------------ AI assistant (optional)
+
+    def _ai_key(self, provider: str) -> str:
+        sess = self.__dict__.setdefault("_ai_keys", {})
+        return (sess.get(provider) or os.environ.get(aimod.PROVIDERS[provider]["env"], "")).strip()
+
+    def ai_info(self) -> dict:
+        """The providers, which have a key (never the key), the chosen provider and models. AI is optional."""
+        try:
+            cfg = aimod.load_settings(self._data_dir)
+            sess = self.__dict__.setdefault("_ai_keys", {})
+            providers = []
+            for pid, p in aimod.PROVIDERS.items():
+                key_state = "session" if sess.get(pid) else "environment" if os.environ.get(p["env"]) else ""
+                providers.append({"id": pid, "label": p["label"], "env": p["env"], "key_hint": p["key_hint"],
+                                  "key": key_state, "needs_key": pid != "local", "model": cfg["models"][pid]})
+            prov = cfg["provider"]
+            ready = bool(prov) and bool(cfg["models"].get(prov)) and (prov == "local" or bool(self._ai_key(prov)))
+            return {"providers": providers, "provider": prov, "local_url": cfg["local_url"], "ready": ready,
+                    "label": aimod.PROVIDERS[prov]["label"] if prov else "", "model": cfg["models"].get(prov, "")}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def ai_settings(self, changes: dict) -> dict:
+        """Save the chosen provider, model names and local server address (never a key)."""
+        try:
+            aimod.save_settings(self._need_data(), dict(changes or {}))
+            return self.ai_info()
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def ai_set_key(self, provider: str, key: str) -> dict:
+        """Keep a provider's API key in memory for this session only (an empty key forgets it)."""
+        try:
+            if provider not in aimod.PROVIDERS:
+                raise ValueError("unknown AI provider")
+            key = str(key or "").strip()
+            if any(c in key for c in "\r\n") or len(key) > 400:
+                raise ValueError("paste the key on one line")
+            sess = self.__dict__.setdefault("_ai_keys", {})
+            if key:
+                sess[provider] = key
+            else:
+                sess.pop(provider, None)
+            return self.ai_info()
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _assistant(self, provider: str | None = None):
+        cfg = aimod.load_settings(self._data_dir)
+        prov = provider or cfg["provider"]
+        if not prov:
+            raise aimod.AIError("AI is optional and turned off: pick a provider in Settings > AI assistant (optional)")
+        return aimod.Assistant(prov, cfg["models"].get(prov, ""), self._ai_key(prov), cfg["local_url"],
+                               opener=getattr(self, "_ai_opener", None))
+
+    def ai_models(self, provider: str) -> dict:
+        """The models the provider offers with this key (checks the key too)."""
+        try:
+            return {"models": self._assistant(provider).models()[:300]}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _ai_material(self, target_id: str, source: dict) -> tuple[str, str]:
+        """(material sent to the model, short title) for an Intel item, IOCs or pasted text."""
+        source = dict(source or {})
+        if source.get("intel_id"):
+            it = self.intel_get(source["intel_id"], target_id)
+            if "error" in it:
+                raise ValueError(it["error"])
+            lines = [f"{({'cve': 'Vulnerability', 'campaign': 'Campaign', 'news': 'Article'})[it['kind']]}: {it.get('title')}"]
+            if it["kind"] == "cve":
+                lines.append(f"CVE: {it['id']}")
+                if it.get("vendor") or it.get("product"):
+                    lines.append(f"Product: {it.get('vendor', '')} {it.get('product', '')}".strip())
+                if it.get("cwe"):
+                    lines.append("Weakness: " + ", ".join(it["cwe"][:5]))
+                if it.get("kev"):
+                    lines.append("CISA KEV: exploited in the wild")
+            if it.get("source_label"):
+                lines.append(f"Source: {it['source_label']}")
+            if it.get("summary"):
+                lines.append("\nSummary:\n" + it["summary"])
+            if it.get("techniques"):
+                lines.append("\nATT&CK techniques found by Artemis: " + ", ".join(
+                    f"{t['id']} {t.get('name') or ''}".strip() for t in it["techniques"][:20]))
+            if it.get("actors"):
+                lines.append("Threat actors named: " + ", ".join(a["name"] for a in it["actors"][:6]))
+            if it.get("iocs"):
+                lines.append("\nIndicators:\n" + "\n".join(str(it["iocs"]).splitlines()[:200]))
+            art = it.get("article") or {}
+            if art.get("blocks"):
+                lines.append("\nArticle text:\n" + intel_text.blocks_text(art["blocks"])[:30_000])
+            return "\n".join(lines), str(it.get("title") or it["id"])[:120]
+        if source.get("iocs"):
+            text = str(source["iocs"])[:60_000]
+            note = str(source.get("note") or "").strip()[:2000]
+            return ("Indicators of compromise to detect (hashes, IPs, domains, URLs, file names):\n" + text +
+                    (f"\n\nContext from the analyst: {note}" if note else "")), "IOCs"
+        text = str(source.get("text") or "").strip()
+        if not text:
+            raise ValueError("nothing to send: pick an item, IOCs or paste a description")
+        return text[:60_000], text.splitlines()[0][:120]
+
+    def ai_material(self, target_id: str, source: dict) -> dict:
+        """Exactly what a draft would send to the AI provider, to show before sending."""
+        try:
+            material, title = self._ai_material(target_id, source)
+            info = self.ai_info()
+            return {"material": material, "title": title, "chars": len(material), "provider": info.get("label", ""),
+                    "model": info.get("model", ""), "ready": info.get("ready", False)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def ai_draft_rule(self, target_id: str, source: dict) -> dict:
+        """Ask the AI provider for a Sigma rule from an Intel item, IOCs or a description; Artemis then checks it
+        (lint, quality score) and converts it to the platform's query. Nothing is saved."""
+        try:
+            material, title = self._ai_material(target_id, source)
+            label = self._target(target_id).label
+            res = self._assistant().complete(aimod.RULE_SYSTEM, aimod.rule_prompt(material, label))
+            sigma_text, notes = aimod.extract_sigma(res["text"])
+            out = {"sigma": sigma_text, "notes": notes, "provider": res["provider"], "model": res["model"],
+                   "title": title}
+            try:
+                out["quality"] = rule_quality.sigma(sigma_text)
+            except ValueError as e:
+                out["quality"] = None
+                out["quality_error"] = str(e)
+            out["lint"] = sigma_check.lint(sigma_text)
+            prev = self.preview_sigma(sigma_text, None, target_id)
+            out["query"] = prev.get("query")
+            out["unavailable_reason"] = prev.get("unavailable_reason") or prev.get("error")
+            out["errors"] = prev.get("errors") or []
+            return out
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def ai_briefing(self, target_id: str, filters: dict | None = None, limit: int = 25) -> dict:
+        """A threat briefing written by the AI provider from the top of the Intel feed (the tab's filters)."""
+        try:
+            res = self.intel_list(target_id, {**(filters or {}), "sort": "priority"}, 0, max(1, min(60, int(limit))))
+            if "error" in res:
+                return res
+            if not res["items"]:
+                raise ValueError("no item in the feed matches the filters")
+            parts = []
+            for i, r in enumerate(res["items"], 1):
+                it = self.intel_get(r["id"], target_id)
+                if "error" in it:
+                    continue
+                bits = [f"{i}. [{it['kind']}] {it.get('title')} (priority {it['score']})"]
+                if it.get("reasons"):
+                    bits.append("   Why: " + "; ".join(it["reasons"][:4]))
+                if it.get("summary"):
+                    bits.append("   " + re.sub(r"\s+", " ", it["summary"])[:700])
+                if it.get("techniques"):
+                    bits.append("   Techniques: " + ", ".join(t["id"] for t in it["techniques"][:10]))
+                if it.get("url"):
+                    bits.append("   Link: " + it["url"])
+                parts.append("\n".join(bits))
+            cfg = intel_store.load_config(self._need_data(), self._intel_map())
+            env = "; ".join(x for x in ("products: " + ", ".join(cfg["products"][:15]) if cfg["products"] else "",
+                                        "watched actors: " + ", ".join(cfg["watch_actors"][:10]) if cfg["watch_actors"] else "")
+                            if x)
+            out = self._assistant().complete(aimod.BRIEF_SYSTEM, aimod.brief_prompt("\n\n".join(parts), env), 8000)
+            return {"markdown": out["text"].strip(), "provider": out["provider"], "model": out["model"],
+                    "items": len(parts)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    # ------------------------------------------------------------ rule quality, backtest, rule health
+
+    def rule_quality(self, text: str, target_id: str | None = None, event: str | None = None) -> dict:
+        """Score a rule from fixed checks: a Sigma rule (no target) or a query for `target_id`."""
+        try:
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError("there is no rule to score")
+            if not target_id or target_id == "sigma":
+                return rule_quality.sigma(text)
+            v = self._target(target_id)
+            try:
+                parsed = convmod.parse_query(text, v, event or None, self._vocab_order())
+            except convmod.ParseError as e:
+                return {"error": f"Artemis can't read this query to score it: {e}"}
+            return rule_quality.query(parsed, text)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def backtest(self, target_id: str, query: str, days: int = 30) -> dict:
+        """Run a rule read-only over the last 30 (or 7) days on the connected platform and summarise the hits:
+        how many, per day, the noisiest values, and exclusions to review."""
+        try:
+            window = "30d" if int(days) >= 30 else "7d"
+            run = self.live_run(target_id, query, window, siem_live.LIMIT_MAX)
+            if "error" in run:
+                return run
+            v = self._target(target_id)
+            return rule_health.backtest(run, v.dialect, 30 if window == "30d" else 7)
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def rule_health_live(self, platform: str, days: int = 30) -> dict:
+        """How the detections deployed on a connected platform fired (read-only)."""
+        try:
+            conn = self._live.get(platform)
+            if conn is None:
+                return {"error": f"connect to {siem_live.PLATFORMS.get(platform, {}).get('label', platform)} first",
+                        "need": platform}
+            res = conn.alert_stats(int(days))
+            res["source"] = f"{res['source']} ({conn.client.base})"
+            res["days"] = int(days)
+            return res
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def rule_health_import(self, days: int = 30, text: str | None = None) -> dict:
+        """Rule health from an exported alert list (CSV): a file dialog, or pasted text."""
+        try:
+            name = "pasted text"
+            if text is None:
+                path = self._ask("open")
+                if not path:
+                    return {"cancelled": True}
+                p = Path(path)
+                if p.stat().st_size > 100_000_000:
+                    raise ValueError("the file is larger than 100 MB")
+                text, name = p.read_text(encoding="utf-8-sig", errors="replace"), p.name
+            return {"rules": rule_health.from_csv(text, int(days)), "source": name, "days": int(days)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
     def open_link(self, url: str) -> dict:
         """Open a documentation link (the video walkthrough) in the system browser."""
         try:
@@ -2667,7 +2933,7 @@ def _num(v) -> bool:
 
 
 VIEWS = ("platform", "sigma", "yara")   # the platform menu's queries view or one of its Rules views
-THEMES = ("dark", "light", "terminal", "navy", "contrast")   # colour themes (style.css html[data-theme])
+THEMES = ("dark", "light", "terminal", "crimson", "navy", "contrast")   # colour themes (style.css html[data-theme])
 
 SETTING_RULES = {
     "zoom": lambda v: _num(v) and ZOOM_RANGE[0] - 1e-9 <= v <= ZOOM_RANGE[1] + 1e-9,

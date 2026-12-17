@@ -29,6 +29,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from artemis import intel_map as imap
+from artemis import intel_targets as targets
 from artemis import intel_store as store
 from artemis import intel_text as itext
 from artemis.ioc import parse_iocs
@@ -496,6 +497,11 @@ def enrich(item: dict, m: dict, matcher, article_text: str = "") -> dict:
     use_actor = [a for a in actors if a.get("techniques")] if len(other) < 3 else []
     item["techniques"] = imap.text_techniques(m, text, use_actor, listed)
     item["actors"] = [{"id": a["id"], "name": a["name"], "matched": a.get("matched") or a["name"]} for a in actors][:10]
+    if m.get("_dir"):
+        try:
+            item["sectors"], item["countries"] = targets.find(m["_dir"], text, [a.get("targets") or "" for a in actors])
+        except Exception:
+            item["sectors"], item["countries"] = [], []
     item["cves"] = list(dict.fromkeys((item.pop("cves_listed", None) or []) + imap.cves_in(text)))[:50]
     ioc_text = item.pop("ioc_text", None)
     if ioc_text is None:

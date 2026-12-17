@@ -31,6 +31,8 @@
     scan: "M2 5V3.5A1.5 1.5 0 0 1 3.5 2H5M11 2h1.5A1.5 1.5 0 0 1 14 3.5V5M14 11v1.5a1.5 1.5 0 0 1-1.5 1.5H11M5 14H3.5A1.5 1.5 0 0 1 2 12.5V11M4.5 8h7",
     play: "M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z",
     swap: "M3 5.5h9.5L10 3M13 10.5H3.5L6 13",
+    plug: "M6 1.5v3M10 1.5v3M4.5 4.5h7v2.5a3.5 3.5 0 0 1-7 0V4.5zM8 10.5v4",
+    gear: "M2.5 4h11M2.5 8h11M2.5 12h11M6 2.5v3M10.5 6.5v3M5 10.5v3",
     send: "M2.5 8h7m-7 0L2 3.2a.5.5 0 0 1 .7-.5l10.8 4.9a.5.5 0 0 1 0 .9L2.7 13.3a.5.5 0 0 1-.7-.5z"
   };
 
@@ -104,6 +106,7 @@
     { id: "dark", label: "Artemis dark", sub: "Deep blue console, the default", sw: ["#0a0f1c", "#131d33", "#3b82f6", "#e5e9f0"] },
     { id: "light", label: "Light", sub: "White panels for bright rooms and screen sharing", sw: ["#f4f6fb", "#ffffff", "#2563eb", "#0f172a"] },
     { id: "terminal", label: "Terminal green", sub: "Black and green, monospace headings", sw: ["#030604", "#0b1a0f", "#22c55e", "#d5ffe0"] },
+    { id: "crimson", label: "Black and red", sub: "Black panels with red highlights", sw: ["#050203", "#160a0c", "#e11d2e", "#f5e9ea"] },
     { id: "navy", label: "SOC navy", sub: "Navy and cyan, easy on a wall display", sw: ["#061326", "#0f2443", "#06b6d4", "#e6f1ff"] },
     { id: "contrast", label: "High contrast", sub: "Pure black, white text and yellow highlights", sw: ["#000000", "#141414", "#ffd400", "#ffffff"] }
   ];
@@ -2722,7 +2725,8 @@
       (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open) ||
       (els.siemWin && els.siemWin.open) || (els.docsZoom && els.docsZoom.open) ||
       (els.syncWin && els.syncWin.open) || (els.liveWin && els.liveWin.open) || (els.packWin && els.packWin.open) ||
-      (els.yaraSyncWin && els.yaraSyncWin.open) || (els.gibWin && els.gibWin.open) || (els.intelWin && els.intelWin.open));
+      (els.yaraSyncWin && els.yaraSyncWin.open) || (els.gibWin && els.gibWin.open) || (els.intelWin && els.intelWin.open) ||
+      (els.toolWin && els.toolWin.open));
   }
 
   function modalHead(idText, technique, titleText, onClose) {
@@ -8112,6 +8116,11 @@
     h.appendChild(el("span", "section-target", v ? v.label : ""));
     head.appendChild(h);
     if (ok.length) head.appendChild(copyAllButton(function () { return ok.map(function (c) { return c.query; }).join("\n\n"); }));
+    if (cards.length && aiReady() && hasApi("ai_draft_rule")) {
+      head.appendChild(button("button-ghost", "edit", "Draft rule with AI", function () {
+        openAiDraft({ iocs: iocv.text || "" }, "Draft a rule from these indicators");
+      }));
+    }
     body.appendChild(head);
     platformHints(body, res.coverage, function (id) { chooseVersion(id); });
     if (!cards.length) { body.appendChild(stateBox("No indicator to hunt", "Nothing in the text is a hash, IP address, domain or URL.")); return; }
@@ -8587,6 +8596,19 @@
       to.value = "";
     });
     acts.appendChild(to);
+    if (hasApi("rule_quality")) {
+      acts.appendChild(button("button-ghost", "check", "Quality", function () { openQuality(r.query, r.target_id, r.title, r.event); }));
+    }
+    if (hasApi("backtest")) {
+      var btHost = el("span", "live-actions");
+      acts.appendChild(btHost);
+      liveInfo().then(function (info) {
+        var t = info && info.targets && info.targets[r.target_id];
+        if (t && t.run) btHost.appendChild(button("button-ghost", "play", "Backtest (30 days)", function () {
+          openBacktest(r.target_id, r.query, "Backtest: " + r.title);
+        }));
+      });
+    }
     if (r.kind === "mine") {
       acts.appendChild(button("button-ghost", "edit", "Edit", function () { openVendorEditor(r); }));
       var del = button("button-ghost", "trash", "Delete", function () {
@@ -11078,7 +11100,23 @@
     var review = button("button-primary", "zoom", lw.busy ? "Preparing…" : lw.platform === "qradar" ? "Show the steps" : "Review what will be created", liveExportReview);
     review.disabled = lw.busy;
     row.appendChild(review);
+    var canTest = hasApi("backtest") && lw.version && lw.card && lw.card.query && live.info && live.info.targets &&
+      live.info.targets[lw.version.id] && live.info.targets[lw.version.id].run;
+    if (canTest) {
+      var bt = button("button-ghost", "play", lw.backtest === "running" ? "Backtesting…" : "Backtest first (30 days)", function () {
+        lw.backtest = "running";
+        renderLive();
+        runBacktest(lw.version.id, lw.card.query, function (res) { if (lw) { lw.backtest = res; renderLive(); } });
+      });
+      bt.disabled = lw.backtest === "running";
+      bt.title = "Run the query read-only over the last 30 days and see how often it would have fired before you deploy it";
+      row.appendChild(bt);
+    }
     box.appendChild(row);
+    if (lw.backtest && lw.backtest !== "running") {
+      if (lw.backtest.error) box.appendChild(el("p", "tool-note is-warning", "Backtest: " + lw.backtest.error));
+      else backtestPanel(box, lw.backtest);
+    }
     return box;
   }
 
@@ -12114,6 +12152,9 @@
     if (r.ioc_count) add("is-ioc", r.ioc_count + " IOCs", "Indicators to sweep for");
     if (r.kind !== "cve" && r.actors && r.actors.length) add("is-actor", r.actors.join(", "), "Threat actors named");
     if (r.kind !== "cve" && r.techniques) add("", plural(r.techniques, "technique"), "ATT&CK techniques found");
+    var mine = r.mine || {};
+    if (mine.sectors && mine.sectors.length) add("is-mine", mine.sectors.join(", "), "About your industry");
+    if (mine.places && mine.places.length) add("is-mine", mine.places.join(", "), "Mentions your country or region");
     return b;
   }
 
@@ -12294,6 +12335,17 @@
     intelLoad(iv);
   }
 
+  function intelMineToggles(tg, v) {
+    var set = (v.res && v.res.mine_set) || {};
+    var where = "Set it in Settings > Threat intel feeds > My environment";
+    intelToggle(tg, "My industry", v.filters.industry,
+      set.sectors ? "Items about the industries you chose in My environment" : "No industry chosen yet. " + where,
+      function (on) { if (on && !set.sectors) { openIntelWin("env"); return; } v.filters.industry = on; intelLoad(v); });
+    intelToggle(tg, "My region", v.filters.region,
+      set.places ? "Items that mention your countries or regions" : "No country or region chosen yet. " + where,
+      function (on) { if (on && !set.places) { openIntelWin("env"); return; } v.filters.region = on; intelLoad(v); });
+  }
+
   function renderIntelSide() {
     intelStatusLine(iv.statusHost, iv.res, function () { intelRefresh(); });
     var c = iv.controls;
@@ -12307,7 +12359,11 @@
       function (on) { iv.filters.relevant = on; intelLoad(iv); });
     intelToggle(tg, "Exploited (KEV)", iv.filters.kev, "In CISA KEV, or mentions a CVE that is", function (on) { iv.filters.kev = on; intelLoad(iv); });
     intelToggle(tg, "Unread", iv.filters.unread, "Items you haven't opened", function (on) { iv.filters.unread = on; intelLoad(iv); });
+    intelMineToggles(tg, iv);
     c.appendChild(tg);
+    if (aiReady() && hasApi("ai_briefing")) {
+      c.appendChild(button("button-ghost", "file", "Write a briefing with AI", function () { openAiBriefing(); }));
+    }
     intelSeg(c, "Sort", [["priority", "Priority"], ["newest", "Newest"]], iv.filters.sort, function (s) { iv.filters.sort = s; intelLoad(iv); });
     renderIntelRows();
   }
@@ -12358,7 +12414,7 @@
   }
 
   function intelActions(item, host, opts) {
-    var acts = el("div", "camp-actions");
+    var acts = el("div", "camp-actions intel-actions");
     var plan = button("button-primary", "zoom", "Build hunt plan", function () { intelPlan(item); });
     if (!item.can_plan || !hasApi("hypothesis_build")) {
       plan.disabled = true;
@@ -12385,6 +12441,11 @@
     if (item.ioc_count) acts.appendChild(button("", "scan", "Hunt the " + plural(item.ioc_count, "IOC"), function () { intelHuntIocs(item); }));
     if (opts && opts.read && item.kind === "news") acts.appendChild(button("", "file", "Read article", function () { newsOpenFromIntel(item.id); }));
     if (opts && opts.intel) acts.appendChild(button("", "target", "Open in Intel feed", function () { intelOpenFromNews(item.id); }));
+    if (aiReady() && hasApi("ai_draft_rule")) {
+      acts.appendChild(button("", "edit", "Draft rule with AI", function () {
+        openAiDraft({ intel_id: item.id }, "Draft a rule for " + String(item.title || item.id).slice(0, 80));
+      }));
+    }
     if (item.url && hasApi("intel_open_link")) {
       var vs = button(item.kind === "news" ? "" : "button-ghost", "send", "View source", function () {
         apiCall(function () { return state.api.intel_open_link(item.id, item.url); }, function () {}, "Couldn't open the source");
@@ -12482,6 +12543,8 @@
     if (item.first_seen || item.last_seen) add("Active", [item.first_seen, item.last_seen].filter(Boolean).join(" to "));
     add("Published", intelDate(item.published) + (item.updated && intelDate(item.updated) !== intelDate(item.published) ? ", updated " + intelDate(item.updated) : ""));
     if (item.author) add("Author", item.author);
+    if (item.sector_labels && item.sector_labels.length) add("Industries", item.sector_labels.join(", "));
+    if (item.country_names && item.country_names.length) add("Countries", item.country_names.slice(0, 12).join(", "));
     if (facts.children.length) host.appendChild(facts);
   }
 
@@ -12618,6 +12681,7 @@
     var tg = el("div", "intel-toggles");
     intelToggle(tg, "Unread", nv.filters.unread, "Articles you haven't opened", function (on) { nv.filters.unread = on; intelLoad(nv); });
     intelToggle(tg, "Huntable", !!nv.filters.huntable, "Only articles Artemis can build a hunt plan for", function (on) { nv.filters.huntable = on; renderNewsRows(); });
+    intelMineToggles(tg, nv);
     c.appendChild(tg);
     renderNewsRows();
   }
@@ -12644,6 +12708,8 @@
       if (r.cves && r.cves.length) bd.appendChild(el("span", "intel-badge", r.cves.length === 1 ? r.cves[0] : plural(r.cves.length, "CVE")));
       if (r.actors && r.actors.length) bd.appendChild(el("span", "intel-badge is-actor", r.actors.join(", ")));
       if (r.ioc_count) bd.appendChild(el("span", "intel-badge is-ioc", r.ioc_count + " IOCs"));
+      var mine = r.mine || {};
+      (mine.sectors || []).concat(mine.places || []).slice(0, 3).forEach(function (m) { bd.appendChild(el("span", "intel-badge is-mine", m)); });
       b.appendChild(bd);
       b.addEventListener("click", function () { intelOpen(nv, r.id); });
       host.appendChild(b);
@@ -12785,6 +12851,8 @@
       sw.info = res;
       if (!sw.products) sw.products = (res.config.products || []).join("\n");
       if (!sw.actors) sw.actors = (res.config.watch_actors || []).join("\n");
+      if (!sw.targets) sw.targets = { sectors: (res.config.sectors || []).slice(), regions: (res.config.regions || []).slice(),
+                                      countries: (res.config.countries || []).slice() };
       renderIntelWin();
     });
   }
@@ -12990,15 +13058,61 @@
     at.value = sw.actors || "";
     at.addEventListener("input", function () { sw.actors = at.value; });
     body.appendChild(field("Threat actors to watch", at, "Names or aliases, as in the Threat actors tab."));
+    intelTargetFields(body, inf);
     var row = el("div", "tool-actions");
     row.appendChild(button("button-primary", "check", "Save", function () {
-      intelSave({ products: sw.products || "", watch_actors: sw.actors || "" }, function (res) {
+      var ch = { products: sw.products || "", watch_actors: sw.actors || "" };
+      if (sw.targets) { ch.sectors = sw.targets.sectors; ch.regions = sw.targets.regions; ch.countries = sw.targets.countries; }
+      intelSave(ch, function (res) {
         showToast("Saved: " + plural((res.config.products || []).length, "product") + " and " + plural((res.config.watch_actors || []).length, "actor"));
         closeIntelWin();
       });
     }));
     row.appendChild(button("button-ghost", "close", "Cancel", closeIntelWin));
     body.appendChild(row);
+  }
+
+  function intelTargetFields(body, inf) {
+    var cat = inf && inf.targets;
+    if (!cat || !sw.targets) return;
+    var tg = sw.targets;
+    function checks(cls, list, key, idKey) {
+      var box = el("div", "intel-target-checks " + cls);
+      list.forEach(function (o) {
+        var lab = el("label", "intel-target-check");
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.value = o[idKey];
+        cb.checked = tg[key].indexOf(o[idKey]) >= 0;
+        cb.addEventListener("change", function () {
+          var i = tg[key].indexOf(o[idKey]);
+          if (cb.checked && i < 0) tg[key].push(o[idKey]);
+          if (!cb.checked && i >= 0) tg[key].splice(i, 1);
+        });
+        lab.appendChild(cb);
+        lab.appendChild(el("span", null, o.label || o.name));
+        box.appendChild(lab);
+      });
+      return box;
+    }
+    body.appendChild(field("Your industry", checks("is-sectors", cat.sectors, "sectors", "id"),
+      "News about these industries ranks higher, and the My industry filter shows only them."));
+    body.appendChild(field("Your regions", checks("is-regions", cat.regions, "regions", "id"),
+      "Any country in a region you choose counts."));
+    var sel = el("select", "input intel-countries");
+    sel.multiple = true;
+    sel.size = 6;
+    sel.setAttribute("aria-label", "Your countries");
+    cat.countries.forEach(function (c) {
+      var o = el("option", null, c.name);
+      o.value = c.code;
+      o.selected = tg.countries.indexOf(c.code) >= 0;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", function () {
+      tg.countries = Array.prototype.filter.call(sel.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+    });
+    body.appendChild(field("Your countries", sel, "Hold Ctrl (Cmd on a Mac) to pick more than one. Articles that name them, or name a threat actor that targets them, match My region."));
   }
 
   function intelImportFiles() {
@@ -13038,6 +13152,501 @@
     return out;
   }
 
+  /* ---------- Tool window: AI assistant, AI drafts and briefings, rule quality, backtest, rule health ---------- */
+  var tw = null;   // the open tool window: { kind, title, kicker, render(body), busy, returnFocus }
+  var ai = { info: null };
+
+  function aiLoad() {
+    if (!hasApi("ai_info")) return Promise.resolve(null);
+    return Promise.resolve(state.api.ai_info()).then(function (res) {
+      if (res && !res.error) ai.info = res;
+      return ai.info;
+    }, function () { return null; });
+  }
+
+  function aiReady() { return !!(ai.info && ai.info.ready); }
+
+  function openToolWin(opts) {
+    closePopover(false);
+    tw = { kicker: opts.kicker || "", title: opts.title || "", render: opts.render, busy: false,
+           returnFocus: opts.returnFocus || document.activeElement, data: opts.data || {} };
+    var d = els.toolWin;
+    if (!d._wired) {
+      d._wired = true;
+      d.addEventListener("cancel", function (e) { e.preventDefault(); if (tw && !tw.busy) closeToolWin(); });
+      d.addEventListener("keydown", function (e) { if (e.key !== "Escape") trapTab(d, e); });
+    }
+    showDialog(d);
+    renderToolWin();
+  }
+
+  function renderToolWin() {
+    var d = els.toolWin;
+    if (!tw) return;
+    var keep = d.querySelector(".modal-body");
+    var scroll = keep ? keep.scrollTop : 0;
+    d.textContent = "";
+    d.appendChild(modalHead("tool-win-title", tw.kicker, tw.title, function () { if (!tw.busy) closeToolWin(); }));
+    var body = el("div", "modal-body tool-win-body");
+    d.appendChild(body);
+    tw.render(body, tw.data);
+    body.scrollTop = scroll;
+  }
+
+  function closeToolWin() {
+    if (!tw) return;
+    var ret = tw.returnFocus;
+    tw = null;
+    hideDialog(els.toolWin);
+    els.toolWin.textContent = "";
+    if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
+  }
+
+  function codeBox(label, text, langClass) {
+    var wrap = el("div", "query-block");
+    var bar = el("div", "query-bar");
+    bar.appendChild(el("span", "lang-badge " + (langClass || ""), label));
+    bar.appendChild(el("span", "query-meta", plural(text ? text.split("\n").length : 0, "line")));
+    var copy = button("button-ghost copy-button", "copy", "Copy", function () { copyWithFeedback(copy, text, "copy", "Copy"); });
+    copy.setAttribute("aria-label", "Copy " + label);
+    bar.appendChild(copy);
+    wrap.appendChild(bar);
+    var pre = el("pre", "query", text);
+    pre.tabIndex = 0;
+    wrap.appendChild(pre);
+    return wrap;
+  }
+
+  function markdownBlocks(host, md) {
+    var art = el("div", "ai-text");
+    var list = null;
+    String(md || "").split("\n").forEach(function (line) {
+      var t = line.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");
+      if (/^\s*[-*]\s+/.test(t)) {
+        if (!list) { list = el("ul", "ai-list"); art.appendChild(list); }
+        list.appendChild(el("li", null, t.replace(/^\s*[-*]\s+/, "")));
+        return;
+      }
+      list = null;
+      if (/^#{1,4}\s+/.test(t)) art.appendChild(el("h4", "ai-h", t.replace(/^#{1,4}\s+/, "")));
+      else if (/^\s*\d+[.)]\s+/.test(t)) art.appendChild(el("p", "ai-num", t.trim()));
+      else if (t.trim()) art.appendChild(el("p", null, t.trim()));
+    });
+    host.appendChild(art);
+  }
+
+  /* -- Rule quality -- */
+  function qualityPanel(host, q) {
+    var box = el("div", "quality-panel is-" + String(q.grade || "").toLowerCase());
+    var head = el("div", "quality-head");
+    head.appendChild(el("span", "quality-score", String(q.score)));
+    var t = el("div", "quality-titles");
+    t.appendChild(el("p", "quality-grade", q.grade + " rule quality"));
+    t.appendChild(el("p", "camp-item-meta", q.passed + " of " + q.total + " checks pass. The score comes from fixed checks, not from AI."));
+    head.appendChild(t);
+    box.appendChild(head);
+    if (q.fixes && q.fixes.length) {
+      box.appendChild(el("p", "quality-sub", "Suggested fixes"));
+      var ul = el("ul", "quality-fixes");
+      q.fixes.slice(0, 6).forEach(function (f) { ul.appendChild(el("li", null, f)); });
+      box.appendChild(ul);
+    }
+    var det = el("details", "quality-checks");
+    det.appendChild(el("summary", null, "All checks"));
+    var ul2 = el("ul", null);
+    (q.checks || []).forEach(function (c) {
+      var li = el("li", c.ok ? "is-ok" : "is-bad");
+      li.appendChild(icon(c.ok ? "check" : "alert"));
+      li.appendChild(el("span", null, c.title + (c.detail ? " (" + c.detail + ")" : "")));
+      ul2.appendChild(li);
+    });
+    det.appendChild(ul2);
+    box.appendChild(det);
+    host.appendChild(box);
+  }
+
+  function openQuality(text, targetId, title, event) {
+    openToolWin({ kicker: "Rule quality", title: title || "Rule quality", render: function (body, dt) {
+      if (!dt.res) { body.appendChild(el("p", "tool-note", "Scoring…")); return; }
+      if (dt.res.error) { body.appendChild(el("p", "tool-note is-warning", dt.res.error)); return; }
+      qualityPanel(body, dt.res);
+    } });
+    Promise.resolve(state.api.rule_quality(text, targetId || null, event || null)).then(function (res) {
+      if (!tw) return;
+      tw.data.res = res || { error: "no answer" };
+      renderToolWin();
+    });
+  }
+
+  /* -- Backtest -- */
+  function backtestPanel(host, r) {
+    var box = el("div", "backtest-panel is-" + r.verdict);
+    box.appendChild(el("p", "backtest-summary", r.summary));
+    var facts = el("dl", "case-kv intel-facts");
+    [["Hits", (r.truncated ? "at least " : "") + r.count], ["Per day", perDay(r.per_day_avg)], ["Window", r.window_label]].forEach(function (f) {
+      facts.appendChild(el("dt", null, f[0]));
+      facts.appendChild(el("dd", null, f[1]));
+    });
+    box.appendChild(facts);
+    if (r.per_day && r.per_day.length) {
+      var max = Math.max.apply(null, r.per_day.map(function (d) { return d.count; }));
+      var bars = el("div", "backtest-bars");
+      bars.setAttribute("role", "img");
+      bars.setAttribute("aria-label", "Hits per day");
+      r.per_day.forEach(function (d) {
+        var b = el("span", "backtest-bar");
+        b.style.height = Math.max(4, Math.round(60 * d.count / max)) + "px";
+        b.title = d.day + ": " + d.count;
+        bars.appendChild(b);
+      });
+      box.appendChild(bars);
+    }
+    if (r.exclusions && r.exclusions.length) {
+      box.appendChild(el("p", "quality-sub", "Exclusions to review (add them only if the value is known good)"));
+      r.exclusions.forEach(function (x) {
+        var row = el("div", "backtest-excl");
+        row.appendChild(el("span", null, x.column + " = " + x.value + "  \u00b7  " + x.count + " hits (" + Math.round(100 * x.share) + "%)"));
+        row.appendChild(codeBox("Exclusion", x.clause, "lang-generic"));
+        box.appendChild(row);
+      });
+    }
+    if (r.noisy && r.noisy.length) {
+      var det = el("details", "quality-checks");
+      det.appendChild(el("summary", null, "Noisiest values by column"));
+      var tbl = el("table", "backtest-table");
+      r.noisy.forEach(function (n) {
+        var tr = el("tr");
+        tr.appendChild(el("th", null, n.column));
+        tr.appendChild(el("td", null, n.values.map(function (v) { return v.value + " (" + v.count + ")"; }).join(", ")));
+        tbl.appendChild(tr);
+      });
+      det.appendChild(tbl);
+      box.appendChild(det);
+    }
+    host.appendChild(box);
+  }
+
+  function runBacktest(targetId, query, done) {
+    Promise.resolve(state.api.backtest(targetId, query, 30)).then(function (res) { done(res || { error: "no answer" }); },
+      function (err) { done({ error: String(err && err.message || err) }); });
+  }
+
+  function openBacktest(targetId, query, title) {
+    openToolWin({ kicker: "Backtest", title: title || "Backtest", render: function (body, dt) {
+      body.appendChild(el("p", "field-hint", "Runs the query read-only over the last 30 days on your connected platform (up to 1,000 rows), then shows how often it would have fired and which values make most of the hits."));
+      if (!dt.res) { body.appendChild(el("p", "tool-note", "Running the backtest…")); return; }
+      if (dt.res.error) {
+        body.appendChild(el("p", "tool-note is-warning", dt.res.error));
+        if (dt.res.need) body.appendChild(button("button-primary", "plug", "Connect " + livePlatform(dt.res.need).label + "\u2026", function () {
+          closeToolWin(); openLive({ mode: "connections", platform: dt.res.need });
+        }));
+        return;
+      }
+      backtestPanel(body, dt.res);
+    } });
+    liveInfo(false).then(function () {
+      runBacktest(targetId, query, function (res) { if (tw) { tw.data.res = res; renderToolWin(); } });
+    });
+  }
+
+  /* -- Rule health (monitor deployed rules) -- */
+  var RH_STATUS = { noisy: ["Noisy", "is-bad"], fp: ["Many false positives", "is-bad"], tune: ["Tune", "is-warn"],
+                    ok: ["Healthy", "is-ok"], silent: ["Silent", "is-muted"] };
+
+  function openRuleHealth() {
+    openToolWin({ kicker: "SIEM and EDR connections", title: "Monitor deployed rules", data: { days: 30 }, render: renderRuleHealth });
+    liveInfo(true).then(function () { if (tw) renderToolWin(); });
+  }
+
+  function perDay(n) { n = Number(n) || 0; return n >= 100 ? String(Math.round(n)) : n >= 1 ? n.toFixed(1) : n > 0 ? "under 1" : "0"; }
+
+  function renderRuleHealth(body, dt) {
+    body.appendChild(el("p", "field-hint", "How often each deployed rule fired, how many of its closed alerts were false positives (where the platform records a verdict), and exclusions to review when one host, user or process makes most of its alerts. Read-only."));
+    var conns = (live.info && live.info.connections) || {};
+    var row = el("div", "tool-actions");
+    var sel = el("select", "input select");
+    sel.setAttribute("aria-label", "Period");
+    [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]].forEach(function (o) {
+      var op = el("option", null, o[1]);
+      op.value = o[0];
+      op.selected = dt.days === o[0];
+      sel.appendChild(op);
+    });
+    sel.addEventListener("change", function () { dt.days = parseInt(sel.value, 10) || 30; });
+    row.appendChild(sel);
+    Object.keys(conns).forEach(function (p) {
+      row.appendChild(button("button-primary", "retry", "Read alerts from " + conns[p].label, function () {
+        dt.res = null; dt.loading = true; renderToolWin();
+        Promise.resolve(state.api.rule_health_live(p, dt.days)).then(function (res) { if (tw) { dt.loading = false; dt.res = res; renderToolWin(); } });
+      }));
+    });
+    row.appendChild(button("", "upload", "Import an alert export (CSV)\u2026", function () {
+      Promise.resolve(state.api.rule_health_import(dt.days)).then(function (res) {
+        if (!tw || !res || res.cancelled) return;
+        dt.res = res; renderToolWin();
+      });
+    }));
+    if (!Object.keys(conns).length) row.appendChild(button("button-ghost", "plug", "Connect a platform\u2026", function () { closeToolWin(); openLive({ mode: "connections" }); }));
+    body.appendChild(row);
+    if (dt.loading) { body.appendChild(el("p", "tool-note", "Reading alerts…")); return; }
+    var res = dt.res;
+    if (!res) { body.appendChild(el("p", "tool-note", "Connect Splunk, Elastic, QRadar, Defender XDR or Sentinel, or import a CSV with one row per alert (rule name, and optionally time, verdict, host and user).")); return; }
+    if (res.error) { body.appendChild(el("p", "tool-note is-warning", res.error)); return; }
+    var rules = res.rules || [];
+    var counts = {};
+    rules.forEach(function (r) { counts[r.status] = (counts[r.status] || 0) + 1; });
+    body.appendChild(el("p", "camp-item-meta", res.source + " \u00b7 " + plural(rules.length, "rule") + " \u00b7 " +
+      Object.keys(RH_STATUS).filter(function (k) { return counts[k]; }).map(function (k) { return counts[k] + " " + RH_STATUS[k][0].toLowerCase(); }).join(", ")));
+    var list = el("div", "rh-list");
+    rules.forEach(function (r) {
+      var card = el("div", "rh-rule");
+      var top = el("div", "rh-top");
+      var st = RH_STATUS[r.status] || ["", ""];
+      top.appendChild(el("span", "intel-badge rh-status " + st[1], st[0]));
+      top.appendChild(el("span", "rh-name", r.name));
+      card.appendChild(top);
+      var bits = [plural(r.fires, "alert"), perDay(r.per_day_avg) + " a day"];
+      if (r.fp_rate !== null && r.fp_rate !== undefined) bits.push(Math.round(100 * r.fp_rate) + "% false or benign (" + r.fp + " of " + (r.fp + r.tp) + " closed)");
+      if (r.last) bits.push("last " + intelDate(r.last));
+      card.appendChild(el("p", "camp-item-meta", bits.join(" \u00b7 ")));
+      if (r.suggestions && r.suggestions.length) {
+        var ul = el("ul", "quality-fixes");
+        r.suggestions.forEach(function (s) { ul.appendChild(el("li", null, s.text)); });
+        card.appendChild(ul);
+      }
+      var tops = (r.top || []).filter(function (t) { return t.share >= 0.2; });
+      if (tops.length) card.appendChild(el("p", "field-hint", "Most alerts from: " + tops.slice(0, 3).map(function (t) { return t.field + " " + t.value + " (" + Math.round(100 * t.share) + "%)"; }).join(", ")));
+      list.appendChild(card);
+    });
+    body.appendChild(list);
+  }
+
+  /* -- AI assistant settings -- */
+  function openAiSettings() {
+    openToolWin({ kicker: "AI assistant (optional)", title: "AI providers and keys", data: { keys: {}, models: {} }, render: renderAiSettings });
+    aiLoad().then(function () { if (tw) renderToolWin(); });
+  }
+
+  function renderAiSettings(body, dt) {
+    body.appendChild(el("p", "field-hint", "AI is optional: every other feature works without it. With a provider, Artemis can draft a Sigma rule from a CVE, a news article or IOCs, and write a threat briefing from the Intel feed. Nothing is sent until you ask, and you see what will be sent first. Keys are kept for this session only, or read from environment variables; they are never saved."));
+    var inf = ai.info;
+    if (!inf) { body.appendChild(el("p", "tool-note", "Reading the settings…")); return; }
+    var list = el("div", "intel-sources");
+    var off = el("label", "intel-source-head ai-off");
+    var r0 = el("input");
+    r0.type = "radio"; r0.name = "ai-provider"; r0.checked = !inf.provider;
+    r0.addEventListener("change", function () { aiSave({ provider: "" }); });
+    off.appendChild(r0);
+    off.appendChild(el("span", "intel-source-name", "Off (no AI)"));
+    var offRow = el("div", "intel-source" + (!inf.provider ? " is-on" : ""));
+    offRow.appendChild(off);
+    list.appendChild(offRow);
+    inf.providers.forEach(function (p) {
+      var on = inf.provider === p.id;
+      var row = el("div", "intel-source" + (on ? " is-on" : ""));
+      var lab = el("label", "intel-source-head");
+      var r = el("input");
+      r.type = "radio"; r.name = "ai-provider"; r.checked = on;
+      r.addEventListener("change", function () { aiSave({ provider: p.id }); });
+      lab.appendChild(r);
+      lab.appendChild(el("span", "intel-source-name", p.label));
+      if (p.key) lab.appendChild(el("span", "intel-badge is-plan", p.key === "session" ? "key for this session" : "key from " + p.env));
+      row.appendChild(lab);
+      if (on) {
+        if (p.needs_key) {
+          var k = el("input", "input");
+          k.type = "password";
+          k.autocomplete = "off";
+          k.placeholder = p.key ? "A key is set: paste a new one to replace it" : "Paste the API key";
+          k.value = dt.keys[p.id] || "";
+          k.addEventListener("input", function () { dt.keys[p.id] = k.value; });
+          row.appendChild(field(p.label + " API key", k, p.key_hint + " Or set " + p.env + "."));
+          var kr = el("div", "tool-actions");
+          kr.appendChild(button("", "check", "Use for this session", function () {
+            apiCall(function () { return state.api.ai_set_key(p.id, dt.keys[p.id] || ""); }, function (res) {
+              ai.info = res; dt.keys[p.id] = ""; renderToolWin(); aiChanged(); showToast("Key kept in memory for this session");
+            }, "Couldn't set the key");
+          }));
+          if (p.key === "session") kr.appendChild(button("button-ghost", "close", "Forget the key", function () {
+            apiCall(function () { return state.api.ai_set_key(p.id, ""); }, function (res) { ai.info = res; renderToolWin(); aiChanged(); }, "Couldn't forget the key");
+          }));
+          row.appendChild(kr);
+        } else {
+          var u = el("input", "input");
+          u.value = inf.local_url;
+          u.spellcheck = false;
+          u.addEventListener("change", function () { aiSave({ local_url: u.value }); });
+          row.appendChild(field("Server address", u, p.key_hint + " http is allowed only for this computer (localhost)."));
+        }
+        var m = el("input", "input");
+        m.value = p.model || "";
+        m.spellcheck = false;
+        m.placeholder = "Model name";
+        m.setAttribute("list", "ai-models-" + p.id);
+        var dl = el("datalist");
+        dl.id = "ai-models-" + p.id;
+        (dt.models[p.id] || []).forEach(function (x) { var o = el("option"); o.value = x; dl.appendChild(o); });
+        m.addEventListener("change", function () { var ch = { models: {} }; ch.models[p.id] = m.value; aiSave(ch); });
+        var mf = field("Model", m, "Pick from the list after Check key and list models, or type the model name.");
+        mf.appendChild(dl);
+        row.appendChild(mf);
+        var lr = el("div", "tool-actions");
+        lr.appendChild(button("button-ghost", "retry", "Check key and list models", function () {
+          apiCall(function () { return state.api.ai_models(p.id); }, function (res) {
+            dt.models[p.id] = res.models || [];
+            renderToolWin();
+            showToast(res.models && res.models.length ? plural(res.models.length, "model") + " available" : "The key works; no model list was returned");
+          }, "Check failed");
+        }));
+        row.appendChild(lr);
+      }
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+    body.appendChild(el("p", inf.ready ? "tool-note" : "tool-note is-warning",
+      inf.ready ? "Ready: " + inf.label + " (" + inf.model + ")." : inf.provider ? "Add the key and the model to use " + inf.label + "." : "AI is off."));
+  }
+
+  function aiSave(changes) {
+    apiCall(function () { return state.api.ai_settings(changes); }, function (res) {
+      ai.info = res;
+      renderToolWin();
+      aiChanged();
+    }, "Couldn't save");
+  }
+
+  function aiChanged() {
+    if (state.view === "intel" && iv.built) { renderIntelSide(); renderIntelItem(); }
+    if (state.view === "news" && nv.built) renderNewsItem();
+    if (iocv.built) renderIocResults();
+  }
+
+  /* -- AI rule draft -- */
+  function openAiDraft(source, title) {
+    openToolWin({ kicker: "AI rule draft", title: title || "Draft a detection rule", data: { source: source, stage: "preview" }, render: renderAiDraft });
+    Promise.resolve(state.api.ai_material(state.versionId, source)).then(function (res) {
+      if (!tw) return;
+      tw.data.material = res || { error: "no answer" };
+      renderToolWin();
+    });
+  }
+
+  function renderAiDraft(body, dt) {
+    var m = dt.material;
+    if (!m) { body.appendChild(el("p", "tool-note", "Preparing…")); return; }
+    if (m.error) { body.appendChild(el("p", "tool-note is-warning", m.error)); return; }
+    if (dt.stage === "preview") {
+      body.appendChild(el("p", "field-hint", "This text goes to " + (m.provider || "your AI provider") + (m.model ? " (" + m.model + ")" : "") +
+        ". The answer is a draft: Artemis checks it, scores it and converts it for " + ((currentVersion() || {}).label || "your platform") + ", and nothing is saved until you save it."));
+      var det = el("details", "quality-checks");
+      det.appendChild(el("summary", null, "What will be sent (" + m.chars.toLocaleString() + " characters)"));
+      det.appendChild(el("pre", "query ai-material", m.material));
+      body.appendChild(det);
+      var row = el("div", "tool-actions");
+      var go = button("button-primary", "send", "Send to " + (m.provider || "AI"), function () {
+        dt.stage = "running"; tw.busy = true; renderToolWin();
+        Promise.resolve(state.api.ai_draft_rule(state.versionId, dt.source)).then(function (res) {
+          if (!tw) return;
+          tw.busy = false; dt.stage = "done"; dt.res = res || { error: "no answer" }; renderToolWin();
+        }, function (err) { if (tw) { tw.busy = false; dt.stage = "done"; dt.res = { error: String(err && err.message || err) }; renderToolWin(); } });
+      });
+      go.disabled = !m.ready;
+      row.appendChild(go);
+      if (!m.ready) row.appendChild(button("button-ghost", "gear", "Set up a provider\u2026", function () { closeToolWin(); openAiSettings(); }));
+      body.appendChild(row);
+      return;
+    }
+    if (dt.stage === "running") { body.appendChild(el("p", "tool-note", "Waiting for " + (m.provider || "the model") + "… this can take a minute.")); return; }
+    var r = dt.res;
+    if (r.error) {
+      body.appendChild(el("p", "tool-note is-warning", r.error));
+      body.appendChild(button("", "retry", "Try again", function () { dt.stage = "preview"; renderToolWin(); }));
+      return;
+    }
+    body.appendChild(el("p", "camp-item-meta", "Drafted by " + r.provider + " (" + r.model + "). Review it before you deploy it."));
+    if (r.quality) qualityPanel(body, r.quality);
+    var errs = (r.lint || []).filter(function (i) { return i.level === "error"; });
+    if (errs.length) body.appendChild(el("p", "tool-note is-warning", "Sigma check: " + errs.map(function (i) { return "line " + i.line + ": " + i.message; }).join("; ")));
+    body.appendChild(codeBox("Sigma", r.sigma, "lang-sigma"));
+    var v = currentVersion();
+    if (r.query) body.appendChild(codeBox((v && v.label) || "Query", r.query, "lang-generic"));
+    else if (r.unavailable_reason) body.appendChild(el("p", "tool-note", "No " + ((v && v.label) || "platform") + " query: " + r.unavailable_reason));
+    var row2 = el("div", "tool-actions");
+    if (hasApi("save_sigma")) row2.appendChild(button("button-primary", "edit", "Open in the Sigma editor", function () {
+      var techs = tagIds(r.sigma);
+      closeToolWin();
+      openSigmaEditor({ rule: { text: r.sigma, techniques: techs }, technique: { id: techs[0] || "", name: "" }, asCopy: true });
+    }));
+    if (r.query && hasApi("backtest")) row2.appendChild(button("", "zoom", "Backtest the query (30 days)", function () {
+      openBacktest(state.versionId, r.query, "Backtest: " + (dt.material.title || "AI draft"));
+    }));
+    body.appendChild(row2);
+    if (r.notes) markdownBlocks(body, r.notes);
+  }
+
+  /* -- AI briefing -- */
+  function openAiBriefing() {
+    openToolWin({ kicker: "AI threat briefing", title: "Today's briefing", data: {}, render: function (body, dt) {
+      if (!dt.res) {
+        body.appendChild(el("p", "field-hint", "Sends the 25 highest-priority items of the Intel feed (with the tab's filters: titles, summaries, why each matters, techniques and links) and your products and watched actors to " + ((ai.info && ai.info.label) || "your AI provider") + ", and shows the briefing it writes."));
+        var row = el("div", "tool-actions");
+        var go = button("button-primary", "send", dt.loading ? "Writing…" : "Write the briefing", function () {
+          dt.loading = true; tw.busy = true; renderToolWin();
+          Promise.resolve(state.api.ai_briefing(state.versionId, iv.filters, 25)).then(function (res) {
+            if (!tw) return;
+            tw.busy = false; dt.loading = false; dt.res = res || { error: "no answer" }; renderToolWin();
+          });
+        });
+        go.disabled = !!dt.loading || !aiReady();
+        row.appendChild(go);
+        body.appendChild(row);
+        return;
+      }
+      if (dt.res.error) { body.appendChild(el("p", "tool-note is-warning", dt.res.error)); return; }
+      body.appendChild(el("p", "camp-item-meta", "Written by " + dt.res.provider + " (" + dt.res.model + ") from " + plural(dt.res.items, "item") + ". Check facts against the sources."));
+      var row2 = el("div", "tool-actions");
+      var cp = button("button-ghost copy-button", "copy", "Copy", function () { copyWithFeedback(cp, dt.res.markdown, "copy", "Copy"); });
+      row2.appendChild(cp);
+      row2.appendChild(button("button-ghost", "download", "Save as Markdown", function () {
+        apiCall(function () { return state.api.save_text("threat-briefing-" + new Date().toISOString().slice(0, 10) + ".md", dt.res.markdown); },
+          function (res) { showToast("Saved " + (res.path || "")); }, "Couldn't save");
+      }));
+      body.appendChild(row2);
+      markdownBlocks(body, dt.res.markdown);
+    } });
+  }
+
+  function aiSettingsItems(item) {
+    var out = [];
+    if (!hasApi("ai_info")) return out;
+    out.push(item("gear", "Choose an AI provider and key\u2026", "Optional: Claude, ChatGPT, Gemini, Grok or a local model. Keys stay in memory for this session",
+      function () { closePopover(false); openAiSettings(); }));
+    out.push(item("file", "Write a threat briefing with AI\u2026", "A briefing from the top of the Intel feed, written by your AI provider",
+      function () { closePopover(false); if (aiReady()) openAiBriefing(); else openAiSettings(); }));
+    out.push(item("edit", "Draft a rule with AI from a description\u2026", "Describe the behaviour or paste a report: get a Sigma rule, its query, a quality score",
+      function () { closePopover(false); openAiFromText(); }));
+    return out;
+  }
+
+  function openAiFromText() {
+    openToolWin({ kicker: "AI rule draft", title: "Draft a rule from a description", data: { text: "" }, render: function (body, dt) {
+      var ta = el("textarea", "input");
+      ta.rows = 10;
+      ta.placeholder = "Describe the behaviour to detect, or paste part of a threat report.";
+      ta.value = dt.text;
+      ta.addEventListener("input", function () { dt.text = ta.value; });
+      body.appendChild(field("What to detect", ta));
+      var row = el("div", "tool-actions");
+      row.appendChild(button("button-primary", "send", "Continue", function () {
+        if (!dt.text.trim()) { showToast("Describe what to detect first", true); return; }
+        var text = dt.text;
+        closeToolWin();
+        openAiDraft({ text: text }, "Draft a rule from a description");
+      }));
+      body.appendChild(row);
+    } });
+  }
+
   /* ---------- Settings (gear) menu ---------- */
 
   // The gear menu: related features grouped under one heading each, opened as a sub-menu. Every title says
@@ -13073,6 +13682,10 @@
       conn.push(item("play", "Run and export hunts on live platforms\u2026", "Connect Splunk, QRadar, Elastic, Defender XDR or Sentinel for this session",
         function () { closePopover(false); openLive({ mode: "connections", returnFocus: els.settingsButton }); }));
     }
+    if (hasApi("rule_health_import")) {
+      conn.push(item("scan", "Monitor deployed rules\u2026", "How often each deployed rule fires, its false-positive rate and suggested exclusions",
+        function () { closePopover(false); openRuleHealth(); }));
+    }
     if (conn.length) {
       groups.push({ key: "connect", icon: "target", title: "SIEM and EDR connections",
                     sub: "Fit queries to your data, then run and export hunts on your platforms", items: conn });
@@ -13105,6 +13718,11 @@
     if (intel.length) {
       groups.push({ key: "intel", icon: "target", title: "Threat intel feeds",
                     sub: "Daily CVEs, exploited vulnerabilities, campaigns and news: sources, keys, My environment", items: intel });
+    }
+    var aiItems = aiSettingsItems(item);
+    if (aiItems.length) {
+      groups.push({ key: "ai", icon: "edit", title: "AI assistant (optional)",
+                    sub: "Claude, ChatGPT, Gemini, Grok or a local model: rule drafts and threat briefings", items: aiItems });
     }
     return groups;
   }
@@ -13582,6 +14200,7 @@
     els.intelView = document.getElementById("intel-view");
     els.newsView = document.getElementById("news-view");
     els.intelWin = document.getElementById("intel-window");
+    els.toolWin = document.getElementById("tool-window");
     els.campaignsView = document.getElementById("campaigns-view");
     els.plansView = document.getElementById("plans-view");
     els.coverageView = document.getElementById("coverage-view");
@@ -13780,6 +14399,7 @@
     setPayload(payload || null);
     resumeImport();
     intelAutoStart();
+    aiLoad().then(function (info) { if (info && info.ready) aiChanged(); });
   }
 
   window.Artemis = { init: init, renderTime: function () { return state.lastRenderMs; } };

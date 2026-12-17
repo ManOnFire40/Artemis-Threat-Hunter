@@ -213,6 +213,53 @@
   </ul>
 </section>
 
+<section id="doc-rule-quality">
+  <h2>Rule quality, backtest and rule health</h2>
+  <h3 id="doc-quality">Rule quality score</h3>
+  <figure><img src="docs/rule-quality.jpg" alt="The rule quality window: a score, its grade and every check">
+    <figcaption><b>Quality</b> on a Rule library card: the score, the grade and every check.</figcaption></figure>
+  <ul>
+    <li>A score from 0 to 100 and a grade (<b>Good</b>, <b>Fair</b>, <b>Weak</b>) from fixed checks, not from
+      AI: the same rule always gets the same score. Each failed check comes with a <b>suggested fix</b>.</li>
+    <li>For a <b>Sigma rule</b>: title, id, description, ATT&amp;CK technique and tactic tags, level, status,
+      false positives, references, a log source, how selective the detection is (very short values, wildcard-only
+      values, regular expressions, a single broad field), and whether it has a filter for known good activity.</li>
+    <li>For a <b>platform query</b> (Rule library, AI drafts): an event filter, at least two conditions, no very
+      short values, no <i>contains</i> on a process image, exclusions, not too many OR branches, and no
+      <code>index=*</code>.</li>
+    <li>Find it as <b>Quality</b> on every Rule library card and in every AI draft.</li>
+  </ul>
+  <h3 id="doc-backtest">Backtest before you export</h3>
+  <figure><img src="docs/backtest.jpg" alt="A 30-day backtest in the export window: hits per day and exclusions to review">
+    <figcaption><b>Backtest first (30 days)</b> in the export window: how often the rule would have fired, and
+      exclusions to review.</figcaption></figure>
+  <ul>
+    <li><b>Backtest first (30 days)</b> in the <b>Export</b> window, <b>Backtest (30 days)</b> on Rule library
+      cards and <b>Backtest the query</b> in AI drafts run the query read-only over the last 30 days on your
+      connected platform (Splunk, QRadar, Elastic, Defender XDR or Sentinel; up to 1,000 rows).</li>
+    <li>You see the number of hits, hits per day, a verdict (quiet, workable, too noisy, or one value makes most
+      of the hits), the noisiest values by column, and <b>Exclusions to review</b> as ready-to-paste clauses for
+      the platform, each with <b>Copy</b>. Add one only if the value is known good.</li>
+    <li>Connect the platform first in <b>Settings › SIEM and EDR connections › Run and export hunts on live
+      platforms</b> (see <a href="#doc-live">Run and export hunts</a>).</li>
+  </ul>
+  <h3 id="doc-rule-health">Monitor deployed rules</h3>
+  <figure><img src="docs/rule-health.jpg" alt="Monitor deployed rules: each rule's alert volume, false-positive rate and suggested exclusions">
+    <figcaption><b>Settings › SIEM and EDR connections › Monitor deployed rules</b>.</figcaption></figure>
+  <ul>
+    <li>How often each deployed rule fired over the last 7, 30 or 90 days, how many of its closed alerts were
+      false or benign positives (when the platform records a verdict), and the host, user or process behind most
+      of its alerts.</li>
+    <li>Each rule gets a status: <b>Noisy</b> (more than 20 alerts a day), <b>Many false positives</b> (half or
+      more of its closed alerts), <b>Tune</b>, <b>Healthy</b> or <b>Silent</b> (did not fire: check the data it
+      reads is still collected), with suggested exclusions.</li>
+    <li><b>Read alerts from</b> a connected platform reads Splunk fired alerts and enabled searches, Elastic
+      Security alerts, QRadar offenses and their closing reasons, Defender XDR alerts or Sentinel's SecurityAlert
+      table, read-only. Or <b>Import an alert export (CSV)</b>: one row per alert with the rule name, and
+      optionally time, verdict, host and user.</li>
+  </ul>
+</section>
+
 <section id="doc-iocs">
   <h2>IOC hunting</h2>
   <figure><img src="docs/iocs.jpg" alt="The IOCs view with pasted indicators and the generated queries">
@@ -385,6 +432,12 @@
       hunt on the current platform.</li>
     <li><b>My environment</b> (<b>Settings › Threat intel feeds</b>): list the products you run (or import a CSV)
       and the actors you watch. Items that match are marked relevant and ranked first.</li>
+    <li><b>Your industry and region</b>: in <b>My environment</b>, tick your industries (finance, government,
+      healthcare, energy and others), your regions and your countries. Artemis reads which industries and countries
+      each article or campaign is about (and the targets of the threat actors it names; a phrase such as
+      <i>Russian state hackers</i> is the attacker's origin, not a target). Matching items rank higher, carry a
+      badge with the industry or country, and the <b>My industry</b> and <b>My region</b> filters show only them,
+      in the Intel and News tabs.</li>
     <li>Every item lists its <b>Techniques</b> and how each was found: <i>named in the text</i>, <i>listed by
       the source</i>, a <i>keyword in the text</i>, from a named <i>threat actor</i>, <i>inferred from the
       weakness and product</i> of a CVE (its CWE and the kind of product), and the <i>usual next step after
@@ -392,6 +445,12 @@
     <li><b>Sigma rules for this CVE</b>: Sigma rules tagged with the CVE are shown with their converted query.
       <b>Add SigmaHQ emerging-threat rules…</b> adds SigmaHQ's exploit rules as a Sigma repository.</li>
   </ul>
+  <figure><img src="docs/intel-industry.jpg" alt="The Intel tab filtered to My industry, with industry badges on each item">
+    <figcaption><b>My industry</b> on: only items about the industries you chose, each with its badge, and
+      <b>Write a briefing with AI</b> when an AI provider is set.</figcaption></figure>
+  <figure><img src="docs/intel-environment.jpg" alt="My environment with products, watched actors, industries and regions">
+    <figcaption><b>My environment</b>: products, watched actors, <b>Your industry</b>, <b>Your regions</b> and
+      <b>Your countries</b>.</figcaption></figure>
   <h3 id="doc-intel-plan">From an item to a hunt plan</h3>
   <figure><img src="docs/intel-plan.jpg" alt="A hunt plan built from a CISA KEV vulnerability in the Intel tab">
     <figcaption><b>Build hunt plan</b> on a CVE: the hypothesis, the time window from when it was published, where
@@ -406,6 +465,8 @@
     <li><b>Track as campaign</b>, <b>Save to case</b> and <b>Hunt the IOCs</b> take the item to the
       <a href="#doc-campaigns">Campaigns</a>, <a href="#doc-cases">Cases</a> and <a href="#doc-iocs">IOCs</a> tabs.
       <b>View source</b> opens the original advisory, CVE record or article in your browser.</li>
+    <li><b>Draft rule with AI</b> appears when you have set an AI provider: see
+      <a href="#doc-ai">AI assistant</a>.</li>
   </ul>
 </section>
 
@@ -452,6 +513,52 @@
       matters, for a morning briefing. From the command line:
       <code>py -m artemis --intel-digest digest.md --intel-platform splunk_spl</code>.</li>
     <li>Everything is kept in the <code>intel</code> folder of the data folder.</li>
+  </ul>
+</section>
+
+<section id="doc-ai">
+  <h2>AI assistant (optional): rule drafts and threat briefings</h2>
+  <p>AI is optional. Every other feature of Artemis works without it, and nothing is sent to an AI provider until
+    you pick one and ask for a draft or a briefing.</p>
+  <figure><img src="docs/ai-settings.jpg" alt="The AI assistant window with Claude chosen, a key kept for this session and the model">
+    <figcaption><b>Settings › AI assistant (optional) › Choose an AI provider and key</b>.</figcaption></figure>
+  <ul>
+    <li><b>Providers</b>: <b>Claude</b> (Anthropic), <b>ChatGPT</b> (OpenAI), <b>Gemini</b> (Google), <b>Grok</b>
+      (xAI), or a <b>local model</b> behind an OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM; http
+      only on this computer). Pick <b>Off (no AI)</b> to turn it off again.</li>
+    <li><b>API keys</b> are kept in memory for this session only (<b>Use for this session</b>, <b>Forget the
+      key</b>) and are never saved, logged or shown again. To keep a key across restarts, set
+      <code>ARTEMIS_ANTHROPIC_API_KEY</code>, <code>ARTEMIS_OPENAI_API_KEY</code>, <code>ARTEMIS_GEMINI_API_KEY</code>
+      or <code>ARTEMIS_XAI_API_KEY</code>. Only the provider, the model names and the local server address are
+      saved, in <code>ai.json</code> in the data folder.</li>
+    <li><b>Model</b>: Claude starts on <code>claude-opus-5-5</code>. For the others, <b>Check key and list
+      models</b> checks the key and lists the models your account can use; pick one or type its name.</li>
+  </ul>
+  <h3 id="doc-ai-draft">Draft a rule with AI</h3>
+  <figure><img src="docs/ai-draft-preview.jpg" alt="The AI rule draft window showing exactly what will be sent before sending">
+    <figcaption>Before anything is sent: <b>What will be sent</b>, and the provider and model it goes to.</figcaption></figure>
+  <figure><img src="docs/ai-draft.jpg" alt="An AI-drafted Sigma rule with its quality score, the converted query and Copy buttons">
+    <figcaption>The draft: its rule quality score and fixes, the Sigma rule and the query for the current platform,
+      each with <b>Copy</b>.</figcaption></figure>
+  <ul>
+    <li><b>Draft rule with AI</b> is on every Intel item and News article, in the <b>IOCs</b> tab (from the
+      indicators you pasted), and in <b>Settings › AI assistant › Draft a rule with AI from a description</b>.</li>
+    <li>The window first shows <b>What will be sent</b>: the item's title, summary, techniques, actors, IOCs and
+      article text, and the platform name. Nothing else (no hunts, cases, environments or keys) is sent.</li>
+    <li>The answer is a draft. Artemis lints the Sigma rule, scores it (see <a href="#doc-rule-quality">Rule
+      quality</a>), converts it for the current platform and shows the model's notes. <b>Open in the Sigma
+      editor</b> lets you edit, test and save it; <b>Backtest the query (30 days)</b> runs it on your connected
+      platform. Nothing is saved until you save it.</li>
+  </ul>
+  <h3 id="doc-ai-briefing">Threat briefing with AI</h3>
+  <figure><img src="docs/ai-briefing.jpg" alt="An AI threat briefing written from the top of the Intel feed">
+    <figcaption><b>Write a briefing with AI</b>: a short briefing from the highest-priority items.</figcaption></figure>
+  <ul>
+    <li><b>Write a briefing with AI</b> (Intel tab, or <b>Settings › AI assistant</b>) sends the 25
+      highest-priority items under the tab's filters, with why each matters, plus your products and watched actors,
+      and shows the briefing: what to act on today, what to watch and which hunts to run.</li>
+    <li><b>Copy</b> it, or <b>Save as Markdown</b>. Check facts against the sources: the model only sees the
+      feed items.</li>
   </ul>
 </section>
 
@@ -785,10 +892,10 @@
 
 <section id="doc-settings">
   <h2>Settings, data and sharing</h2>
-  <p>The gear menu groups related features under four headings. Pick a heading to see its options, each named
+  <p>The gear menu groups related features under five headings. Pick a heading to see its options, each named
     for what it does with a line on how; <b>Back</b> (or <kbd>←</kbd>) returns to the headings and <kbd>→</kbd> opens one.</p>
-  <figure><img src="docs/settings-menu.jpg" alt="The Settings menu with its four groups, Open data folder and Zoom">
-    <figcaption>The Settings (gear) menu: four groups, then <b>Open data folder</b> and <b>Zoom</b>.</figcaption></figure>
+  <figure><img src="docs/settings-menu.jpg" alt="The Settings menu with its five groups, Open data folder and Zoom">
+    <figcaption>The Settings (gear) menu: five groups, then <b>Open data folder</b> and <b>Zoom</b>.</figcaption></figure>
   <figure><img src="docs/settings-menu-share.jpg" alt="The Import, export and share hunts group of the Settings menu">
     <figcaption><b>Import, export and share hunts</b>: export, import, bulk import and hunt packs.</figcaption></figure>
   <figure><img src="docs/settings-menu-rules.jpg" alt="The Sigma and YARA rules group of the Settings menu">
@@ -804,6 +911,7 @@
       <ul>
         <li><b>Map SIEM fields and log sources…</b>: see <a href="#doc-siem">Connect SIEM</a>.</li>
         <li><b>Run and export hunts on live platforms…</b> (Live connections): see <a href="#doc-live">Run and export hunts</a>.</li>
+        <li><b>Monitor deployed rules…</b>: see <a href="#doc-rule-health">Monitor deployed rules</a>.</li>
       </ul></li>
     <li><b>Sigma and YARA rules</b>
       <ul>
@@ -814,6 +922,8 @@
       </ul></li>
     <li><b>Threat intel feeds</b>: refresh now, sources and API keys, My environment, offline import and export,
       and the intel digest. See <a href="#doc-intel-settings">Threat intel feeds</a>.</li>
+    <li><b>AI assistant (optional)</b>: choose an AI provider and key, write a threat briefing, draft a rule from
+      a description. See <a href="#doc-ai">AI assistant</a>.</li>
     <li><b>Open data folder</b>: your hunts (<code>my-hunts</code>), YARA (<code>my-yara</code>), Sigma
       (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), cases (<code>my-cases</code>), threat actors pulled from Group-IB (<code>threat-actors</code>), the Intel feed (<code>intel</code>), Sigma
       sync state (<code>sigma-sync</code>, <code>yara-sync</code>) and window settings. Tokens are never stored there. The folder is
@@ -824,12 +934,13 @@
       <kbd>Ctrl</kbd> <kbd>0</kbd> and <kbd>Ctrl</kbd> + mouse wheel. The window remembers its size and place.</li>
   </ul>
   <h3 id="doc-themes">Themes</h3>
-  <figure><img src="docs/themes.jpg" alt="The Threat actors tab in the five themes, and the Appearance menu">
-    <figcaption>The five themes, and <b>Settings › Appearance</b>.</figcaption></figure>
+  <figure><img src="docs/themes.jpg" alt="The Threat actors tab in the six themes, and the Appearance menu">
+    <figcaption>The six themes, and <b>Settings › Appearance</b>.</figcaption></figure>
   <ul>
     <li><b>Artemis dark</b>: the default deep blue console.</li>
     <li><b>Light</b>: white panels and dark text, for bright rooms, screen sharing and printing screenshots.</li>
     <li><b>Terminal green</b>: black and green with monospace headings.</li>
+    <li><b>Black and red</b>: black panels with red highlights.</li>
     <li><b>SOC navy</b>: navy and cyan, calm on a large wall display.</li>
     <li><b>High contrast</b>: pure black, white text, yellow highlights and a strong focus outline.</li>
   </ul>

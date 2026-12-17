@@ -38,6 +38,7 @@ def load_map(content_dir: str) -> dict:
     data.setdefault("keywords", {})
     data.setdefault("alias_stoplist", [])
     data.setdefault("rss", [])
+    data["_dir"] = str(content_dir)
     data["_class_re"] = {k: _words_re(v.get("words") or []) for k, v in data["classes"].items()}
     data["_kw"] = [(_words_re([k]), k, list(v or [])) for k, v in (data["keywords"] or {}).items()]
     data["_cvew"] = [(_words_re([k]), k, list(v or [])) for k, v in (data["cve_words"] or {}).items()]
@@ -156,7 +157,7 @@ class ActorMatcher:
             if p and p["id"] not in seen:
                 seen.add(p["id"])
                 out.append({"id": p["id"], "name": p["name"], "matched": mt.group(1),
-                            "techniques": list(p.get("techniques") or [])})
+                            "techniques": list(p.get("techniques") or []), "targets": str(p.get("targets") or "")})
         return out
 
 

@@ -98,6 +98,9 @@ def item_hash(text: str) -> str:
 
 # ---------------------------------------------------------------------------------------------- config
 
+_TAG = re.compile(r"[a-z][a-z0-9-]{1,40}$")
+
+
 def default_feeds(intel_map: dict) -> list[dict]:
     return [{"id": f["id"], "name": f["name"], "url": f["url"], "enabled": True, "builtin": True}
             for f in intel_map.get("rss") or [] if f.get("id") and f.get("url")]
@@ -125,6 +128,9 @@ def load_config(base: Path, intel_map: dict) -> dict:
             "first_days": int(raw["first_days"]) if isinstance(raw.get("first_days"), int) and 1 <= raw["first_days"] <= 30 else 3,
             "products": [p for p in raw.get("products") or [] if isinstance(p, str)][:MAX_PRODUCTS],
             "watch_actors": [a for a in raw.get("watch_actors") or [] if isinstance(a, str)][:MAX_ACTORS],
+            "sectors": [x for x in raw.get("sectors") or [] if isinstance(x, str) and _TAG.match(x)][:30],
+            "countries": [x for x in raw.get("countries") or [] if isinstance(x, str) and re.fullmatch(r"[A-Z]{2}", x)][:80],
+            "regions": [x for x in raw.get("regions") or [] if isinstance(x, str) and _TAG.match(x)][:20],
             "misp_url": misp_url[:300], "gib_url": (raw.get("gib_url") or "")[:300] if isinstance(raw.get("gib_url"), str) else ""}
 
 
@@ -173,6 +179,12 @@ def save_config(base: Path, intel_map: dict, changes: dict) -> dict:
             cfg["products"] = clean_lines(changes["products"], MAX_PRODUCTS)
         if "watch_actors" in changes:
             cfg["watch_actors"] = clean_lines(changes["watch_actors"], MAX_ACTORS)
+        for k, pat, cap in (("sectors", _TAG, 30), ("regions", _TAG, 20), ("countries", re.compile(r"[A-Z]{2}$"), 80)):
+            if k in changes:
+                vals = changes[k] or []
+                if not isinstance(vals, list) or not all(isinstance(v, str) and pat.match(v) for v in vals):
+                    raise ValueError(f"{k} must be a list of ids")
+                cfg[k] = list(dict.fromkeys(vals))[:cap]
         for k in ("misp_url", "gib_url"):
             if k in changes:
                 v = str(changes[k] or "").strip().rstrip("/")
@@ -527,6 +539,16 @@ def score(item: dict, ctx: dict) -> tuple[int, list[str], bool]:
         elif actors:
             s += 8
             reasons.append("Names " + ", ".join(a["name"] for a in actors[:3]))
+        tm = ctx.get("target_match")
+        got = tm(item) if tm else {"sectors": [], "places": []}
+        if got["sectors"]:
+            s += 12
+            relevant = True
+            reasons.insert(0, "About your industry: " + ", ".join(got["sectors"][:2]))
+        if got["places"]:
+            s += 10
+            relevant = True
+            reasons.insert(0, "Mentions your region: " + ", ".join(got["places"][:3]))
         hit = product_match(ctx.get("products"), "", (item.get("title") or "") + " " + (item.get("summary") or ""))
         if hit:
             s += 20

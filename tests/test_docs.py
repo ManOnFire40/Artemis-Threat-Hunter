@@ -54,6 +54,10 @@ def test_sections_and_anchors():
     "Intel feed", "CISA KEV", "EPSS", "CVE List", "My environment", "Relevant to me", "Build hunt plan", "View source",
     "Fetch the full article", "Huntable", "Threat intel feeds", "--intel-refresh", "--intel-digest", ".artemis-intel.gz",
     "ARTEMIS_NVD_API_KEY", "Import saved feed files",
+    "My industry", "My region", "Your industry", "AI assistant (optional)", "Claude", "ChatGPT", "Gemini", "Grok",
+    "local model", "ARTEMIS_ANTHROPIC_API_KEY", "What will be sent", "Draft rule with AI", "Write a briefing with AI",
+    "Rule quality", "suggested fix", "Backtest first (30 days)", "Exclusions to review", "Monitor deployed rules",
+    "false or benign positives", "Black and red",
 ])
 def test_covers_feature(term):
     assert term.lower() in htmllib.unescape(DOCS).lower()

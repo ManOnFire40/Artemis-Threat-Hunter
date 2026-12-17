@@ -36,6 +36,21 @@ An 11-minute narrated video shows every feature used and tested in the app, in 1
 
 ## What's new
 
+- **Optional AI assistant.** Pick Claude, ChatGPT, Gemini, Grok or a local
+  model (Ollama, LM Studio) in **Settings > AI assistant (optional)** to draft a
+  Sigma rule from a CVE, a news article or IOCs (**Draft rule with AI**), and to
+  write a threat briefing from the Intel feed. You see what will be sent first;
+  keys stay in memory for the session (or come from `ARTEMIS_*_API_KEY`
+  environment variables) and are never saved. Everything else works without AI.
+- **Rule quality, backtest and rule health.** A 0-100 quality score from fixed
+  checks with suggested fixes; **Backtest first (30 days)** before you export a
+  rule, with hits per day and exclusions to review; and **Monitor deployed
+  rules** shows how often each rule fires, its false-positive rate and
+  exclusions, from a live connection or a CSV of alerts.
+- **My industry and My region** filters in the Intel and News tabs, from the
+  industries, regions and countries you set in My environment.
+- **Black and red theme** in **Settings > Appearance**, and more space between
+  the title and the buttons in the Intel tab.
 - **Daily threat intel: Intel and News tabs.** Artemis keeps itself up to date
   with new CVEs (CVE List, NVD), exploited vulnerabilities (CISA KEV with EPSS),
   MITRE ATT&CK campaigns, and security news from RSS feeds (plus OTX, MISP and

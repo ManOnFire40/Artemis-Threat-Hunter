@@ -1,0 +1,98 @@
+# Industries (sectors) and countries for the Intel feed's "My industry" and "My region" filters.
+# Words are matched case-insensitively on word boundaries in an item's title, summary and article text, and in
+# the "targets" line of the threat actors it names. A mention is a lead, not proof that the sector was targeted.
+sectors:
+  finance: {label: Finance and banking, words: [bank, banks, banking, financial institution, financial services, financial sector, fintech, credit union, insurance, insurer, cryptocurrency exchange, stock exchange, brokerage, atm, atms]}
+  healthcare: {label: Healthcare, words: [hospital, hospitals, healthcare, health care, medical, clinic, clinics, pharmaceutical, pharma, patient, patients, health system, health sector]}
+  government: {label: Government, words: [government, governments, ministry, ministries, federal agency, federal agencies, municipal, municipality, embassy, embassies, diplomatic, diplomats, public sector, state agency, parliament, election, elections]}
+  defence: {label: Defence and military, words: [defence, defense, military, armed forces, defense contractor, defence contractor, aerospace, army, navy, air force]}
+  energy: {label: Energy and utilities, words: [energy, oil and gas, oil, gas, petroleum, power grid, electric utility,  nuclear, renewable, ics, scada, operational technology, water utility, water treatment]}
+  telecom: {label: Telecommunications, words: [telecom, telecoms, telecommunications, telco, telcos, mobile operator, mobile operators, isp, isps, internet service provider]}
+  technology: {label: Technology and IT services, words: [technology company, tech company, software vendor, software supply chain, it service provider, managed service provider, msp, msps, cloud provider, saas, semiconductor, semiconductors]}
+  manufacturing: {label: Manufacturing, words: [manufacturing, manufacturer, manufacturers, industrial, factory, factories, automotive, chemical, chemicals]}
+  education: {label: Education and research, words: [university, universities, education, educational, school, schools, academic, academia, research institute, think tank, think tanks]}
+  retail: {label: Retail and hospitality, words: [retail, retailer, retailers, e-commerce, ecommerce, hospitality, hotel, hotels, restaurant, restaurants, point-of-sale]}
+  transport: {label: Transport and logistics, words: [transportation, logistics, shipping, maritime, airline, airlines, aviation, airport, airports, railway, rail]}
+  media: {label: Media and entertainment, words: [journalist, journalists, news outlet, broadcaster, entertainment, gaming, video game]}
+  legal: {label: Legal and professional services, words: [law firm, law firms, legal sector, accounting firm, consulting firm, professional services]}
+  ngo: {label: NGOs and civil society, words: [ngo, ngos, non-governmental, nonprofit, non-profit, human rights, activists, dissidents, civil society]}
+
+regions:
+  middle-east: Middle East
+  europe: Europe
+  north-america: North America
+  latin-america: Latin America
+  asia-pacific: Asia-Pacific
+  africa: Africa
+  central-asia: Central Asia and Russia
+
+# code: [name, region, other words (demonyms, short forms)]
+countries:
+  SA: [Saudi Arabia, middle-east, [saudi, saudis, ksa]]
+  AE: [United Arab Emirates, middle-east, [uae, emirati, emirates, dubai, abu dhabi]]
+  QA: [Qatar, middle-east, [qatari]]
+  KW: [Kuwait, middle-east, [kuwaiti]]
+  BH: [Bahrain, middle-east, [bahraini]]
+  OM: [Oman, middle-east, [omani]]
+  EG: [Egypt, middle-east, [egyptian, egyptians]]
+  JO: [Jordan, middle-east, [jordanian]]
+  IL: [Israel, middle-east, [israeli, israelis]]
+  PS: [Palestine, middle-east, [palestinian, palestinians]]
+  LB: [Lebanon, middle-east, [lebanese]]
+  IQ: [Iraq, middle-east, [iraqi]]
+  IR: [Iran, middle-east, [iranian]]
+  SY: [Syria, middle-east, [syrian]]
+  TR: [Turkey, middle-east, [turkish, türkiye, turkiye]]
+  YE: [Yemen, middle-east, [yemeni]]
+  GB: [United Kingdom, europe, [uk, british, britain, england, scotland, wales]]
+  DE: [Germany, europe, [german]]
+  FR: [France, europe, [french]]
+  IT: [Italy, europe, [italian]]
+  ES: [Spain, europe, [spanish]]
+  NL: [Netherlands, europe, [dutch, holland]]
+  BE: [Belgium, europe, [belgian]]
+  PL: [Poland, europe, []]
+  UA: [Ukraine, europe, [ukrainian]]
+  SE: [Sweden, europe, [swedish]]
+  NO: [Norway, europe, [norwegian]]
+  FI: [Finland, europe, [finnish]]
+  DK: [Denmark, europe, [danish]]
+  CH: [Switzerland, europe, [swiss]]
+  AT: [Austria, europe, [austrian]]
+  CZ: [Czech Republic, europe, [czech, czechia]]
+  RO: [Romania, europe, [romanian]]
+  GR: [Greece, europe, [greek]]
+  PT: [Portugal, europe, [portuguese]]
+  IE: [Ireland, europe, [irish]]
+  US: [United States, north-america, [usa, u.s., american, americans]]
+  CA: [Canada, north-america, [canadian]]
+  MX: [Mexico, latin-america, [mexican]]
+  BR: [Brazil, latin-america, [brazilian]]
+  AR: [Argentina, latin-america, [argentine, argentinian]]
+  CL: [Chile, latin-america, [chilean]]
+  CO: [Colombia, latin-america, [colombian]]
+  PE: [Peru, latin-america, [peruvian]]
+  CN: [China, asia-pacific, [chinese, prc]]
+  TW: [Taiwan, asia-pacific, [taiwanese]]
+  JP: [Japan, asia-pacific, [japanese]]
+  KR: [South Korea, asia-pacific, [south korean]]
+  KP: [North Korea, asia-pacific, [north korean, dprk]]
+  IN: [India, asia-pacific, [indian]]
+  PK: [Pakistan, asia-pacific, [pakistani]]
+  AU: [Australia, asia-pacific, [australian]]
+  NZ: [New Zealand, asia-pacific, []]
+  SG: [Singapore, asia-pacific, [singaporean]]
+  MY: [Malaysia, asia-pacific, [malaysian]]
+  ID: [Indonesia, asia-pacific, [indonesian]]
+  TH: [Thailand, asia-pacific, [thai]]
+  VN: [Vietnam, asia-pacific, [vietnamese]]
+  PH: [Philippines, asia-pacific, [philippine, filipino]]
+  ZA: [South Africa, africa, [south african]]
+  NG: [Nigeria, africa, [nigerian]]
+  KE: [Kenya, africa, [kenyan]]
+  MA: [Morocco, africa, [moroccan]]
+  DZ: [Algeria, africa, [algerian]]
+  TN: [Tunisia, africa, [tunisian]]
+  RU: [Russia, central-asia, [russian, russians]]
+  KZ: [Kazakhstan, central-asia, [kazakh]]
+  BY: [Belarus, central-asia, [belarusian]]

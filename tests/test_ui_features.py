@@ -280,7 +280,7 @@ def test_settings_menu_groups_related_features(tmp_path):
         assert groups.all_inner_texts()[0].startswith("Import, export and share hunts")
         assert [t.split("\n")[0] for t in groups.all_inner_texts()] == [
             "Import, export and share hunts", "SIEM and EDR connections", "Sigma and YARA rules", "Threat intel feeds",
-            "Appearance"]
+            "AI assistant (optional)", "Appearance"]
         pg.keyboard.press("ArrowDown")  # focus moves within the menu; ArrowRight opens a group, ArrowLeft goes back
         pg.get_by_role("menuitem", name="SIEM and EDR connections").focus()
         pg.keyboard.press("ArrowRight")
@@ -402,7 +402,7 @@ def test_theme_picker_applies_and_remembers_the_theme(tmp_path):
         pg.click("#settings-button")
         pg.get_by_role("menuitem", name="Appearance").click()
         options = pg.locator("#settings-menu [role=menuitemradio]")
-        assert options.count() == 5
+        assert options.count() == 6
         assert pg.locator("#settings-menu [role=menuitemradio][aria-checked=true]").inner_text().startswith("Artemis dark")
         pg.locator("#settings-menu [data-theme=light]").click()
         assert pg.evaluate("document.documentElement.getAttribute('data-theme')") == "light"
