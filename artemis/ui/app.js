@@ -14021,8 +14021,8 @@
   /* 8. Chat about coverage, cases and the Intel feed */
   function openAiChat() {
     ai.chat = ai.chat || [];
-    openToolWin({ kicker: "Ask AI", title: "Ask about your coverage, cases and intel", data: { text: "" }, render: function (body, dt) {
-      body.appendChild(el("p", "field-hint", "Each question sends your query coverage for " + ((currentVersion() || {}).label || "this platform") +
+    openToolWin({ kicker: "Ask AI", title: "Ask AI about anything in Artemis", data: { text: "" }, render: function (body, dt) {
+      body.appendChild(el("p", "field-hint", "Ask anything about Artemis: how to use a feature, your hunts, rules and cases, or threat hunting in general. Each question sends the Artemis user guide, your query coverage for " + ((currentVersion() || {}).label || "this platform") +
         ", your case names and summaries, and the top of the Intel feed" + (aiEnvShared() ? ", plus deployed detections, live connection names and case evidence (environment sharing is on)." : ".")));
       aiEnvNote(body, false);
       var log = el("div", "ai-chat-log");
@@ -14854,6 +14854,11 @@
     resumeImport();
     intelAutoStart();
     aiLoad().then(function (info) { if (info && info.ready) aiChanged(); });
+    var askAi = document.getElementById("ask-ai-button");
+    if (askAi && hasApi("ai_chat")) {
+      askAi.hidden = false;
+      askAi.addEventListener("click", function () { if (aiReady()) openAiChat(); else openAiSettings(); });
+    }
   }
 
   window.Artemis = { init: init, renderTime: function () { return state.lastRenderMs; } };

@@ -3779,3 +3779,5 @@ p.ai-env.is-on > .icon { color: var(--amber); }
 .ai-chat-msg.is-assistant { align-self: flex-start; background: var(--raised); }
 .ai-chat-input { width: 100%; }
 .lint-item.lint-ai { list-style: none; padding-top: var(--sp-2); }
+.ask-ai-button { flex: none; gap: var(--sp-1); white-space: nowrap; }
+.ask-ai-button svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }

@@ -3056,14 +3056,18 @@ class Api:
         return "\n".join(parts)[:80_000]
 
     def ai_chat(self, target_id: str, messages: list) -> dict:
-        """One chat answer about coverage, cases and the Intel feed (the conversation is kept by the page)."""
+        """One chat answer about anything in Artemis: the user guide, coverage, cases and the Intel feed, plus the
+        environment only when it is shared (the conversation is kept by the page)."""
         try:
             msgs = [m for m in (messages or []) if isinstance(m, dict)][-20:]
             if not msgs or msgs[-1].get("role") != "user":
                 raise ValueError("ask a question")
             ctx = self._ai_context(target_id)
             first = {"role": "user", "content": "<context>\n" + ctx + "\n</context>"}
-            res = self._assistant().chat(aimod.CHAT_SYSTEM, [first, {"role": "assistant", "content": "Understood."}] +
+            from artemis.exporter import UI_DIR
+            guide = aimod.artemis_guide(UI_DIR / "docs.html")
+            system = aimod.CHAT_SYSTEM + ("\n\n<artemis_guide>\n" + guide + "\n</artemis_guide>" if guide else "")
+            res = self._assistant().chat(system, [first, {"role": "assistant", "content": "Understood."}] +
                                          [{"role": m.get("role"), "content": str(m.get("content") or "")[:8000]}
                                           for m in msgs], 4000)
             return {"text": res["text"].strip(), "provider": res["provider"], "model": res["model"],

@@ -12,6 +12,7 @@ Standard library only (the project keeps its dependencies to PyYAML, pywebview a
 called over its documented REST API.
 """
 import base64
+import html
 import json
 import re
 from pathlib import Path
@@ -180,7 +181,9 @@ class Assistant:
             first["content"] = [{"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
                                                                  "data": base64.b64encode(pdf).decode()}},
                                 {"type": "text", "text": first["content"]}]
-        body = {"model": self.model, "max_tokens": max_tokens, "system": system, "messages": out}
+        # A long system prompt (the chat's user guide) is cached, so each question doesn't pay for it again.
+        sys_val = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}] if len(system) > 8000 else system
+        body = {"model": self.model, "max_tokens": max_tokens, "system": sys_val, "messages": out}
         if _FALLBACK_MODELS.match(self.model):
             # Server-side fallback: if the model declines, the API re-runs the request on a fallback model.
             body["fallbacks"] = "default"
@@ -330,10 +333,39 @@ TUNE_SYSTEM = (
 CHAT_SYSTEM = (
     "You are the assistant inside Artemis Threat Hunter, a desktop app for threat hunters: hunt queries for many "
     "SIEM and EDR platforms, Sigma and YARA rules, ATT&CK coverage, hunt plans, campaigns, cases and a daily intel "
-    "feed. Answer questions about the user's Artemis data given in <context>, and about threat hunting in general. "
-    "Be concise and practical; name the Artemis tab or button to use. When the context says environment data is "
-    "not shared, you have no SIEM or EDR logs, live connections or deployed detections: say so if asked about them, "
-    "and never guess them.")
+    "feed. Help with anything in Artemis: how to use a feature (the <artemis_guide> below is the app's user guide), "
+    "the user's Artemis data given in <context>, writing and explaining queries and rules, and threat hunting in "
+    "general. Be concise and practical; name the Artemis tab, menu or button to use, as the guide names it. When "
+    "the context says environment data is not shared, you have no SIEM or EDR logs, live connections or deployed "
+    "detections: say so if asked about them, and never guess them.")
+
+MAX_GUIDE = 90_000
+_guide_cache: dict = {}
+
+
+def artemis_guide(docs_html: Path) -> str:
+    """The Docs tab as plain text (headings and paragraphs), for the chat's system prompt. Cached per file."""
+    try:
+        st = docs_html.stat()
+    except OSError:
+        return ""
+    key = (str(docs_html), st.st_mtime_ns)
+    if key in _guide_cache:
+        return _guide_cache[key]
+    t = docs_html.read_text(encoding="utf-8")
+    t = re.sub(r"(?s)<!--.*?-->", " ", t)
+    t = re.sub(r"(?is)<(script|style|figure)\b.*?</\1>", " ", t)
+    t = re.sub(r"\s*\n\s*", " ", t)   # source line breaks are not paragraph breaks
+    t = re.sub(r"(?i)<h2[^>]*>", "\n\n## ", t)
+    t = re.sub(r"(?i)<h3[^>]*>", "\n\n### ", t)
+    t = re.sub(r"(?i)<li[^>]*>", "\n- ", t)
+    t = re.sub(r"(?i)<(p|tr|br)[^>]*>", "\n", t)
+    t = html.unescape(re.sub(r"<[^>]+>", "", t))
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"\n\s*\n\s*\n+", "\n\n", t).strip()[:MAX_GUIDE]
+    _guide_cache.clear()
+    _guide_cache[key] = t
+    return t
 
 _CODE_BLOCK = re.compile(r"```[\w|.+-]*\s*\n(.*?)```", re.S)
 

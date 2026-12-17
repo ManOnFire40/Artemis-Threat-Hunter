@@ -444,6 +444,16 @@ def test_chat_context_respects_the_safeguard(tmp_path, monkeypatch):
     assert "SECRET-HOST" in _sent(f)
 
 
+def test_chat_knows_the_user_guide_and_caches_it(tmp_path, monkeypatch):
+    api, f = _ai_api(tmp_path, monkeypatch, "Settings > Threat intel feeds.")
+    api.ai_chat("splunk_spl", [{"role": "user", "content": "How do I add an RSS feed?"}])
+    body = json.loads(f.calls[-1].data)
+    system = body["system"][0]
+    assert system["cache_control"] == {"type": "ephemeral"}
+    assert "<artemis_guide>" in system["text"] and "Threat intel feeds" in system["text"]
+    assert "<" + "img" not in system["text"] and "<li" not in system["text"]
+
+
 def test_explain_and_fix_query(tmp_path, monkeypatch):
     api, f = _ai_api(tmp_path, monkeypatch, "It looks for encoded PowerShell.")
     res = api.ai_explain_query("splunk_spl", "index=sysmon EventCode=1 CommandLine=\"*-enc*\"")
