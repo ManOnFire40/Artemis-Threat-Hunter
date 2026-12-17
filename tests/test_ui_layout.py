@@ -289,6 +289,7 @@ def desktop(tmp_path_factory):
     base = tmp_path_factory.mktemp("desk")
     data = base / "data"
     data.mkdir()
+    (data / "settings.json").write_text('{"start": "techniques"}', encoding="utf-8")   # skip the Home page
     payload, store = build_payload(resource_path("content"), override_dir(), my_dir=data)
     api = Api(dialog=lambda kind, name="": None, store=store, data_dir=data)
     methods = [m for m in dir(api) if not m.startswith("_") and callable(getattr(api, m))]
@@ -332,12 +333,14 @@ def test_rule_views_on_desktop_keep_the_last_real_platform(browser, desktop):
             page.keyboard.press("Escape")                   # second Esc confirms "Discard your changes?"
         page.wait_for_function("() => !document.getElementById('editor').open")
         # The Rules library's "Converts on" filter names QRadar, not Sigma.
+        page.click("#section-detect")
         page.click("#view-rules")
         page.wait_for_selector("#rules-view:not([hidden])")
         page.click("#rules-view [role=tab] >> text=Sigma")
         page.wait_for_function("() => /Converts on /.test(document.getElementById('rules-view').textContent)")
         rv = page.text_content("#rules-view")
         assert "Converts on QRadar SIEM (AQL)" in rv and "Converts on Sigma" not in rv
+        page.click("#section-hunt")
         page.click("#view-techniques")
         # Remembered in settings.json through Api.save_setting; the reloaded page opens on Sigma.
         settings = desktop["data"] / "settings.json"

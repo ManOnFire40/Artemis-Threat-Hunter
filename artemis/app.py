@@ -3288,6 +3288,7 @@ SETTING_RULES = {
     "zoom": lambda v: _num(v) and ZOOM_RANGE[0] - 1e-9 <= v <= ZOOM_RANGE[1] + 1e-9,
     "view": lambda v: isinstance(v, str) and v in VIEWS,
     "theme": lambda v: isinstance(v, str) and v in THEMES,
+    "start": lambda v: v in ("home", "techniques"),   # the page Artemis opens on
 }
 
 

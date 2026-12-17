@@ -11,7 +11,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 from artemis.app import Api  # noqa: E402
 from artemis.bundle import build_payload  # noqa: E402
 from artemis.exporter import render_html  # noqa: E402
-from tests.ui_harness import open_setting  # noqa: E402
+from tests.ui_harness import open_setting, open_view  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FIX = Path(__file__).parent / "fixtures" / "siem"
@@ -105,7 +105,7 @@ def test_live_form_validates_before_calling(page):
 def test_docs_tab(page):
     """The Docs tab: contents built from the sections, search narrows them, screenshots zoom, g d / g t switch."""
     pg, _, errors = page
-    pg.click("#view-docs")
+    open_view(pg, "docs")
     assert pg.locator("#docs-view").is_visible() and pg.locator("#techniques-view").is_hidden()
     toc = pg.locator(".docs-toc-link")
     assert toc.count() == pg.locator(".docs-body section").count() >= 10
@@ -132,7 +132,7 @@ def test_docs_tab(page):
     pg.keyboard.press("g")
     pg.keyboard.press("d")
     assert pg.locator("#docs-view").is_visible()
-    pg.focus("#view-docs")
-    pg.keyboard.press("ArrowLeft")
-    assert pg.locator("#news-view").is_visible()   # the tab left of Docs
+    pg.focus("#section-hunt")
+    pg.keyboard.press("ArrowRight")
+    assert pg.locator("#rules-view").is_visible()   # Detect, the section right of Hunt, opens on Rules
     assert errors == []

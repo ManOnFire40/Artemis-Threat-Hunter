@@ -31,6 +31,11 @@
     scan: "M2 5V3.5A1.5 1.5 0 0 1 3.5 2H5M11 2h1.5A1.5 1.5 0 0 1 14 3.5V5M14 11v1.5a1.5 1.5 0 0 1-1.5 1.5H11M5 14H3.5A1.5 1.5 0 0 1 2 12.5V11M4.5 8h7",
     play: "M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z",
     swap: "M3 5.5h9.5L10 3M13 10.5H3.5L6 13",
+    grid: "M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z",
+    person: "M8 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4",
+    steps: "M6 4h7.5M6 8h7.5M6 12h7.5M2.5 4h.5M2.5 8h.5M2.5 12h.5",
+    briefcase: "M2.5 5.5h11v7.5h-11zM6 5.5V3.5h4v2M2.5 9h11",
+    heat: "M2.5 13.5v-4M6 13.5V6M9.5 13.5V8.5M13 13.5v-11",
     plug: "M6 1.5v3M10 1.5v3M4.5 4.5h7v2.5a3.5 3.5 0 0 1-7 0V4.5zM8 10.5v4",
     gear: "M2.5 4h11M2.5 8h11M2.5 12h11M6 2.5v3M10.5 6.5v3M5 10.5v3",
     send: "M2.5 8h7m-7 0L2 3.2a.5.5 0 0 1 .7-.5l10.8 4.9a.5.5 0 0 1 0 .9L2.7 13.3a.5.5 0 0 1-.7-.5z"
@@ -91,7 +96,8 @@
     vendor: "Your saved queries for each platform next to the built-in ones: search, add, import, export and convert them.",
     intel: "New CVEs, exploited vulnerabilities, campaigns and news, ranked for your environment, each one a hunt plan away.",
     news: "Read security news and research, then build the hunt plan for what an article describes.",
-    docs: "How every feature works, with screenshots and keyboard shortcuts."
+    docs: "How every feature works, with screenshots and keyboard shortcuts.",
+    home: "Start here: pick what you want to do, or press Ctrl+K to find any feature by name."
   };
   var TECHNIQUE_ID = /^T\d{4}(?:\.\d{3})?$/;
   var CATALOG_FALLBACK_TEXT = "Full ATT&CK catalog not bundled — showing techniques that have queries";
@@ -5808,6 +5814,7 @@
       b.setAttribute("aria-selected", on ? "true" : "false");
       b.tabIndex = on ? 0 : -1;
     });
+    renderSections();
     renderViewIntro();
     if (rules) {
       if (state.drawerOpen) setDrawer(false);
@@ -5837,7 +5844,7 @@
     var tab = document.querySelector("#view-switch .view-tab[aria-selected=true]");
     box.appendChild(el("span", "view-intro-caret"));
     var line = el("p", "view-intro-text");
-    line.appendChild(el("span", "view-intro-name", tab ? tab.textContent : ""));
+    line.appendChild(el("span", "view-intro-name", tab && !tab.hidden ? tab.textContent : state.view === "home" ? "Home" : ""));
     line.appendChild(el("span", "view-intro-desc", text));
     box.appendChild(line);
     positionViewIntro();
@@ -5848,6 +5855,8 @@
     var box = els.viewIntro;
     if (!box || box.hidden || !box.firstChild) return;
     var caret = box.firstChild;
+    caret.hidden = true;   // the usage line now sits beside the section's tabs
+    if (caret) return;
     var tab = document.querySelector("#view-switch .view-tab[aria-selected=true]");
     var b = box.getBoundingClientRect();
     if (!tab || !b.width || document.documentElement.classList.contains("stack")) { caret.hidden = true; return; }
@@ -14640,6 +14649,7 @@
     els.settingsButton = document.getElementById("settings-button");
     els.settingsMenu = document.getElementById("settings-menu");
     els.viewIntro = document.getElementById("view-intro");
+    els.homeView = document.getElementById("home-view");
     els.drawerButton = document.getElementById("drawer-button");
     els.drawerScrim = document.getElementById("drawer-scrim");
     els.layout = document.getElementById("techniques-view");
@@ -14665,11 +14675,14 @@
       b.addEventListener("keydown", function (e) {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
         e.preventDefault();
-        var other = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+        var vis = tabs.filter(function (t) { return !t.hidden; });
+        var k = vis.indexOf(b);
+        var other = vis[(k + (e.key === "ArrowRight" ? 1 : vis.length - 1)) % vis.length];
         setView(other.dataset.view);
         other.focus();
       });
     });
+    wireSections();
 
     updateLayoutClasses();
     window.addEventListener("resize", updateLayoutClasses);
@@ -14790,6 +14803,12 @@
       }
     });
     document.addEventListener("keydown", function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) {
+        if (modalOpen() && !(tw && els.toolWin.querySelector(".finder-input"))) return;
+        e.preventDefault();
+        if (!(tw && els.toolWin.querySelector(".finder-input"))) openFinder(document.activeElement);
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (!els.platformMenu.hidden || (els.about && els.about.open) || modalOpen() || state.popover) return;
       // g t / g r / g d: switch view (a two-key sequence, like a list app's go-to keys).
@@ -14835,6 +14854,271 @@
     });
   }
 
+  /* ---------- Sections: Home, Hunt, Detect, Intel, Investigate (each holds a few view tabs) ---------- */
+
+  var SECTIONS = [
+    { id: "home", label: "Home", views: ["home"] },
+    { id: "hunt", label: "Hunt", views: ["techniques", "plans", "iocs", "campaigns"] },
+    { id: "detect", label: "Detect", views: ["rules", "vendor", "convert", "coverage"] },
+    { id: "intel", label: "Intel", views: ["intel", "news", "actors"] },
+    { id: "investigate", label: "Investigate", views: ["cases"] },
+    { id: "help", label: "Docs", views: ["docs"], hiddenSection: true }
+  ];
+  var sectionLast = {};
+
+  function viewSection(view) {
+    return SECTIONS.filter(function (s) { return s.views.indexOf(view) >= 0; })[0] || SECTIONS[1];
+  }
+
+  function renderSections() {
+    var sec = viewSection(state.view);
+    sectionLast[sec.id] = state.view;
+    Array.prototype.forEach.call(document.querySelectorAll("#section-switch .section-tab"), function (b) {
+      var on = b.dataset.section === sec.id;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on || (sec.hiddenSection && b.dataset.section === "home") ? 0 : -1;
+    });
+    viewTabs().forEach(function (b) { b.hidden = sec.views.indexOf(b.dataset.view) < 0; });
+    var help = document.getElementById("help-button");
+    if (help) help.setAttribute("aria-pressed", state.view === "docs" ? "true" : "false");
+    document.documentElement.classList.toggle("view-home", state.view === "home");
+  }
+
+  function openSection(id) {
+    var s = SECTIONS.filter(function (x) { return x.id === id; })[0];
+    if (!s) return;
+    setView(sectionLast[id] || s.views[0]);
+  }
+
+  function wireSections() {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll("#section-switch .section-tab"));
+    tabs.forEach(function (b, i) {
+      b.addEventListener("click", function () { openSection(b.dataset.section); });
+      b.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        var other = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+        openSection(other.dataset.section);
+        other.focus();
+      });
+    });
+    var help = document.getElementById("help-button");
+    if (help) help.addEventListener("click", function () { setView("docs"); });
+    var find = document.getElementById("find-button");
+    if (find) find.addEventListener("click", function () { openFinder(find); });
+  }
+
+  /* ---------- Home: what do you want to do? ---------- */
+
+  var home = { built: false };
+
+  function homeActions() {
+    var out = [
+      { icon: "grid", title: "Hunt a technique", sub: "Pick an ATT&CK technique and copy ready-made queries for your platform.", view: "techniques",
+        run: function () { setView("techniques"); els.search.focus(); } },
+      { icon: "person", title: "Hunt a threat actor", sub: "Look up a group's TTPs and build a hunt plan against it.", view: "actors" },
+      { icon: "scan", title: "Hunt IOCs", sub: "Paste hashes, IPs, domains or URLs and get queries for them.", view: "iocs" },
+      { icon: "steps", title: "Build a hunt plan", sub: "From techniques, a group or a question: data you need and queries in order.", view: "plans" },
+      { icon: "target", title: "See what's new in intel", sub: "New CVEs, exploited vulnerabilities, campaigns and news, ranked for you.", view: "intel" },
+      { icon: "briefcase", title: "Work a case", sub: "Evidence, verdicts, notes, timeline and the hunt report.", view: "cases" },
+      { icon: "swap", title: "Convert a query", sub: "Paste a query for one platform and get it for every other one.", view: "convert" },
+      { icon: "heat", title: "Check my coverage", sub: "Which techniques each platform can hunt, and the gaps.", view: "coverage" }
+    ];
+    if (hasApi("ai_chat")) {
+      out.push({ icon: "send", title: "Ask AI", sub: "Optional: help with anything in Artemis. Your SIEM and EDR only if you allow it.",
+        run: function () { if (aiReady()) openAiChat(); else openAiSettings(); } });
+    }
+    return out.filter(function (a) { return !a.view || a.view === "techniques" || EXTRA_VIEWS[a.view]; });
+  }
+
+  function renderHome() {
+    var main = els.homeView;
+    if (!main) return;
+    main.textContent = "";
+    var wrap = el("div", "home-wrap");
+    main.appendChild(wrap);
+    var head = el("div", "home-head");
+    head.appendChild(el("h1", "home-title", "What do you want to do?"));
+    var findRow = el("button", "home-find");
+    findRow.type = "button";
+    findRow.appendChild(icon("zoom"));
+    findRow.appendChild(el("span", null, "Find a feature by name\u2026"));
+    findRow.appendChild(el("kbd", "find-kbd", "Ctrl K"));
+    findRow.addEventListener("click", function () { openFinder(findRow); });
+    head.appendChild(findRow);
+    wrap.appendChild(head);
+    var grid = el("div", "home-grid");
+    homeActions().forEach(function (a) {
+      var b = el("button", "home-card");
+      b.type = "button";
+      var ic = el("span", "home-card-icon");
+      ic.appendChild(icon(a.icon));
+      b.appendChild(ic);
+      var t = el("span", "home-card-text");
+      t.appendChild(el("span", "home-card-title", a.title));
+      t.appendChild(el("span", "home-card-sub", a.sub));
+      b.appendChild(t);
+      b.addEventListener("click", a.run || function () { setView(a.view); });
+      grid.appendChild(b);
+    });
+    wrap.appendChild(grid);
+    wrap.appendChild(el("h2", "home-sub", "Your setup"));
+    var st = el("div", "home-status");
+    wrap.appendChild(st);
+    function tile(label, value, hint, action, run) {
+      var d = el("div", "home-tile");
+      d.appendChild(el("span", "home-tile-label", label));
+      d.appendChild(el("span", "home-tile-value", value));
+      if (hint) d.appendChild(el("span", "home-tile-hint", hint));
+      if (action) d.appendChild(button("button-ghost", "chevron", action, run));
+      st.appendChild(d);
+      return d;
+    }
+    var v = currentVersion() || {};
+    tile("Platform", v.label || "None", "Queries are written for this platform.", "Change", function () { els.platformButton.click(); });
+    if (hasApi("live_info")) {
+      var lt = tile("Live connections", "\u2026", "", "Manage", function () { openLive({ mode: "connections", returnFocus: els.homeView }); });
+      liveInfo(false).then(function (info) {
+        var n = ((info && info.platforms) || []).filter(function (p) { return p.connected; }).length;
+        lt.querySelector(".home-tile-value").textContent = n ? plural(n, "platform") + " connected" : "None";
+        lt.querySelector(".home-tile-value").insertAdjacentElement("afterend", el("span", "home-tile-hint", n ? "Run and export hunts from Artemis." : "Copy works without one."));
+      });
+    }
+    if (hasApi("ai_info")) {
+      var inf = ai.info;
+      tile("AI assistant", inf && inf.ready ? inf.label : "Off", inf && inf.ready
+        ? (inf.share_environment ? "Can see your SIEM and EDR results." : "Can't see your SIEM or EDR (safeguard).")
+        : "Optional: everything works without it.", inf && inf.ready ? "Settings" : "Set up", openAiSettings);
+    }
+    if (hasApi("intel_info")) {
+      var it = tile("Intel feed", "\u2026", "", "Open", function () { setView("intel"); });
+      Promise.resolve(state.api.intel_info()).then(function (res) {
+        if (!res || res.error) { it.querySelector(".home-tile-value").textContent = "Not set up"; return; }
+        it.querySelector(".home-tile-value").textContent = res.last_refresh ? "Updated " + intelAgo(res.last_refresh) : "Not refreshed yet";
+      });
+    }
+    var start = el("label", "home-start");
+    var cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = state.startView !== "techniques";
+    cb.addEventListener("change", function () {
+      state.startView = cb.checked ? "home" : "techniques";
+      if (hasApi("save_setting")) Promise.resolve(state.api.save_setting("start", state.startView));
+    });
+    start.appendChild(cb);
+    start.appendChild(el("span", null, "Open Artemis on this page (otherwise on Techniques)"));
+    if (hasApi("save_setting")) wrap.appendChild(start);
+    home.built = true;
+  }
+
+  EXTRA_VIEWS.home = {
+    key: "o",
+    main: function () { return els.homeView; },
+    show: function () { renderHome(); }
+  };
+
+  /* ---------- Find a feature (Ctrl+K) ---------- */
+
+  function finderEntries() {
+    var out = [];
+    SECTIONS.forEach(function (s) {
+      s.views.forEach(function (v) {
+        var tab = document.getElementById("view-" + v);
+        if (v !== "home" && !tab) return;
+        out.push({ label: v === "home" ? "Home" : tab.textContent, where: s.id === "help" ? "Docs" : s.label + " tab",
+                   sub: VIEW_INTROS[v] || "", run: function () { setView(v); } });
+      });
+    });
+    settingsGroups().forEach(function (g) {
+      g.items.forEach(function (it) {
+        out.push({ label: it.label.replace(/\u2026$/, ""), where: "Settings \u203a " + g.title, sub: it.sub, run: it.run });
+      });
+    });
+    // Features that live inside a tab: opening the entry goes to that tab, and the line says where to click.
+    [["Backtest a query (30 days)", "detect", "vendor", "Rule library: Backtest on a card, or Export > Backtest first, on a connected platform"],
+     ["Rule quality score", "detect", "vendor", "Rule library: Quality on a card; also shown for AI rule drafts"],
+     ["Detection gaps", "detect", "coverage", "Coverage tab: switch the mode to Detection gaps"],
+     ["Compare platforms", "detect", "coverage", "Coverage tab: compare what two platforms can hunt"],
+     ["ATT&CK Navigator layer", "detect", "coverage", "Coverage tab: export the heatmap as a Navigator layer"],
+     ["Convert all of my queries", "detect", "vendor", "Rule library: Convert all of yours to another platform"],
+     ["Run a hunt on my SIEM or EDR", "hunt", "techniques", "Techniques: Run next to Copy on a query, once a platform is connected"],
+     ["Export hunt sheet", "hunt", "techniques", "Techniques: export the queries of a technique or of all techniques"],
+     ["Explain a query with AI", "hunt", "techniques", "Techniques: Explain next to Copy (needs an AI provider)"],
+     ["Hunt plan from a question (AI)", "hunt", "plans", "Hunt plan tab: Or ask AI, then Plan it with AI"],
+     ["Hunt report (PDF or Markdown)", "investigate", "cases", "Cases: Report (PDF) or Report (Markdown) on a case"],
+     ["Draft a case report with AI", "investigate", "cases", "Cases: Draft report with AI on a case"],
+     ["Group-IB threat actors", "intel", "actors", "Threat actors tab: Group-IB Threat Intelligence"],
+     ["Build a hunt plan from news", "intel", "news", "News tab: Build hunt plan on an article"],
+     ["Draft a Sigma rule with AI from intel", "intel", "intel", "Intel feed or News: Draft rule with AI on an item"],
+     ["Write a threat briefing with AI", "intel", "intel", "Intel feed: Write a briefing with AI"]].forEach(function (f) {
+      if (!document.getElementById("view-" + f[2])) return;
+      var sec = SECTIONS.filter(function (x) { return x.id === f[1]; })[0];
+      out.push({ label: f[0], where: sec.label + " \u203a " + document.getElementById("view-" + f[2]).textContent, sub: f[3],
+                 run: function () { setView(f[2]); showToast(f[3]); } });
+    });
+    out.push({ label: "Appearance and colour theme", where: "Settings", sub: "Dark, light, black and red, terminal green and more",
+               run: function () { els.settingsButton.click(); renderSettingsMenu("theme"); focusMenuItem(0); } });
+    if (hasApi("ai_chat")) out.push({ label: "Ask AI", where: "Header", sub: "Help with anything in Artemis (optional)",
+               run: function () { if (aiReady()) openAiChat(); else openAiSettings(); } });
+    return out;
+  }
+
+  function openFinder(from) {
+    var all = finderEntries();
+    openToolWin({ kicker: "Find", title: "Find a feature", returnFocus: from, data: { q: "", at: 0 }, render: function (body, dt) {
+      var inp = el("input", "input finder-input");
+      inp.type = "text";
+      inp.placeholder = "Type what you want to do, e.g. convert, backtest, Group-IB, theme";
+      inp.setAttribute("aria-label", "Find a feature");
+      inp.value = dt.q;
+      body.appendChild(inp);
+      inp.focus();
+      var list = el("ul", "finder-list");
+      list.setAttribute("role", "listbox");
+      body.appendChild(list);
+      function matches() {
+        var words = dt.q.toLowerCase().split(/\s+/).filter(Boolean);
+        return all.filter(function (e) {
+          var hay = (e.label + " " + e.where + " " + e.sub).toLowerCase();
+          return words.every(function (w) { return hay.indexOf(w) >= 0; });
+        }).sort(function (a, b) {
+          var q = dt.q.toLowerCase();
+          return (b.label.toLowerCase().indexOf(q) === 0) - (a.label.toLowerCase().indexOf(q) === 0);
+        });
+      }
+      function go(e) { closeToolWin(); setTimeout(e.run, 0); }
+      function draw() {
+        list.textContent = "";
+        var m = matches();
+        dt.at = Math.min(dt.at, Math.max(0, m.length - 1));
+        if (!m.length) { list.appendChild(el("li", "tool-note", "Nothing matches. Try another word, or open Docs.")); return; }
+        m.slice(0, 40).forEach(function (e, i) {
+          var li = el("li", "finder-item" + (i === dt.at ? " is-active" : ""));
+          li.setAttribute("role", "option");
+          li.setAttribute("aria-selected", i === dt.at ? "true" : "false");
+          var top = el("span", "finder-top");
+          top.appendChild(el("span", "finder-label", e.label));
+          top.appendChild(el("span", "finder-where", e.where));
+          li.appendChild(top);
+          if (e.sub) li.appendChild(el("span", "finder-sub", e.sub));
+          li.addEventListener("click", function () { go(e); });
+          list.appendChild(li);
+        });
+        var act = list.querySelector(".is-active");
+        if (act && act.scrollIntoView) act.scrollIntoView({ block: "nearest" });
+      }
+      inp.addEventListener("input", function () { dt.q = inp.value; dt.at = 0; draw(); });
+      inp.addEventListener("keydown", function (e) {
+        var m = matches();
+        if (e.key === "ArrowDown") { e.preventDefault(); dt.at = Math.min(dt.at + 1, m.length - 1); draw(); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); dt.at = Math.max(dt.at - 1, 0); draw(); }
+        else if (e.key === "Enter" && m[dt.at]) { e.preventDefault(); go(m[dt.at]); }
+      });
+      draw();
+      setTimeout(function () { inp.focus(); }, 0);
+    } });
+  }
+
   function init(payload, api) {
     bindOnce();
     state.api = api || null;
@@ -14855,10 +15139,18 @@
     intelAutoStart();
     aiLoad().then(function (info) { if (info && info.ready) aiChanged(); });
     var askAi = document.getElementById("ask-ai-button");
-    if (askAi && hasApi("ai_chat")) {
+    if (askAi && hasApi("ai_chat") && !askAi._wired) {
+      askAi._wired = true;
       askAi.hidden = false;
       askAi.addEventListener("click", function () { if (aiReady()) openAiChat(); else openAiSettings(); });
     }
+    if (!state.startReady) {
+      state.startReady = true;
+      // The desktop app opens on Home unless the user chose Techniques; an exported page opens on Techniques.
+      var st = payload && payload.settings && payload.settings.start;
+      state.startView = !hasApi("save_setting") || st === "techniques" ? "techniques" : "home";
+      setView(state.startView);
+    } else if (state.view === "home") renderHome();
   }
 
   window.Artemis = { init: init, renderTime: function () { return state.lastRenderMs; } };

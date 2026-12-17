@@ -21,7 +21,7 @@ BRIDGE = """(names) => {
 
 
 @contextmanager
-def open_app(sync_api, tmp_path, dialog=None, api_factory=None, viewport=(1400, 900), scale=1):
+def open_app(sync_api, tmp_path, dialog=None, api_factory=None, viewport=(1400, 900), scale=1, start="techniques"):
     """Yield (page, api, data_dir, errors). Skips the test when no Chromium build is available."""
     import pytest
     data = tmp_path / "data"
@@ -30,6 +30,8 @@ def open_app(sync_api, tmp_path, dialog=None, api_factory=None, viewport=(1400, 
     payload, store = build_payload(ROOT / "content", None, my_dir=data)
     api = (api_factory or Api)(store=store, data_dir=data, dialog=dialog or (lambda kind, name="": None))
     html = tmp_path / "artemis.html"
+    if start:   # most tests begin on Techniques; Home tests pass start="home"
+        payload = {**payload, "settings": {"start": start}}
     html.write_text(render_html(payload), encoding="utf-8")
     names = [n for n in dir(Api) if not n.startswith("_") and callable(getattr(Api, n))]
     with sync_api.sync_playwright() as p:
@@ -55,3 +57,18 @@ def open_setting(pg, group: str, item: str):
     pg.click("#settings-button")
     pg.get_by_role("menuitem", name=group).click()
     pg.get_by_role("menuitem", name=item).click()
+
+
+def open_view(pg, view: str):
+    """Open a view tab: first its section in the header (Hunt, Detect, Intel, Investigate), then the tab."""
+    if view == "docs":
+        pg.click("#help-button")
+        return
+    if view == "home":
+        pg.click("#section-home")
+        return
+    section = {"techniques": "hunt", "plans": "hunt", "iocs": "hunt", "campaigns": "hunt",
+               "rules": "detect", "vendor": "detect", "convert": "detect", "coverage": "detect",
+               "intel": "intel", "news": "intel", "actors": "intel", "cases": "investigate"}[view]
+    pg.click(f"#section-{section}")
+    pg.click(f"#view-{view}")

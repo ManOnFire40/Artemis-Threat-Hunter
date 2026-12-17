@@ -3,14 +3,14 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from tests.ui_harness import open_app, open_setting  # noqa: E402
+from tests.ui_harness import open_app, open_setting, open_view  # noqa: E402
 
 MD5 = "44d88612fea8a8f36de82e1278abb02f"
 
 
 def test_ioc_view_builds_queries_and_follows_the_platform(tmp_path):
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
-        pg.click("#view-iocs")
+        open_view(pg, "iocs")
         pg.fill("#ioc-input", f"{MD5}\n185.220.101[.]4\nhxxps://bad[.]example[.]com/a.exe")
         pg.wait_for_selector("#iocs-view .card")
         assert "4 indicators found" in pg.locator("#iocs-view .ioc-summary").inner_text()
@@ -63,7 +63,7 @@ def test_sigma_check_lints_and_tests_pasted_events(tmp_path):
 
 def test_campaign_create_track_and_copy(tmp_path):
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
-        pg.click("#view-campaigns")
+        open_view(pg, "campaigns")
         pg.get_by_role("button", name="New campaign").click()
         body = pg.locator("#campaigns-view")
         body.get_by_role("textbox", name="Name").fill("APT29 pack")
@@ -86,7 +86,7 @@ def test_campaign_create_track_and_copy(tmp_path):
 def test_coverage_matrix_compare_and_navigator_layer(tmp_path):
     out = tmp_path / "layer.json"
     with open_app(sync_api, tmp_path, dialog=lambda kind, name="": str(out)) as (pg, api, data, errors):
-        pg.click("#view-coverage")
+        open_view(pg, "coverage")
         pg.locator("#coverage-view .cov-cell").first.wait_for()
         assert "techniques have a query on KATA 7.1" in pg.locator("#coverage-view .cov-summary").inner_text()
         assert pg.locator("#coverage-view .cov-col").count() >= 10
@@ -179,7 +179,7 @@ def test_detection_gaps_from_pasted_list(tmp_path):
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
         pg.click("#platform-button")
         pg.get_by_role("option", name="Splunk").first.click()
-        pg.click("#view-coverage")
+        open_view(pg, "coverage")
         pg.get_by_role("radio", name="Detection gaps").click()
         pg.fill("#coverage-view .gap-paste", "WMI exec alert, T1047\nPowerShell, T1059.001")
         pg.get_by_role("button", name="Use pasted list").click()
@@ -194,7 +194,7 @@ def test_detection_gaps_from_pasted_list(tmp_path):
 
 def test_hunt_plan_builds_hypothesis_and_ordered_queries(tmp_path):
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
-        pg.click("#view-plans")
+        open_view(pg, "plans")
         pg.fill("#plans-view .hyp-techs", "T1047")
         pg.get_by_role("button", name="Build hunt plan").click()
         pg.locator("#plans-view .hyp-step .card").first.wait_for()
@@ -253,7 +253,7 @@ def test_save_hits_to_a_case_tag_them_and_keep_a_timeline(tmp_path):
         pg.wait_for_function("/Saved 1 row to WMI on workstations/.test(document.getElementById('toast').textContent)")
         pg.locator("#live-window .modal-foot .button", has_text="Close").click()
 
-        pg.click("#view-cases")
+        open_view(pg, "cases")
         pg.locator("#cases-view .case-ev").first.wait_for()
         assert pg.locator("#cases-view .case-ev").count() == 1
         assert "WS-17" in pg.locator("#cases-view .case-ev").inner_text()
@@ -321,7 +321,7 @@ def test_threat_actor_profile_to_hunt_plan_and_group_ib_pull(tmp_path):
         api._live_opener = fake()
         pg.click("#platform-button")
         pg.get_by_role("option", name="Splunk").first.click()
-        pg.click("#view-actors")
+        open_view(pg, "actors")
         pg.fill("#actors-view .actor-search", "cozy bear")
         pg.locator("#actors-view .actor-item", has_text="APT29").click()
         pg.locator("#actors-view .camp-name", has_text="APT29").wait_for()
@@ -331,7 +331,7 @@ def test_threat_actor_profile_to_hunt_plan_and_group_ib_pull(tmp_path):
         assert "APT29" in pg.locator("#plans-view .camp-name").inner_text()
         assert pg.locator("#plans-view .hyp-step .card .copy-button").count() >= 1
 
-        pg.click("#view-actors")
+        open_view(pg, "actors")
         pg.locator("#actors-view .button", has_text="Group-IB Threat Intelligence").click()
         win = pg.locator("#gib-window")
         win.locator(".field[data-key=user] input").fill("me@corp.com")
@@ -349,19 +349,50 @@ def test_threat_actor_profile_to_hunt_plan_and_group_ib_pull(tmp_path):
 def test_each_tab_has_a_usage_line_under_it(tmp_path):
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
         seen = {}
-        for tab in pg.locator("#view-switch .view-tab").all():
-            tab.click()
-            intro = pg.locator("#view-intro")
-            assert intro.is_visible()
-            name = pg.locator("#view-intro .view-intro-name").inner_text()
-            assert name == tab.inner_text()
-            desc = pg.locator("#view-intro .view-intro-desc").inner_text()
-            assert len(desc) > 30 and desc.endswith(".")
-            # The line is centred in the window.
-            line = pg.locator("#view-intro .view-intro-text").bounding_box()
-            assert abs(line["x"] + line["width"] / 2 - 700) <= 2
-            seen[name] = desc
-        assert len(seen) == 13 and len(set(seen.values())) == 13
+        for sec in pg.locator("#section-switch .section-tab").all():
+            sec.click()
+            tabs = [t for t in pg.locator("#view-switch .view-tab").all() if t.is_visible()]
+            if sec.inner_text() == "Home":
+                assert tabs == [] and pg.locator("#home-view .home-card").count() >= 8
+                continue
+            assert 1 <= len(tabs) <= 4, sec.inner_text()       # a section shows only its own tabs
+            for tab in tabs:
+                tab.click()
+                assert pg.locator("#view-intro").is_visible()
+                name = pg.locator("#view-intro .view-intro-name").inner_text()
+                assert name == tab.inner_text()
+                desc = pg.locator("#view-intro .view-intro-desc").inner_text()
+                assert len(desc) > 30 and desc.endswith(".")
+                seen[name] = desc
+        pg.click("#help-button")
+        assert pg.locator("#docs-view").is_visible() and pg.locator("#view-intro .view-intro-name").inner_text() == "Docs"
+        assert len(seen) == 12 and len(set(seen.values())) == 12
+        assert not errors
+
+
+def test_home_page_find_and_start_setting(tmp_path):
+    with open_app(sync_api, tmp_path, start="home") as (pg, api, data, errors):
+        assert pg.locator("#home-view").is_visible()
+        assert pg.locator("#section-home").get_attribute("aria-selected") == "true"
+        pg.locator("#home-view .home-card", has_text="Hunt IOCs").click()
+        assert pg.locator("#iocs-view").is_visible()
+        assert pg.locator("#section-hunt").get_attribute("aria-selected") == "true"
+        pg.keyboard.press("Control+k")
+        pg.locator("#tool-window .finder-input").fill("backtest")
+        pg.keyboard.press("Enter")
+        pg.locator("#vendor-view").wait_for()
+        assert pg.locator("#section-detect").get_attribute("aria-selected") == "true"
+        pg.click("#section-hunt")                                   # a section reopens its last tab
+        assert pg.locator("#iocs-view").is_visible()
+        pg.click("#section-home")
+        pg.locator("#home-view .home-start input").uncheck()
+        import json as _json
+        for _ in range(50):
+            f = data / "settings.json"
+            if f.exists() and _json.loads(f.read_text()).get("start") == "techniques":
+                break
+            pg.wait_for_timeout(100)
+        assert _json.loads((data / "settings.json").read_text())["start"] == "techniques"
         assert not errors
 
 
@@ -369,7 +400,7 @@ def test_each_tab_has_a_usage_line_under_it(tmp_path):
 def test_header_fits_small_windows(tmp_path, width):
     with open_app(sync_api, tmp_path, viewport=(width, 760)) as (pg, api, data, errors):
         for v in ("techniques", "actors", "cases", "docs"):
-            pg.click(f"#view-{v}")
+            open_view(pg, v)
             res = pg.evaluate("""() => {
               const W = document.documentElement.clientWidth, bad = [];
               for (const e of document.querySelectorAll('.topbar *, .view-intro *')) {
@@ -386,8 +417,8 @@ def test_header_fits_small_windows(tmp_path, width):
 
 
 def test_header_stays_on_one_row_when_it_fits(tmp_path):
-    # thirteen tabs fit on one row from about 1700 px; narrower windows put them on a second row
-    with open_app(sync_api, tmp_path, viewport=(1760, 900)) as (pg, api, data, errors):
+    # the five sections fit on one row from about 1300 px; narrower windows put them on a second row
+    with open_app(sync_api, tmp_path, viewport=(1600, 900)) as (pg, api, data, errors):
         assert not pg.evaluate("document.documentElement.classList.contains('tabs-row')")
         pg.set_viewport_size({"width": 1000, "height": 760})
         pg.wait_for_function("document.documentElement.classList.contains('tabs-row')")
@@ -428,11 +459,10 @@ def test_docs_video_link_opens_in_the_browser_not_the_app(tmp_path):
             return {"ok": True}
 
     with open_app(sync_api, tmp_path, api_factory=LinkApi) as (pg, api, data, errors):
-        pg.click("#view-docs")
+        open_view(pg, "docs")
         pg.locator(".docs-toc-sublink", has_text="Video walkthrough").click()
         start = pg.url
         pg.locator(".docs-body a.doc-ext").first.click()
-        pg.wait_for_function("() => true")
         pg.wait_for_timeout(200)
         assert opened == ["https://youtu.be/q-vSnNs-37o"] and pg.url == start
         assert pg.locator(".docs-body img[alt*='video walkthrough']").count() == 1

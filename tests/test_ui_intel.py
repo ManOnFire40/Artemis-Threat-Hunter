@@ -6,7 +6,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from tests.ui_harness import open_app, open_setting  # noqa: E402
+from tests.ui_harness import open_app, open_setting, open_view  # noqa: E402
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "intel"
 FILES = ["kev-sample.json", "cve5-sample.json", "sample-feed.xml", "otx-sample.json", "attack-sample.json", "epss-sample.csv"]
@@ -24,7 +24,7 @@ def _with_feed(api):
 def test_intel_tab_lists_and_builds_a_cve_hunt_plan(tmp_path):
     with open_app(sync_api, tmp_path, dialog=_dialog) as (pg, api, data, errors):
         _with_feed(api)
-        pg.click("#view-intel")
+        open_view(pg, "intel")
         first = pg.locator("#intel-view .intel-item").first
         first.wait_for()
         assert "CVE-2024-3400" in first.inner_text()                      # KEV + EPSS rank it first
@@ -60,7 +60,7 @@ def test_news_tab_reads_article_with_plan_and_view_source(tmp_path, monkeypatch)
         pg.locator("#plans-view .hyp-statement").wait_for()
         assert pg.locator("#plans-view .hyp-step").count() >= 1
         # an article with nothing to hunt says why instead of building an empty plan
-        pg.click("#view-news")
+        open_view(pg, "news")
         pg.locator("#news-view .news-item", has_text="roundup").click()
         pg.locator("#news-view .intel-plan-note").wait_for()
         assert pg.locator("#news-view button", has_text="Build hunt plan").is_disabled()

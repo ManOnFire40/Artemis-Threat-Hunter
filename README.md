@@ -36,6 +36,12 @@ An 11-minute narrated video shows every feature used and tested in the app, in 1
 
 ## What's new
 
+- **A simpler layout.** Artemis opens on **Home** ("What do you want to do?")
+  with a card for each common task and your setup at a glance. The 13 tabs are
+  grouped into five sections (**Home, Hunt, Detect, Intel, Investigate**), and
+  each section shows only its own tabs. **Find** (Ctrl+K) finds any feature by
+  name, **Ask AI** has its own button, and Docs open from the **?** button. All
+  `g` shortcuts still work.
 - **More optional AI help, with an environment safeguard.** **Explain** any
   query, **Plan it with AI** from a hunt question, **Draft report with AI** on a
   case, **Read a threat report with AI** (PDF, link or text), **Fix with AI** when

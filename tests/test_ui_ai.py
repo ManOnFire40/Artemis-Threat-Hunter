@@ -10,7 +10,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests.test_ai_rules import GOOD_SIGMA  # noqa: E402
-from tests.ui_harness import open_app, open_setting  # noqa: E402
+from tests.ui_harness import open_app, open_setting, open_view  # noqa: E402
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "intel"
 
@@ -48,7 +48,7 @@ def test_ai_is_off_by_default_then_drafts_a_rule_from_iocs(tmp_path, monkeypatch
     monkeypatch.delenv("ARTEMIS_ANTHROPIC_API_KEY", raising=False)
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
         api._ai_opener = _claude
-        pg.click("#view-iocs")
+        open_view(pg, "iocs")
         pg.fill("#iocs-view textarea", "evil-domain.example\n45.77.10.20")
         pg.locator("#iocs-view .card").first.wait_for()
         assert pg.get_by_role("button", name="Draft rule with AI").count() == 0   # no AI until a provider is set
@@ -72,7 +72,7 @@ def test_my_industry_filter(tmp_path):
     with open_app(sync_api, tmp_path, dialog=dialog) as (pg, api, data, errors):
         api.intel_import_files()
         api.intel_settings({"sectors": ["healthcare"]})
-        pg.click("#view-news")
+        open_view(pg, "news")
         pg.locator("#news-view .news-item").first.wait_for()
         assert pg.locator("#news-view .news-item").count() == 3
         pg.locator("#news-view").get_by_role("button", name="My industry").click()
@@ -96,7 +96,7 @@ def test_rule_health_csv_and_rule_quality(tmp_path):
         rule.wait_for()
         assert "Many false positives" in rule.inner_text() and "SCCM-01" in rule.inner_text()
         pg.keyboard.press("Escape")
-        pg.click("#view-vendor")
+        open_view(pg, "vendor")
         pg.locator("#vendor-view").get_by_role("button", name="Quality").first.click()
         pg.locator("#tool-window .quality-score").wait_for()
         assert int(pg.locator("#tool-window .quality-score").inner_text()) > 0
@@ -163,7 +163,7 @@ def test_explain_query_and_plan_from_a_question(tmp_path, monkeypatch):
         card.get_by_role("button", name="Explain").click()
         pg.locator("#tool-window", has_text="WMI process creation").wait_for()
         pg.keyboard.press("Escape")
-        pg.click("#view-plans")
+        open_view(pg, "plans")
         pg.locator("#plans-view .ai-hunt-box textarea").fill("Is anyone dumping LSASS?")
         pg.get_by_role("button", name="Plan it with AI").click()
         pg.locator("#plans-view .ai-hunt-why", has_text="T1003.001").wait_for()
@@ -207,7 +207,7 @@ def test_fix_with_ai_in_convert(tmp_path, monkeypatch):
     calls = []
     with open_app(sync_api, tmp_path, api_factory=_ai_factory()) as (pg, api, data, errors):
         api._ai_opener = _smart_ai(calls)
-        pg.click("#view-convert")
+        open_view(pg, "convert")
         pg.locator("#convert-view select").first.select_option("splunk_spl")
         pg.locator("#convert-view textarea").first.fill('index=sysmon EventCode=1 Image="*\\wmic.exe')
         pg.locator("#convert-view .convert-error").get_by_role("button", name="Fix with AI").click()

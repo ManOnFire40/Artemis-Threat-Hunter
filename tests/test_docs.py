@@ -46,7 +46,7 @@ def test_sections_and_anchors():
     "Detection gaps", "Count disabled detections", "Gap report", "Alert only", "Hunt plan", "Data you need",
     "Track as campaign", "Threat group", "Cases", "Save to case", "True positive", "False positive", "Timeline",
     "Report (PDF)", "Report (Markdown)", "Share hunt pack", ".artemis-pack.yaml", "Keep both", "my-cases", "Sync YARA Forge rules", "Use the built-in rules again", "SIEM and EDR connections", "Sigma and YARA rules",
-    "Import, export and share hunts", "Analyst", "Tab description", "Small windows", "Appearance", "Terminal green", "High contrast", "SOC navy", "--docs-pdf", "Threat actors", "Group-IB Threat Intelligence", "Pull threat actors", "Import JSON files", "tap.group-ib.com",
+    "Import, export and share hunts", "Analyst", "Tab description", "What do you want to do", "Home | Hunt | Detect | Intel | Investigate", "Find a feature", "Open Artemis on this page", "Small windows", "Appearance", "Terminal green", "High contrast", "SOC navy", "--docs-pdf", "Threat actors", "Group-IB Threat Intelligence", "Pull threat actors", "Import JSON files", "tap.group-ib.com",
     "Video walkthrough", "https://youtu.be/q-vSnNs-37o",
     "Convert between platforms", "Written for", "Convert to", "Neutral form", "never matches more",
     "Rule library", "Convert and save to", "Convert all of yours to", "Show built-in queries", "Save a copy",

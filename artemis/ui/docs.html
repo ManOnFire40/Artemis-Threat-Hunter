@@ -11,36 +11,63 @@
   <figure><img src="docs/overview.jpg" alt="The Techniques view: technique list on the left, queries for the selected technique on the right">
     <figcaption>The Techniques view. The list on the left holds every ATT&amp;CK technique; the right side shows the
       queries for the selected technique on the selected platform.</figcaption></figure>
-  <h3 id="doc-layout">The window at a glance</h3>
+  <h3 id="doc-home">Home: start here</h3>
+  <figure><img src="docs/home.jpg" alt="The Home page with What do you want to do cards and Your setup tiles">
+    <figcaption><b>Home</b>: what you can do, and how Artemis is set up (platform, live connections, AI and the
+      Intel feed).</figcaption></figure>
   <ul>
-    <li><b>Header:</b> the <b>Techniques | Rules | Coverage | Campaigns | Threat actors | Hunt plan | Cases | IOCs | Convert | Rule library | Intel | News | Docs</b> switch, the <b>Platform</b> menu, the platform's status
+    <li>Artemis opens on <b>Home</b>. Each card goes straight to the right place: <b>Hunt a technique</b>,
+      <b>Hunt a threat actor</b>, <b>Hunt IOCs</b>, <b>Build a hunt plan</b>, <b>See what's new in intel</b>,
+      <b>Work a case</b>, <b>Convert a query</b>, <b>Check my coverage</b> and <b>Ask AI</b>.</li>
+    <li><b>Your setup</b> shows the platform queries are written for, your live connections, the AI assistant
+      (and whether it can see your SIEM and EDR) and when the Intel feed was last updated.</li>
+    <li>Clear <b>Open Artemis on this page</b> to open on Techniques instead.</li>
+  </ul>
+  <h3 id="doc-layout">The window at a glance</h3>
+  <figure><img src="docs/sections.jpg" alt="The header with the five sections and the Intel section's tabs and tab description">
+    <figcaption>Five sections in the header; under them, the open section's tabs and what the open tab is for.</figcaption></figure>
+  <ul>
+    <li><b>Sections:</b> <b>Home | Hunt | Detect | Intel | Investigate</b>. Each section keeps a few tabs:
+      <ul>
+        <li><b>Hunt</b>: <b>Techniques</b>, <b>Hunt plan</b>, <b>IOCs</b>, <b>Campaigns</b>.</li>
+        <li><b>Detect</b>: <b>Rules</b>, <b>Rule library</b>, <b>Convert</b>, <b>Coverage</b>.</li>
+        <li><b>Intel</b>: <b>Intel feed</b>, <b>News</b>, <b>Threat actors</b>.</li>
+        <li><b>Investigate</b>: <b>Cases</b>.</li>
+      </ul>
+      A section reopens the tab you last used in it. The <kbd>g</kbd> shortcuts still open any tab directly (see
+      <a href="#doc-keys">Keyboard shortcuts</a>); <kbd>g</kbd> <kbd>o</kbd> opens Home.</li>
+    <li><b>Find</b> (<kbd>Ctrl</kbd>+<kbd>K</kbd>): type what you want to do (convert, backtest, Group-IB, theme…)
+      and press <kbd>Enter</kbd>. It lists every tab, every Settings item and features inside the tabs, with where
+      they are.</li>
+    <li>The rest of the header: the <b>Platform</b> menu, the platform's status
       (<span class="doc-pill doc-verified">verified</span>, <span class="doc-pill doc-docs">docs-only</span> or
-      <span class="doc-pill doc-env">your SIEM</span>), the <b>Settings</b> (gear) menu and <b>About</b>.</li>
-    <li><b>Small windows:</b> when the header no longer fits on one line, the tabs move to a second row across the
-      full width, so the title, the Platform menu and the buttons are never cut off. Below about 1100 px the
+      <span class="doc-pill doc-env">your SIEM</span>), <b>Ask AI</b>, the <b>Settings</b> (gear) menu, <b>Docs and
+      help</b> (<b>?</b>, opens these Docs) and <b>About</b>.</li>
+    <li><b>Small windows:</b> when the header no longer fits on one line, the sections move to a second row across
+      the full width, so the title, the Platform menu and the buttons are never cut off. Below about 1100 px the
       technique list becomes a drawer (the menu button on the left).</li>
-    <li><b>Tab description:</b> under the tabs, one line, centred in the window, says what the open tab is for:
+    <li><b>Tab description:</b> next to the section's tabs, one line says what the open tab is for:
       <ul>
         <li><b>Techniques</b>: pick an ATT&amp;CK technique to get ready-to-copy hunt queries, YARA and Sigma rules for your platform.</li>
-        <li><b>Rules</b>: browse, search and export every YARA and Sigma rule in Artemis, your own included.</li>
-        <li><b>Coverage</b>: see which ATT&amp;CK techniques each platform can hunt, compare platforms and find detection gaps.</li>
-        <li><b>Campaigns</b>: group techniques into a hunt campaign and track what you hunted and when.</li>
-        <li><b>Threat actors</b>: look up well-known threat actors and their TTPs, then build a hunt plan against one.</li>
         <li><b>Hunt plan</b>: turn a hypothesis or a threat actor into a plan: data sources to check and queries in order.</li>
-        <li><b>Cases</b>: keep an investigation's evidence, verdicts, notes and timeline, then export the hunt report.</li>
         <li><b>IOCs</b>: paste hashes, IPs, domains or URLs and get hunt queries for them on your platform.</li>
-        <li><b>Convert</b>: paste a query for one platform and get it for every other platform.</li>
+        <li><b>Campaigns</b>: group techniques into a hunt campaign and track what you hunted and when.</li>
+        <li><b>Rules</b>: browse, search and export every YARA and Sigma rule in Artemis, your own included.</li>
         <li><b>Rule library</b>: your saved queries for each platform next to the built-in ones.</li>
-        <li><b>Intel</b>: new CVEs, exploited vulnerabilities, campaigns and news, ranked for your environment, each one a hunt plan away.</li>
+        <li><b>Convert</b>: paste a query for one platform and get it for every other platform.</li>
+        <li><b>Coverage</b>: see which ATT&amp;CK techniques each platform can hunt, compare platforms and find detection gaps.</li>
+        <li><b>Intel feed</b>: new CVEs, exploited vulnerabilities, campaigns and news, ranked for your environment, each one a hunt plan away.</li>
         <li><b>News</b>: read security news and research, then build the hunt plan for what an article describes.</li>
+        <li><b>Threat actors</b>: look up well-known threat actors and their TTPs, then build a hunt plan against one.</li>
+        <li><b>Cases</b>: keep an investigation's evidence, verdicts, notes and timeline, then export the hunt report.</li>
         <li><b>Docs</b>: how every feature works, with screenshots and keyboard shortcuts.</li>
       </ul></li>
     <li><b>Technique list:</b> grouped by tactic, with a search box (<kbd>/</kbd>), filter chips and a count of
       techniques that have queries on the current platform.</li>
     <li><b>Detail:</b> the technique's queries, then its YARA and Sigma sections.</li>
   </ul>
-  <figure><img src="docs/tab-descriptions.jpg" alt="The line under the tab bar that describes the open tab, for six of the tabs">
-    <figcaption>The tab description line, shown here for six tabs: centred under the tab bar.</figcaption></figure>
+  <figure><img src="docs/find.jpg" alt="The Find a feature window listing matches for a typed word">
+    <figcaption><b>Find a feature</b> (<kbd>Ctrl</kbd>+<kbd>K</kbd>).</figcaption></figure>
   <h3 id="doc-first-hunt">Your first hunt in four steps</h3>
   <ol>
     <li>Open the <b>Platform</b> menu and choose your product and version (for example <i>KATA 7.1</i>,
@@ -1030,7 +1057,8 @@
     <tbody>
       <tr><td><kbd>/</kbd></td><td>Search techniques (or rules in the Rules tab)</td></tr>
       <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next technique</td></tr>
-      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>f</kbd>, <kbd>g</kbd> <kbd>n</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Intel, News, Docs</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>f</kbd>, <kbd>g</kbd> <kbd>n</kbd>, <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>o</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Intel feed, News, Docs, Home</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Find a feature by name</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in, out, reset</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close a menu, window or the technique drawer</td></tr>
     </tbody>
