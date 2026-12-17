@@ -87,6 +87,8 @@
     iocs: "Paste hashes, IPs, domains or URLs and get hunt queries for them on your platform.",
     convert: "Paste a query written for one platform and get the same query for every other platform.",
     vendor: "Your saved queries for each platform next to the built-in ones: search, add, import, export and convert them.",
+    intel: "New CVEs, exploited vulnerabilities, campaigns and news, ranked for your environment, each one a hunt plan away.",
+    news: "Read security news and research, then build the hunt plan for what an article describes.",
     docs: "How every feature works, with screenshots and keyboard shortcuts."
   };
   var TECHNIQUE_ID = /^T\d{4}(?:\.\d{3})?$/;
@@ -2720,7 +2722,7 @@
       (els.sigmaEditor && els.sigmaEditor.open) || (els.importWin && els.importWin.open) ||
       (els.siemWin && els.siemWin.open) || (els.docsZoom && els.docsZoom.open) ||
       (els.syncWin && els.syncWin.open) || (els.liveWin && els.liveWin.open) || (els.packWin && els.packWin.open) ||
-      (els.yaraSyncWin && els.yaraSyncWin.open) || (els.gibWin && els.gibWin.open));
+      (els.yaraSyncWin && els.yaraSyncWin.open) || (els.gibWin && els.gibWin.open) || (els.intelWin && els.intelWin.open));
   }
 
   function modalHead(idText, technique, titleText, onClose) {
@@ -9717,10 +9719,10 @@
   }
 
   function runHypothesis(given) {
-    var a = given && given.actor ? given : hypothesisArgs();
+    var a = given && (given.actor || given.intel) ? given : hypothesisArgs();
     if (!a) { showToast(hyp.mode === "group" ? "Pick a group from the list" : "Enter at least one technique id", true); return; }
     var vid = state.versionId, seq = ++hyp.seq;
-    Promise.resolve(state.api.hypothesis_build(vid, a.ids, a.actor)).then(function (res) {
+    Promise.resolve(state.api.hypothesis_build(vid, a.ids, a.actor, a.intel || null)).then(function (res) {
       if (seq !== hyp.seq) return;
       if (!res || res.error) { showToast("Couldn't build the plan: " + ((res && res.error) || "no answer"), true); return; }
       hyp.plan = res;
@@ -9743,8 +9745,8 @@
     var head = el("div", "camp-head");
     var titles = el("div", "camp-titles");
     titles.appendChild(el("h2", "camp-name", p.title));
-    titles.appendChild(el("p", "camp-sub", "On " + p.platform.label + " · " + plural(p.techniques.length, "technique") +
-      " · " + plural(p.steps.length, "query", "queries")));
+    titles.appendChild(el("p", "camp-sub", (p.intel ? "From the " + (p.intel.kind === "news" ? "News" : "Intel feed") + " · " : "") +
+      "On " + p.platform.label + " · " + plural(p.techniques.length, "technique") + " · " + plural(p.steps.length, "query", "queries")));
     head.appendChild(titles);
     var acts = el("div", "camp-actions");
     acts.appendChild(copyAllButton(function () {
@@ -9752,7 +9754,7 @@
     }, "Copy all queries"));
     acts.appendChild(button("", "download", "Save plan", function () {
       var a = hyp.planFor.args;
-      apiCall(function () { return state.api.hypothesis_save(hyp.planFor.vid, a.ids, a.actor, hyp.statement); },
+      apiCall(function () { return state.api.hypothesis_save(hyp.planFor.vid, a.ids, a.actor, hyp.statement, a.intel || null); },
         function (res) { if (res.path) showToast("Saved " + res.path); }, "Couldn't save the plan");
     }));
     if (hasApi("campaign_save")) {
@@ -9769,7 +9771,7 @@
       var stale = el("p", "tool-note is-warning", "The platform changed to " + v.label + ". ");
       stale.appendChild(button("button-ghost", "retry", "Rebuild for " + v.label, function () {
         hyp.planFor.vid = v.id;
-        Promise.resolve(state.api.hypothesis_build(v.id, hyp.planFor.args.ids, hyp.planFor.args.actor)).then(function (res) {
+        Promise.resolve(state.api.hypothesis_build(v.id, hyp.planFor.args.ids, hyp.planFor.args.actor, hyp.planFor.args.intel || null)).then(function (res) {
           if (res && !res.error) { hyp.plan = res; renderHypothesis(); }
         });
       }));
@@ -11664,10 +11666,11 @@
 
   var syn = null;
 
-  function openSync(returnFocus) {
+  function openSync(returnFocus, preset) {
     if (!hasApi("sync_sources")) return;
     closePopover(false);
-    syn = { sel: "sigmahq", sources: [], form: { url: "", branch: "main", subdir: "", label: "" }, token: "",
+    syn = { sel: preset ? "new" : "sigmahq", sources: [],
+            form: preset || { url: "", branch: "main", subdir: "", label: "" }, token: "",
             res: null, busy: false, removeDeleted: false, returnFocus: returnFocus || document.activeElement };
     if (!els.syncWin._wired) {
       els.syncWin._wired = true;
@@ -12068,6 +12071,973 @@
     d.showModal();
   }
 
+  /* ---------- Intel feed (CVEs, campaigns, news) and the News reader ---------- */
+
+  var INTEL_KINDS = [["all", "All"], ["cve", "CVEs"], ["campaign", "Campaigns"], ["news", "News"]];
+  var INTEL_DAYS = [[1, "24 h"], [7, "7 days"], [30, "30 days"], [0, "All"]];
+  var INTEL_HOW_ORDER = ["rule", "listed", "named", "inferred", "keyword", "actor", "follow-on"];
+  var EMERGING_SIGMA = { url: "https://github.com/SigmaHQ/sigma", branch: "master", subdir: "rules-emerging-threats",
+                         label: "SigmaHQ emerging threats (exploits by CVE)" };
+  var intelJob = { timer: 0, running: false, autoDone: false, lastNote: "" };
+  var iv = { built: false, filters: { kind: "all", days: 7, q: "", relevant: false, kev: false, unread: false, sort: "priority" },
+             res: null, currentId: null, item: null, limit: 200, seq: 0, timer: 0 };
+  var nv = { built: false, filters: { kind: "news", days: 7, q: "", unread: false, source: "", sort: "newest" },
+             res: null, currentId: null, item: null, feeds: [], limit: 200, seq: 0, timer: 0 };
+
+  function intelAgo(iso) {
+    if (!iso) return "never";
+    var t = Date.parse(iso);
+    if (!isFinite(t)) return String(iso).slice(0, 10);
+    var s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 90) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400 * 2) return Math.round(s / 3600) + " h ago";
+    return Math.round(s / 86400) + " days ago";
+  }
+
+  function intelDate(iso) { return iso ? String(iso).slice(0, 10) : ""; }
+
+  function intelScoreChip(score) {
+    var c = el("span", "intel-score " + (score >= 70 ? "is-high" : score >= 45 ? "is-mid" : "is-low"), String(score));
+    c.title = "Priority " + score + " of 100";
+    return c;
+  }
+
+  function intelBadges(r) {
+    var b = el("span", "intel-badges");
+    function add(cls, text, title) { var x = el("span", "intel-badge " + cls, text); if (title) x.title = title; b.appendChild(x); }
+    if (r.kev) add("is-kev", "KEV", "In CISA's Known Exploited Vulnerabilities catalog: exploited in the wild");
+    if (r.ransomware) add("is-ransom", "Ransomware", "CISA: used in ransomware campaigns");
+    if (r.epss !== null && r.epss !== undefined && r.epss >= 0.01) add("is-epss", "EPSS " + (r.epss * 100).toFixed(r.epss >= 0.1 ? 0 : 1) + "%", "Chance of exploitation in the next 30 days (FIRST EPSS)");
+    if (r.cvss !== null && r.cvss !== undefined) add(r.cvss >= 9 ? "is-crit" : r.cvss >= 7 ? "is-high" : "", "CVSS " + r.cvss, "CVSS base score");
+    if (r.rule) add("is-rule", "Sigma rule", "A Sigma rule is written for this CVE");
+    if (r.ioc_count) add("is-ioc", r.ioc_count + " IOCs", "Indicators to sweep for");
+    if (r.kind !== "cve" && r.actors && r.actors.length) add("is-actor", r.actors.join(", "), "Threat actors named");
+    if (r.kind !== "cve" && r.techniques) add("", plural(r.techniques, "technique"), "ATT&CK techniques found");
+    return b;
+  }
+
+  function intelStatusLine(host, res, onRefresh) {
+    host.textContent = "";
+    var job = (res && res.job) || {};
+    var line = el("p", "tool-note intel-status");
+    if (job.running) {
+      line.textContent = "Refreshing" + (job.label ? ": " + job.label : "") + (job.total ? " (" + (job.done + 1) + " of " + job.total + ")" : "") + "…";
+      line.classList.add("is-busy");
+    } else {
+      line.textContent = "Updated " + intelAgo(res && res.last_refresh) +
+        (res && res.new ? " · " + res.new + " new since your last visit" : "");
+    }
+    host.appendChild(line);
+    var b = button("button-ghost", "retry", job.running ? "Refreshing…" : "Refresh now", onRefresh);
+    b.disabled = !!job.running;
+    b.classList.add("intel-refresh");
+    host.appendChild(b);
+  }
+
+  function intelRefresh(only) {
+    if (!hasApi("intel_refresh")) return;
+    apiCall(function () { return state.api.intel_refresh(only || null); }, function (res) {
+      if (!res.started && res.job && res.job.running) showToast("A refresh is already running");
+      intelPollSoon(300);
+      intelRefreshViews();
+    }, "Couldn't start the refresh");
+  }
+
+  function intelPollSoon(ms) {
+    clearTimeout(intelJob.timer);
+    intelJob.timer = setTimeout(intelPoll, ms || 1000);
+  }
+
+  function intelPoll() {
+    if (!hasApi("intel_progress")) return;
+    Promise.resolve(state.api.intel_progress()).then(function (job) {
+      if (!job) return;
+      var was = intelJob.running;
+      intelJob.running = !!job.running;
+      if (job.running) {
+        [iv, nv].forEach(function (v) { if (v.res) { v.res.job = job; if (v.statusHost) intelStatusLine(v.statusHost, v.res, function () { intelRefresh(); }); } });
+        if (sw && sw.mode === "sources") renderIntelWin();
+        intelPollSoon(1000);
+        return;
+      }
+      if (was || job.finished) {
+        var results = job.results || {};
+        var added = 0, failed = [];
+        Object.keys(results).forEach(function (k) { if (results[k].ok) added += results[k].added || 0; else failed.push(results[k].label); });
+        if (was) {
+          showToast("Intel feed refreshed: " + plural(added, "new item") +
+            (failed.length ? "; couldn't reach " + failed.slice(0, 3).join(", ") + (failed.length > 3 ? " and " + (failed.length - 3) + " more" : "") : ""), failed.length > 0 && !added);
+        }
+        intelRefreshViews();
+        if (sw) intelWinLoad();
+      }
+    }, function () {});
+  }
+
+  function intelRefreshViews() {
+    if (iv.built && state.view === "intel") intelLoad(iv);
+    else if (iv.built) iv.stale = true;
+    if (nv.built && state.view === "news") intelLoad(nv);
+    else if (nv.built) nv.stale = true;
+  }
+
+  function intelAutoStart() {
+    if (intelJob.autoDone || !hasApi("intel_auto")) return;
+    intelJob.autoDone = true;
+    Promise.resolve(state.api.intel_auto()).then(function (res) {
+      if (res && res.started) { intelJob.running = true; intelPollSoon(800); }
+    }, function () {});
+  }
+
+  function intelLoad(v, keepSel) {
+    var seq = ++v.seq;
+    v.stale = false;
+    Promise.resolve(state.api.intel_list(state.versionId, v.filters, 0, v.limit)).then(function (res) {
+      if (seq !== v.seq) return;
+      if (!res || res.error) { showToast("Couldn't load the feed: " + ((res && res.error) || "no answer"), true); return; }
+      v.res = res;
+      if (res.job && res.job.running && !intelJob.running) { intelJob.running = true; intelPollSoon(800); }
+      if (v === iv) renderIntelSide(); else renderNewsSide();
+      var ids = res.items.map(function (r) { return r.id; });
+      if (!keepSel || ids.indexOf(v.currentId) < 0) {
+        if (v.currentId && ids.indexOf(v.currentId) >= 0) { /* keep */ }
+        else if (!v.item || ids.indexOf(v.currentId) < 0) v.currentId = ids[0] || null;
+      }
+      if (v.currentId) intelOpen(v, v.currentId, true); else { v.item = null; if (v === iv) renderIntelItem(); else renderNewsItem(); }
+    }, function (err) { showToast("Couldn't load the feed: " + (err && err.message ? err.message : err), true); });
+  }
+
+  function intelOpen(v, id, quiet) {
+    v.currentId = id;
+    if (v === iv) renderIntelRows(); else renderNewsRows();
+    apiCall(function () { return state.api.intel_get(id, state.versionId); }, function (res) {
+      if (v.currentId !== id) return;
+      v.item = res;
+      if (v === iv) renderIntelItem(); else renderNewsItem();
+      if (!res.read && hasApi("intel_mark_read")) {
+        Promise.resolve(state.api.intel_mark_read([id], true)).then(function () {
+          var r = v.res && v.res.items.filter(function (x) { return x.id === id; })[0];
+          if (r) { r.read = true; var row = v.listEl && v.listEl.querySelector('[data-id="' + cssEscape(id) + '"]'); if (row) row.classList.remove("is-unread"); }
+        }, function () {});
+      }
+    }, quiet ? "Couldn't open the item" : "Couldn't open the item");
+  }
+
+  function cssEscape(s) { return window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/["\\]/g, "\\$&"); }
+
+  function intelSeg(host, label, options, cur, onPick) {
+    var seg = el("div", "camp-seg intel-seg");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", label);
+    options.forEach(function (o) {
+      var b = el("button", "camp-seg-item", o[1]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(o[0] === cur));
+      b.addEventListener("click", function () { onPick(o[0]); });
+      seg.appendChild(b);
+    });
+    host.appendChild(seg);
+    return seg;
+  }
+
+  function intelToggle(host, label, on, title, onChange) {
+    var b = el("button", "intel-toggle" + (on ? " is-on" : ""), label);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(!!on));
+    if (title) b.title = title;
+    b.addEventListener("click", function () { onChange(!on); });
+    host.appendChild(b);
+  }
+
+  function intelSearch(v, placeholder, label) {
+    var search = el("input", "input intel-search");
+    search.type = "search";
+    search.placeholder = placeholder;
+    search.setAttribute("aria-label", label);
+    search.value = v.filters.q;
+    search.addEventListener("input", function () {
+      v.filters.q = search.value;
+      clearTimeout(v.timer);
+      v.timer = setTimeout(function () { intelLoad(v); }, 250);
+    });
+    return search;
+  }
+
+  function intelEmpty(body, res, what) {
+    var box = stateBox(res && res.empty ? "The feed is empty" : "Nothing matches",
+      res && res.empty ? "Refresh to pull new CVEs, exploited vulnerabilities, campaigns and news. Choose sources and add API keys in Settings > Threat intel feeds."
+        : "Widen the period or clear a filter to see more " + what + ".");
+    if (res && res.empty) box.appendChild(button("button-primary", "retry", "Refresh now", function () { intelRefresh(); }));
+    body.appendChild(box);
+  }
+
+  /* -- Intel tab -- */
+
+  function buildIntelView() {
+    var parts = toolLayout(els.intelView, { title: "Intel feed",
+      sub: "New CVEs, exploited vulnerabilities, threat actor campaigns and security news, ranked for your environment." });
+    iv.side = parts.side;
+    iv.body = parts.body;
+    iv.built = true;
+    if (!hasApi("intel_list")) { desktopOnly(parts.body, "The Intel feed"); return; }
+    iv.statusHost = el("div", "intel-status-row");
+    parts.side.appendChild(iv.statusHost);
+    parts.side.appendChild(intelSearch(iv, "CVE, product, actor or words", "Search the Intel feed"));
+    iv.controls = el("div", "intel-controls");
+    parts.side.appendChild(iv.controls);
+    iv.listEl = el("div", "camp-list intel-list");
+    iv.listEl.setAttribute("role", "list");
+    parts.side.appendChild(iv.listEl);
+    if (hasApi("intel_visit")) Promise.resolve(state.api.intel_visit()).then(function (r) { if (r && r.previous) iv.filters.since = r.previous; }, function () {});
+    intelLoad(iv);
+  }
+
+  function renderIntelSide() {
+    intelStatusLine(iv.statusHost, iv.res, function () { intelRefresh(); });
+    var c = iv.controls;
+    c.textContent = "";
+    var counts = (iv.res && iv.res.counts) || {};
+    intelSeg(c, "Kind", INTEL_KINDS.map(function (k) { return [k[0], k[1] + (counts[k[0]] !== undefined ? " " + counts[k[0]] : "")]; }),
+      iv.filters.kind, function (k) { iv.filters.kind = k; intelLoad(iv); });
+    intelSeg(c, "Period", INTEL_DAYS, iv.filters.days, function (d) { iv.filters.days = d; intelLoad(iv); });
+    var tg = el("div", "intel-toggles");
+    intelToggle(tg, "Relevant to me", iv.filters.relevant, "High priority, or matches My environment (products and watched actors)",
+      function (on) { iv.filters.relevant = on; intelLoad(iv); });
+    intelToggle(tg, "Exploited (KEV)", iv.filters.kev, "In CISA KEV, or mentions a CVE that is", function (on) { iv.filters.kev = on; intelLoad(iv); });
+    intelToggle(tg, "Unread", iv.filters.unread, "Items you haven't opened", function (on) { iv.filters.unread = on; intelLoad(iv); });
+    c.appendChild(tg);
+    intelSeg(c, "Sort", [["priority", "Priority"], ["newest", "Newest"]], iv.filters.sort, function (s) { iv.filters.sort = s; intelLoad(iv); });
+    renderIntelRows();
+  }
+
+  function renderIntelRows() {
+    var host = iv.listEl;
+    if (!host) return;
+    host.textContent = "";
+    var res = iv.res;
+    if (!res) return;
+    if (!res.items.length) {
+      host.appendChild(el("p", "tool-note", res.empty ? "Nothing pulled yet: refresh above." : "No item matches."));
+      return;
+    }
+    res.items.forEach(function (r) {
+      var b = el("button", "camp-item intel-item" + (r.id === iv.currentId ? " is-selected" : "") + (r.read ? "" : " is-unread"));
+      b.type = "button";
+      b.dataset.id = r.id;
+      b.setAttribute("role", "listitem");
+      var top = el("span", "intel-item-top");
+      top.appendChild(intelScoreChip(r.score));
+      top.appendChild(el("span", "camp-item-name", r.kind === "cve" && r.title.indexOf(r.id) < 0 ? r.id + " · " + r.title : r.title));
+      b.appendChild(top);
+      b.appendChild(el("span", "camp-item-meta", [({ cve: "CVE", campaign: "Campaign", news: "News" })[r.kind],
+        r.kind === "cve" ? (r.vendor || "") : r.source_label, intelDate(r.date), r.new ? "new" : ""].filter(Boolean).join(" · ")));
+      b.appendChild(intelBadges(r));
+      b.addEventListener("click", function () { intelOpen(iv, r.id); });
+      host.appendChild(b);
+    });
+    if (res.total > res.items.length) {
+      var more = button("button-ghost", "plus", "Show " + Math.min(200, res.total - res.items.length) + " more of " + res.total, function () {
+        iv.limit += 200; intelLoad(iv, true);
+      });
+      host.appendChild(more);
+    }
+  }
+
+  function intelPlan(item) {
+    setView("plans");
+    runHypothesis({ ids: null, actor: null, intel: item.id, intelTitle: item.title });
+  }
+
+  function intelHuntIocs(item) {
+    iocv.text = item.iocs || "";
+    setView("iocs");
+    if (iocv.input) iocv.input.value = iocv.text;
+    runIocHunt();
+  }
+
+  function intelActions(item, host, opts) {
+    var acts = el("div", "camp-actions");
+    var plan = button("button-primary", "zoom", "Build hunt plan", function () { intelPlan(item); });
+    if (!item.can_plan || !hasApi("hypothesis_build")) {
+      plan.disabled = true;
+      plan.title = item.plan_note || "Nothing to hunt for yet";
+    }
+    acts.appendChild(plan);
+    if (item.techniques.length && hasApi("campaign_save")) {
+      acts.appendChild(button("", "plus", "Track as campaign", function () {
+        apiCall(function () {
+          return state.api.campaign_save({ name: String(item.title || item.id).slice(0, 120),
+            actor: (item.actors || []).map(function (a) { return a.name; }).join(", ").slice(0, 200), reference: item.url || "",
+            description: String(item.summary || "").slice(0, 2000),
+            techniques: item.techniques.map(function (t) { return t.id; }) });
+        }, function () { showToast("Campaign created: open the Campaigns tab to track it"); }, "Couldn't create the campaign");
+      }));
+    }
+    if (hasApi("intel_case")) {
+      acts.appendChild(button("", "file", "Save to case", function () {
+        apiCall(function () { return state.api.intel_case(item.id, state.versionId); }, function (res) {
+          showToast("Case opened: " + res.case.name + ". Find it in the Cases tab");
+        }, "Couldn't open a case");
+      }));
+    }
+    if (item.ioc_count) acts.appendChild(button("", "scan", "Hunt the " + plural(item.ioc_count, "IOC"), function () { intelHuntIocs(item); }));
+    if (opts && opts.read && item.kind === "news") acts.appendChild(button("", "file", "Read article", function () { newsOpenFromIntel(item.id); }));
+    if (opts && opts.intel) acts.appendChild(button("", "target", "Open in Intel feed", function () { intelOpenFromNews(item.id); }));
+    if (item.url && hasApi("intel_open_link")) {
+      var vs = button(item.kind === "news" ? "" : "button-ghost", "send", "View source", function () {
+        apiCall(function () { return state.api.intel_open_link(item.id, item.url); }, function () {}, "Couldn't open the source");
+      });
+      vs.classList.add("intel-view-source");
+      vs.title = "Open " + item.url + " in your browser";
+      acts.appendChild(vs);
+    }
+    host.appendChild(acts);
+    if (!item.can_plan && item.plan_note) host.appendChild(el("p", "tool-note is-warning intel-plan-note", item.plan_note));
+    return acts;
+  }
+
+  function intelSection(host, title, meta) {
+    var sec = el("section", "hyp-section");
+    var h = el("div", "case-sec-head");
+    h.appendChild(el("h3", "hyp-h", title));
+    if (meta) h.appendChild(el("span", "camp-item-meta", meta));
+    sec.appendChild(h);
+    host.appendChild(sec);
+    return sec;
+  }
+
+  function intelTechniques(host, item) {
+    var v = currentVersion();
+    var sec = intelSection(host, "Techniques (" + item.techniques.length + ")",
+      item.techniques.length ? item.huntable + " of " + item.techniques.length + " can be hunted on " + (v ? v.label : "this platform") : "");
+    if (!item.techniques.length) {
+      sec.appendChild(el("p", "tool-note", item.kind === "news" ? "No technique, keyword or threat actor that maps to ATT&CK was found in the text."
+        : "No technique could be inferred."));
+      return;
+    }
+    var groups = {};
+    item.techniques.forEach(function (t) { (groups[t.how] = groups[t.how] || []).push(t); });
+    INTEL_HOW_ORDER.forEach(function (how) {
+      var ts = groups[how];
+      if (!ts) return;
+      var g = el("div", "intel-how");
+      g.appendChild(el("p", "intel-how-label is-" + how, ts[0].how_label));
+      var row = el("div", "intel-techs");
+      ts.forEach(function (t) {
+        var b = el("button", "actor-ttp intel-ttp" + (t.queries || t.via_queries ? " is-huntable" : ""));
+        b.type = "button";
+        b.appendChild(el("span", "detail-id", t.id));
+        b.appendChild(el("span", "actor-ttp-name", t.name));
+        b.appendChild(el("span", "actor-ttp-q", t.queries ? plural(t.queries, "query", "queries")
+          : t.via_queries ? plural(t.via_queries, "query", "queries") + " via " + t.via.join(", ") : "no query"));
+        b.title = t.why + (t.queries ? ". Open " + t.id + " and its queries" : "");
+        b.addEventListener("click", function () { setView("techniques"); selectTechnique(t.via && t.via.length && !t.queries ? t.via[0] : t.id, true); });
+        row.appendChild(b);
+      });
+      g.appendChild(row);
+      sec.appendChild(g);
+    });
+  }
+
+  function intelRules(host, item) {
+    var cves = item.kind === "cve" ? [item.id] : (item.cves || []);
+    if (!cves.length) return;
+    var sec = intelSection(host, "Sigma rules for " + (cves.length === 1 ? cves[0] : "its CVEs"), item.rules.length ? plural(item.rules.length, "rule") : "");
+    if (!item.rules.length) {
+      var p = el("p", "tool-note", "No Sigma rule names " + (cves.length === 1 ? "this CVE" : "these CVEs") + " yet. SigmaHQ keeps exploit rules by CVE in rules-emerging-threats; " +
+        "add that folder as a repository and Artemis matches them here.");
+      sec.appendChild(p);
+      if (hasApi("sync_sources")) sec.appendChild(button("button-ghost", "retry", "Add SigmaHQ emerging-threat rules…", function () { openSync(null, Object.assign({}, EMERGING_SIGMA)); }));
+      return;
+    }
+    var ul = el("ul", "intel-rules");
+    item.rules.forEach(function (r) {
+      var li = el("li", "intel-rule");
+      li.appendChild(el("span", "intel-rule-title", r.title));
+      li.appendChild(el("span", "camp-item-meta", [r.cve, r.level, r.source === "sigmahq" ? "SigmaHQ" : r.source === "mine" ? "your rule" : r.source,
+        r.converts ? "runs on " + item.platform : (r.reason || "doesn't convert to " + item.platform)].filter(Boolean).join(" · ")));
+      ul.appendChild(li);
+    });
+    sec.appendChild(ul);
+  }
+
+  function intelFacts(host, item) {
+    var facts = el("dl", "case-kv actor-facts intel-facts");
+    function add(k, v) { if (!v) return; facts.appendChild(el("dt", null, k)); facts.appendChild(el("dd", null, v)); }
+    if (item.kev) {
+      add("CISA KEV", "Added " + item.kev.date_added + (item.kev.due ? ", federal due date " + item.kev.due : "") +
+        (String(item.kev.ransomware).toLowerCase() === "known" ? ". Used in ransomware campaigns." : "."));
+      add("Required action", item.kev.action);
+    }
+    if (item.epss) add("EPSS", (item.epss.score * 100).toFixed(2) + "% chance of exploitation in 30 days; higher than " + Math.round(item.epss.percentile * 100) + "% of CVEs" + (item.epss.date ? " (" + item.epss.date + ")" : ""));
+    if (item.cvss) add("CVSS " + (item.cvss.version || ""), item.cvss.score + " " + (item.cvss.severity || "") + (item.cvss.vector ? " · " + item.cvss.vector : ""));
+    if (item.cwes && item.cwes.length) add("Weakness", item.cwes.join(", "));
+    if (item.products && item.products.length) add("Affected", item.products.slice(0, 6).map(function (p) {
+      var v = String(p[0] || ""), pr = String(p[1] || "");
+      return v && pr.toLowerCase().split(" ")[0] === v.toLowerCase().split(" ")[0] ? pr : [v, pr].filter(Boolean).join(" ");
+    }).join("; "));
+    else if (item.vendor || item.product) add("Affected", [item.vendor, item.product].filter(Boolean).join(" "));
+    if (item.first_seen || item.last_seen) add("Active", [item.first_seen, item.last_seen].filter(Boolean).join(" to "));
+    add("Published", intelDate(item.published) + (item.updated && intelDate(item.updated) !== intelDate(item.published) ? ", updated " + intelDate(item.updated) : ""));
+    if (item.author) add("Author", item.author);
+    if (facts.children.length) host.appendChild(facts);
+  }
+
+  function intelPriority(host, item) {
+    var box = el("div", "intel-priority");
+    box.appendChild(intelScoreChip(item.score));
+    var t = el("div", "intel-priority-text");
+    t.appendChild(el("p", "intel-priority-title", item.score >= 70 ? "High priority" : item.score >= 45 ? "Medium priority" : "Low priority"));
+    if (item.reasons && item.reasons.length) {
+      var ul = el("ul", "intel-reasons");
+      item.reasons.forEach(function (r) { ul.appendChild(el("li", null, r)); });
+      t.appendChild(ul);
+    } else t.appendChild(el("p", "tool-note", "Nothing marks it as urgent for your environment yet. Add your products in Settings > Threat intel feeds > My environment."));
+    box.appendChild(t);
+    host.appendChild(box);
+  }
+
+  function intelChips(host, item) {
+    if (item.actors && item.actors.length) {
+      var sa = intelSection(host, "Threat actors");
+      var al = el("div", "actor-aliases");
+      item.actors.forEach(function (a) {
+        var b = el("button", "actor-alias intel-chip", a.name + (a.matched && a.matched !== a.name ? " (" + a.matched + ")" : ""));
+        b.type = "button";
+        b.title = "Open " + a.name + " in Threat actors";
+        b.addEventListener("click", function () { av.currentId = a.id; setView("actors"); });
+        al.appendChild(b);
+      });
+      sa.appendChild(al);
+    }
+    if (item.related && item.related.length) {
+      var sr = intelSection(host, item.kind === "cve" ? "Reported in" : "CVEs it names");
+      var ul = el("div", "actor-aliases");
+      item.related.forEach(function (r) {
+        var b = el("button", "actor-alias intel-chip" + (r.kev ? " is-kev" : ""), (r.kind === "cve" ? r.id + (r.title && r.title !== r.id ? " · " + r.title : "") : r.title) + (r.kev ? " · KEV" : ""));
+        b.type = "button";
+        if (r.kind === "cve" && !r.in_feed) { b.disabled = true; b.title = "Not in the feed (older than the CVE retention, or not pulled yet)"; }
+        b.addEventListener("click", function () { if (r.kind === "news") newsOpenFromIntel(r.id); else { if (state.view !== "intel") setView("intel"); intelOpen(iv, r.id); } });
+        ul.appendChild(b);
+      });
+      sr.appendChild(ul);
+    }
+    if (item.ioc_count) {
+      var si = intelSection(host, "Indicators", plural(item.ioc_count, "IOC"));
+      si.appendChild(el("p", "tool-note", Object.keys(item.ioc_counts || {}).map(function (k) {
+        return item.ioc_counts[k] + " " + (IOC_KIND_LABELS[k] || k); }).join(" · ")));
+    }
+  }
+
+  function renderIntelItem() {
+    var body = iv.body;
+    if (!body) return;
+    body.textContent = "";
+    var it = iv.item;
+    if (!it) { intelEmpty(body, iv.res, "items"); return; }
+    var head = el("div", "camp-head");
+    var titles = el("div", "camp-titles");
+    titles.appendChild(el("p", "intel-kicker", [({ cve: "CVE", campaign: "Campaign", news: "News" })[it.kind],
+      it.kind === "cve" ? it.id : it.source_label].filter(Boolean).join(" · ")));
+    titles.appendChild(el("h2", "camp-name", it.title));
+    head.appendChild(titles);
+    body.appendChild(head);
+    intelActions(it, body, { read: true });
+    intelPriority(body, it);
+    intelFacts(body, it);
+    if (it.summary) body.appendChild(el("p", "actor-desc intel-summary", it.summary));
+    intelRules(body, it);
+    intelTechniques(body, it);
+    intelChips(body, it);
+  }
+
+  EXTRA_VIEWS.intel = {
+    key: "f",
+    main: function () { return els.intelView; },
+    show: function () { if (!iv.built) buildIntelView(); else if (iv.stale || !iv.res) intelLoad(iv, true); else { renderIntelSide(); renderIntelItem(); } },
+    onVersion: function () { if (iv.built) intelLoad(iv, true); },
+    onKey: function (e) { intelKey(iv, e); }
+  };
+
+  function intelKey(v, e) {
+    if (isTyping(e.target) || !v.res || !v.res.items.length) return;
+    if (e.key !== "j" && e.key !== "k" && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !(v.listEl && v.listEl.contains(e.target))) return;
+    e.preventDefault();
+    var ids = v.res.items.map(function (r) { return r.id; });
+    var i = ids.indexOf(v.currentId);
+    i = Math.max(0, Math.min(ids.length - 1, i + (e.key === "j" || e.key === "ArrowDown" ? 1 : -1)));
+    intelOpen(v, ids[i]);
+    var row = v.listEl.querySelector('[data-id="' + cssEscape(ids[i]) + '"]');
+    if (row) { row.scrollIntoView({ block: "nearest" }); if (v.listEl.contains(e.target)) row.focus(); }
+  }
+
+  /* -- News tab: read the articles, then hunt for what they describe -- */
+
+  function buildNewsView() {
+    var parts = toolLayout(els.newsView, { title: "News",
+      sub: "Read security news and research. Artemis finds the techniques, actors, CVEs and IOCs in each article and builds the hunt plan." });
+    nv.side = parts.side;
+    nv.body = parts.body;
+    nv.built = true;
+    if (!hasApi("intel_list")) { desktopOnly(parts.body, "The News reader"); return; }
+    nv.statusHost = el("div", "intel-status-row");
+    parts.side.appendChild(nv.statusHost);
+    parts.side.appendChild(intelSearch(nv, "Search the news", "Search the news"));
+    nv.controls = el("div", "intel-controls");
+    parts.side.appendChild(nv.controls);
+    nv.listEl = el("div", "camp-list intel-list news-list");
+    nv.listEl.setAttribute("role", "list");
+    parts.side.appendChild(nv.listEl);
+    if (hasApi("intel_info")) {
+      Promise.resolve(state.api.intel_info()).then(function (r) { if (r && !r.error) { nv.feeds = r.feeds || []; if (nv.res) renderNewsSide(); } }, function () {});
+    }
+    intelLoad(nv);
+  }
+
+  function renderNewsSide() {
+    intelStatusLine(nv.statusHost, nv.res, function () { intelRefresh(["rss"]); });
+    var c = nv.controls;
+    c.textContent = "";
+    var sel = el("select", "input intel-feed-select");
+    sel.setAttribute("aria-label", "Feed");
+    var all = el("option", null, "All feeds");
+    all.value = "";
+    sel.appendChild(all);
+    nv.feeds.filter(function (f) { return f.enabled; }).forEach(function (f) {
+      var o = el("option", null, f.name);
+      o.value = f.id;
+      o.selected = nv.filters.source === f.id;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", function () { nv.filters.source = sel.value; intelLoad(nv); });
+    c.appendChild(sel);
+    intelSeg(c, "Period", INTEL_DAYS, nv.filters.days, function (d) { nv.filters.days = d; intelLoad(nv); });
+    var tg = el("div", "intel-toggles");
+    intelToggle(tg, "Unread", nv.filters.unread, "Articles you haven't opened", function (on) { nv.filters.unread = on; intelLoad(nv); });
+    intelToggle(tg, "Huntable", !!nv.filters.huntable, "Only articles Artemis can build a hunt plan for", function (on) { nv.filters.huntable = on; renderNewsRows(); });
+    c.appendChild(tg);
+    renderNewsRows();
+  }
+
+  function newsHuntable(r) { return r.techniques > 0 || r.ioc_count > 0 || (r.cves && r.cves.length > 0); }
+
+  function renderNewsRows() {
+    var host = nv.listEl;
+    if (!host) return;
+    host.textContent = "";
+    var res = nv.res;
+    if (!res) return;
+    var rows = res.items.filter(function (r) { return !nv.filters.huntable || newsHuntable(r); });
+    if (!rows.length) { host.appendChild(el("p", "tool-note", res.empty ? "Nothing pulled yet: refresh above." : "No article matches.")); return; }
+    rows.forEach(function (r) {
+      var b = el("button", "camp-item intel-item news-item" + (r.id === nv.currentId ? " is-selected" : "") + (r.read ? "" : " is-unread"));
+      b.type = "button";
+      b.dataset.id = r.id;
+      b.setAttribute("role", "listitem");
+      b.appendChild(el("span", "camp-item-name news-item-title", r.title));
+      b.appendChild(el("span", "camp-item-meta", [r.source_label, intelDate(r.date), r.new ? "new" : ""].filter(Boolean).join(" · ")));
+      var bd = el("span", "intel-badges");
+      if (newsHuntable(r)) { var hp = el("span", "intel-badge is-plan", "Hunt plan"); hp.title = "Artemis can build a hunt plan for this article"; bd.appendChild(hp); }
+      if (r.cves && r.cves.length) bd.appendChild(el("span", "intel-badge", r.cves.length === 1 ? r.cves[0] : plural(r.cves.length, "CVE")));
+      if (r.actors && r.actors.length) bd.appendChild(el("span", "intel-badge is-actor", r.actors.join(", ")));
+      if (r.ioc_count) bd.appendChild(el("span", "intel-badge is-ioc", r.ioc_count + " IOCs"));
+      b.appendChild(bd);
+      b.addEventListener("click", function () { intelOpen(nv, r.id); });
+      host.appendChild(b);
+    });
+    if (res.total > res.items.length) host.appendChild(button("button-ghost", "plus", "Show more of " + res.total, function () { nv.limit += 200; intelLoad(nv, true); }));
+  }
+
+  function newsOpenFromIntel(id) {
+    setView("news");
+    nv.filters.days = 0;
+    nv.filters.source = "";
+    nv.currentId = id;
+    if (nv.built) intelLoad(nv, true);
+  }
+
+  function intelOpenFromNews(id) {
+    iv.filters.kind = "all";
+    iv.filters.days = 0;
+    iv.currentId = id;
+    setView("intel");
+    if (iv.built) intelLoad(iv, true);
+  }
+
+  function renderArticle(host, art) {
+    var wrap = el("article", "news-article");
+    (art.blocks || []).forEach(function (b) {
+      var tag = b.t === "h" ? "h3" : b.t === "li" ? "p" : b.t === "pre" ? "pre" : b.t === "quote" ? "blockquote" : "p";
+      var n = el(tag, "news-" + (b.t || "p"), b.text);
+      wrap.appendChild(n);
+    });
+    host.appendChild(wrap);
+  }
+
+  function renderNewsItem() {
+    var body = nv.body;
+    if (!body) return;
+    body.textContent = "";
+    var it = nv.item;
+    if (!it) { intelEmpty(body, nv.res, "articles"); return; }
+    var read = el("div", "news-reader");
+    read.appendChild(el("p", "intel-kicker", [it.source_label, intelDate(it.published), it.author].filter(Boolean).join(" · ")));
+    read.appendChild(el("h2", "news-title", it.title));
+    if (it.url) {
+      var srcLine = el("p", "news-source");
+      srcLine.appendChild(el("span", null, "Source: "));
+      var sl = el("button", "link-button", it.url);
+      sl.type = "button";
+      sl.title = "View the original article in your browser";
+      sl.addEventListener("click", function () { apiCall(function () { return state.api.intel_open_link(it.id, it.url); }, function () {}, "Couldn't open the source"); });
+      srcLine.appendChild(sl);
+      read.appendChild(srcLine);
+    }
+    intelActions(it, read, { intel: true });
+    var found = el("div", "news-found");
+    found.appendChild(el("p", "news-found-title", "Found in this article"));
+    var chips = el("div", "actor-aliases");
+    (it.techniques || []).slice(0, 14).forEach(function (t) {
+      var b = el("button", "actor-alias intel-chip", t.id + " " + t.name);
+      b.type = "button";
+      b.title = t.how_label + ": " + t.why;
+      b.addEventListener("click", function () { setView("techniques"); selectTechnique(t.via && t.via.length && !t.queries ? t.via[0] : t.id, true); });
+      chips.appendChild(b);
+    });
+    (it.actors || []).forEach(function (a) { chips.appendChild(el("span", "actor-alias is-tool", a.name)); });
+    (it.related || []).forEach(function (r) { chips.appendChild(el("span", "actor-alias" + (r.kev ? " is-kev" : ""), r.id + (r.kev ? " · KEV" : ""))); });
+    if (it.ioc_count) chips.appendChild(el("span", "actor-alias", plural(it.ioc_count, "IOC")));
+    if (!chips.children.length) found.appendChild(el("p", "tool-note", "Nothing to hunt for was found in the text yet" +
+      (it.article && !it.article.fetched && it.url ? ". The feed may carry only a summary: fetch the full article." : ".")));
+    else found.appendChild(chips);
+    if (it.reasons && it.reasons.length) found.appendChild(el("p", "tool-note", "Why it matters: " + it.reasons.join("; ")));
+    read.appendChild(found);
+    var art = it.article;
+    var short = !art || !(art.blocks || []).length || (art.blocks || []).reduce(function (n, b) { return n + b.text.length; }, 0) < 1500;
+    if (it.url && hasApi("intel_article") && (!art || !art.fetched)) {
+      var fetchRow = el("div", "tool-actions news-fetch");
+      var fb = button(short ? "" : "button-ghost", "download", "Fetch the full article", function () {
+        fb.disabled = true;
+        setButtonContent(fb, "download", "Fetching…");
+        Promise.resolve(state.api.intel_article(it.id, true)).then(function (res) {
+          if (!res || res.error) { showToast("Couldn't fetch the article: " + ((res && res.error) || "no answer"), true); fb.disabled = false; setButtonContent(fb, "download", "Fetch the full article"); return; }
+          intelOpen(nv, it.id);
+        });
+      });
+      fetchRow.appendChild(fb);
+      fetchRow.appendChild(el("span", "tool-note", short ? "The feed carries only a summary." : "Reads the page from " + (it.url.split("/")[2] || "the site") + "."));
+      read.appendChild(fetchRow);
+    }
+    if (art && art.blocks && art.blocks.length) renderArticle(read, art);
+    else if (it.summary) renderArticle(read, { blocks: [{ t: "p", text: it.summary }] });
+    if (art && art.links && art.links.length && hasApi("intel_open_link")) {
+      var refs = el("details", "news-links");
+      refs.appendChild(el("summary", null, plural(art.links.length, "link") + " in the article"));
+      var ul = el("ul");
+      art.links.slice(0, 80).forEach(function (u) {
+        var li = el("li");
+        var a = el("button", "link-button", u);
+        a.type = "button";
+        a.addEventListener("click", function () { apiCall(function () { return state.api.intel_open_link(it.id, u); }, function () {}, "Couldn't open the link"); });
+        li.appendChild(a);
+        ul.appendChild(li);
+      });
+      refs.appendChild(ul);
+      read.appendChild(refs);
+    }
+    body.appendChild(read);
+  }
+
+  EXTRA_VIEWS.news = {
+    key: "n",
+    main: function () { return els.newsView; },
+    show: function () { if (!nv.built) buildNewsView(); else if (nv.stale || !nv.res) intelLoad(nv, true); else { renderNewsSide(); renderNewsItem(); } },
+    onVersion: function () { if (nv.built && nv.item) intelOpen(nv, nv.currentId, true); },
+    onKey: function (e) { intelKey(nv, e); }
+  };
+
+  /* -- Settings > Threat intel feeds: sources, keys, news feeds, My environment -- */
+
+  var sw = null;
+
+  function openIntelWin(mode, returnFocus) {
+    if (!hasApi("intel_info")) return;
+    closePopover(false);
+    sw = { mode: mode || "sources", info: null, keys: {}, newFeed: { name: "", url: "" }, busy: false,
+           returnFocus: returnFocus || document.activeElement };
+    if (!els.intelWin._wired) {
+      els.intelWin._wired = true;
+      els.intelWin.addEventListener("cancel", function (e) { e.preventDefault(); if (sw && !sw.busy) closeIntelWin(); });
+      els.intelWin.addEventListener("keydown", function (e) { if (e.key !== "Escape") trapTab(els.intelWin, e); });
+    }
+    showDialog(els.intelWin);
+    renderIntelWin();
+    intelWinLoad();
+  }
+
+  function intelWinLoad() {
+    Promise.resolve(state.api.intel_info()).then(function (res) {
+      if (!sw) return;
+      if (!res || res.error) { showToast("Couldn't read the intel settings: " + ((res && res.error) || "no answer"), true); return; }
+      sw.info = res;
+      if (!sw.products) sw.products = (res.config.products || []).join("\n");
+      if (!sw.actors) sw.actors = (res.config.watch_actors || []).join("\n");
+      renderIntelWin();
+    });
+  }
+
+  function closeIntelWin() {
+    if (!sw) return;
+    var ret = sw.returnFocus;
+    sw = null;
+    hideDialog(els.intelWin);
+    els.intelWin.textContent = "";
+    if (ret && ret.focus && document.contains(ret)) ret.focus({ preventScroll: true });
+  }
+
+  function intelSave(changes, done) {
+    apiCall(function () { return state.api.intel_settings(changes); }, function (res) {
+      if (sw) { sw.info = res; renderIntelWin(); }
+      if (done) done(res);
+      intelRefreshViews();
+    }, "Couldn't save");
+  }
+
+  var INTEL_KEY_FIELDS = {
+    nvd: [["nvd", "NVD API key", "Optional. Free from nvd.nist.gov; raises the limit from 5 to 50 requests per 30 seconds."]],
+    otx: [["otx", "OTX API key", "From otx.alienvault.com > Settings."]],
+    misp: [["misp_url", "MISP address", "https://misp.example.org"], ["misp", "MISP API key", "Your MISP automation key."]],
+    gib: [["gib_user", "Group-IB user name (e-mail)", ""], ["gib", "Group-IB API key", "Profile > Security and Access > Personal token."]]
+  };
+
+  function renderIntelWin() {
+    var d = els.intelWin;
+    if (!sw) return;
+    d.textContent = "";
+    d.appendChild(modalHead("intel-win-title", "Threat intel feeds", sw.mode === "env" ? "My environment" : "Sources, news feeds and API keys",
+      function () { if (!sw.busy) closeIntelWin(); }));
+    var body = el("div", "modal-body intel-win-body");
+    d.appendChild(body);
+    var inf = sw.info;
+    if (!inf) { body.appendChild(el("p", "tool-note", "Reading the settings…")); return; }
+    if (sw.mode === "env") { renderIntelEnv(body, inf); return; }
+    var job = inf.job || {};
+    var top = el("div", "tool-actions");
+    var rb = button("button-primary", "retry", job.running ? "Refreshing" + (job.label ? ": " + job.label : "") + "…" : "Refresh now", function () { intelRefresh(); setTimeout(intelWinLoad, 400); });
+    rb.disabled = !!job.running;
+    top.appendChild(rb);
+    top.appendChild(el("span", "tool-note", "Last refresh " + intelAgo(inf.last_refresh) + ". Keys are kept for this session only, or read from environment variables; they are never saved."));
+    body.appendChild(top);
+    var list = el("div", "intel-sources");
+    inf.sources.forEach(function (s) {
+      var row = el("div", "intel-source" + (s.enabled ? " is-on" : ""));
+      var lab = el("label", "intel-source-head");
+      var cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = s.enabled;
+      cb.addEventListener("change", function () { var ch = {}; ch[s.id] = cb.checked; intelSave({ sources: ch }); });
+      lab.appendChild(cb);
+      lab.appendChild(el("span", "intel-source-name", s.label));
+      if (s.key) lab.appendChild(el("span", "intel-badge" + (s.key === "required" ? " is-kev" : ""), s.key === "required" ? "API key" : "key optional"));
+      row.appendChild(lab);
+      row.appendChild(el("p", "field-hint", s.about));
+      if (s.fetched) row.appendChild(el("p", "tool-note" + (s.ok === false ? " is-warning" : ""), s.ok === false ? "Failed " + intelAgo(s.fetched) + ": " + s.error
+        : "Pulled " + intelAgo(s.fetched) + (s.added ? ": " + s.added + " new" : "")));
+      (INTEL_KEY_FIELDS[s.id] || []).forEach(function (f) {
+        var inp = el("input", "input intel-key");
+        var secret = f[0] !== "misp_url" && f[0] !== "gib_user";
+        inp.type = secret ? "password" : "text";
+        inp.autocomplete = "off";
+        inp.spellcheck = false;
+        var src = inf.keys[f[0]];
+        inp.placeholder = src === "environment" ? "Set by " + inf.env[f[0]] : src === "session" ? "Set for this session (type to replace)" : (f[0] === "misp_url" ? (inf.config.misp_url || f[2]) : "");
+        if (f[0] === "misp_url" && !src && inf.config.misp_url) inp.value = inf.config.misp_url;
+        inp.addEventListener("input", function () { sw.keys[f[0]] = inp.value; });
+        row.appendChild(field(f[1], inp, f[0] === "misp_url" ? "" : f[2] + (src ? "" : " Or set " + inf.env[f[0]] + ".")));
+      });
+      if (INTEL_KEY_FIELDS[s.id]) {
+        var kr = el("div", "tool-actions");
+        kr.appendChild(button("", "check", "Use for this session", function () {
+          var keys = {};
+          INTEL_KEY_FIELDS[s.id].forEach(function (f) { if (sw.keys[f[0]] !== undefined) keys[f[0]] = sw.keys[f[0]]; });
+          if (keys.misp_url) intelSave({ misp_url: keys.misp_url });
+          apiCall(function () { return state.api.intel_set_keys(keys); }, function (res) {
+            sw.info = res; sw.keys = {}; renderIntelWin(); showToast("Kept for this session");
+          }, "Couldn't keep the key");
+        }));
+        if (INTEL_KEY_FIELDS[s.id].some(function (f) { return inf.keys[f[0]] === "session"; })) {
+          kr.appendChild(button("button-ghost", "close", "Forget", function () {
+            var keys = {};
+            INTEL_KEY_FIELDS[s.id].forEach(function (f) { keys[f[0]] = ""; });
+            apiCall(function () { return state.api.intel_set_keys(keys); }, function (res) { sw.info = res; renderIntelWin(); }, "Couldn't forget the key");
+          }));
+        }
+        row.appendChild(kr);
+      }
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+
+    var fs = el("section", "intel-feeds");
+    fs.appendChild(el("h3", "hyp-h", "News feeds (RSS and Atom)"));
+    fs.appendChild(el("p", "field-hint", "Shown in the News tab and ranked in the Intel feed. Turn a feed off or add your own: a CERT, a vendor blog, your ISAC."));
+    var fl = el("div", "intel-feed-list");
+    inf.feeds.forEach(function (f, i) {
+      var row = el("div", "intel-feed");
+      var cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = f.enabled;
+      cb.setAttribute("aria-label", "Use " + f.name);
+      cb.addEventListener("change", function () {
+        var feeds = inf.feeds.map(function (x) { return { id: x.id, name: x.name, url: x.url, enabled: x.id === f.id ? cb.checked : x.enabled }; });
+        intelSave({ rss: feeds });
+      });
+      row.appendChild(cb);
+      var t = el("div", "intel-feed-text");
+      t.appendChild(el("span", "intel-source-name", f.name));
+      t.appendChild(el("span", "camp-item-meta", f.url));
+      if (f.fetched) t.appendChild(el("span", "camp-item-meta" + (f.ok === false ? " is-warning" : ""), f.ok === false ? "Failed: " + f.error : "Pulled " + intelAgo(f.fetched)));
+      row.appendChild(t);
+      if (!f.builtin) {
+        row.appendChild(iconButton("trash", "Remove " + f.name, function () {
+          intelSave({ rss: inf.feeds.filter(function (x) { return x.id !== f.id; }).map(function (x) { return { id: x.id, name: x.name, url: x.url, enabled: x.enabled }; }) });
+        }));
+      }
+      fl.appendChild(row);
+    });
+    fs.appendChild(fl);
+    var add = el("div", "intel-feed-add");
+    var nn = el("input", "input");
+    nn.placeholder = "Name";
+    nn.value = sw.newFeed.name;
+    nn.addEventListener("input", function () { sw.newFeed.name = nn.value; });
+    var nu = el("input", "input");
+    nu.placeholder = "https://example.org/feed.xml";
+    nu.value = sw.newFeed.url;
+    nu.addEventListener("input", function () { sw.newFeed.url = nu.value; });
+    nn.setAttribute("aria-label", "Feed name");
+    nu.setAttribute("aria-label", "Feed address");
+    add.appendChild(nn);
+    add.appendChild(nu);
+    add.appendChild(button("", "plus", "Add feed", function () {
+      var feeds = inf.feeds.map(function (x) { return { id: x.id, name: x.name, url: x.url, enabled: x.enabled }; });
+      feeds.push({ name: sw.newFeed.name, url: sw.newFeed.url.trim(), enabled: true });
+      intelSave({ rss: feeds }, function () { if (sw) { sw.newFeed = { name: "", url: "" }; renderIntelWin(); } });
+    }));
+    fs.appendChild(add);
+    body.appendChild(fs);
+
+    var ks = el("section", "intel-feeds");
+    ks.appendChild(el("h3", "hyp-h", "Updates and storage"));
+    var auto = el("label", "check-row");
+    var ac = el("input");
+    ac.type = "checkbox";
+    ac.checked = inf.config.refresh_on_start;
+    ac.addEventListener("change", function () { intelSave({ refresh_on_start: ac.checked }); });
+    auto.appendChild(ac);
+    auto.appendChild(el("span", null, "Refresh when Artemis starts, if the last refresh is more than 20 hours old"));
+    ks.appendChild(auto);
+    var grid = el("div", "intel-retention");
+    [["cve", "Keep CVEs (days)"], ["news", "Keep news (days)"], ["campaign", "Keep campaigns (days)"]].forEach(function (r) {
+      var n = el("input", "input");
+      n.type = "number";
+      n.min = 1;
+      n.max = 3650;
+      n.value = inf.config.retention[r[0]];
+      n.addEventListener("change", function () { var ch = {}; ch[r[0]] = parseInt(n.value, 10) || 1; intelSave({ retention: ch }); });
+      grid.appendChild(field(r[1], n));
+    });
+    var fd = el("input", "input");
+    fd.type = "number";
+    fd.min = 1;
+    fd.max = 30;
+    fd.value = inf.config.first_days;
+    fd.addEventListener("change", function () { intelSave({ first_days: parseInt(fd.value, 10) || 3 }); });
+    grid.appendChild(field("First refresh looks back (days)", fd));
+    ks.appendChild(grid);
+    ks.appendChild(el("p", "field-hint", "For a daily refresh without opening Artemis, schedule: python -m artemis --intel-refresh (Task Scheduler or cron). " +
+      "Everything is kept in the data folder under intel/."));
+    body.appendChild(ks);
+  }
+
+  function renderIntelEnv(body, inf) {
+    body.appendChild(el("p", "field-hint", "Artemis ranks CVEs and news that name your products and the threat actors you watch first, and the Relevant to me filter shows them."));
+    var pt = el("textarea", "input intel-env");
+    pt.rows = 9;
+    pt.spellcheck = false;
+    pt.placeholder = "One product per line, vendor first, e.g.\nMicrosoft Exchange Server\nFortinet FortiOS\nPalo Alto Networks PAN-OS\nCitrix NetScaler";
+    pt.value = sw.products || "";
+    pt.addEventListener("input", function () { sw.products = pt.value; });
+    body.appendChild(field("Products you run", pt, "A line matches when all its words appear in a CVE's vendor and product (CISA KEV, CVE List, NVD CPE) or in a news title."));
+    if (hasApi("intel_products_csv")) {
+      body.appendChild(button("button-ghost", "upload", "Add products from an asset inventory CSV…", function () {
+        apiCall(function () { return state.api.intel_products_csv(); }, function (res) {
+          var have = (sw.products || "").split(/\n/).map(function (x) { return x.trim().toLowerCase(); });
+          var add = res.products.filter(function (p) { return have.indexOf(p.toLowerCase()) < 0; });
+          sw.products = ((sw.products || "").trim() + "\n" + add.join("\n")).trim();
+          renderIntelWin();
+          showToast(plural(add.length, "product") + " added; save to keep them");
+        }, "Couldn't read the CSV");
+      }));
+    }
+    var at = el("textarea", "input intel-env");
+    at.rows = 5;
+    at.spellcheck = false;
+    at.placeholder = "One threat actor per line, e.g.\nAPT28\nLazarus Group\nScattered Spider";
+    at.value = sw.actors || "";
+    at.addEventListener("input", function () { sw.actors = at.value; });
+    body.appendChild(field("Threat actors to watch", at, "Names or aliases, as in the Threat actors tab."));
+    var row = el("div", "tool-actions");
+    row.appendChild(button("button-primary", "check", "Save", function () {
+      intelSave({ products: sw.products || "", watch_actors: sw.actors || "" }, function (res) {
+        showToast("Saved: " + plural((res.config.products || []).length, "product") + " and " + plural((res.config.watch_actors || []).length, "actor"));
+        closeIntelWin();
+      });
+    }));
+    row.appendChild(button("button-ghost", "close", "Cancel", closeIntelWin));
+    body.appendChild(row);
+  }
+
+  function intelImportFiles() {
+    apiCall(function () { return state.api.intel_import_files(); }, function (res) {
+      var ok = res.files.filter(function (f) { return !f.error; });
+      var bad = res.files.filter(function (f) { return f.error; });
+      showToast((ok.length ? "Imported " + ok.map(function (f) { return f.name + (f.added ? " (" + f.added + " items)" : ""); }).join(", ") : "Nothing imported") +
+        (bad.length ? ". Not read: " + bad.map(function (f) { return f.name + ": " + f.error; }).join("; ") : ""), bad.length > 0 && !ok.length);
+      intelRefreshViews();
+    }, "Import failed");
+  }
+
+  function intelDigest(fmt) {
+    var f = state.view === "intel" ? iv.filters : {};
+    apiCall(function () { return state.api.intel_digest(state.versionId, fmt, f, 40); }, function (res) {
+      if (res.path) showToast("Saved " + res.path);
+    }, "Couldn't save the digest");
+  }
+
+  function intelSettingsItems(item) {
+    var out = [];
+    if (!hasApi("intel_info")) return out;
+    out.push(item("retry", "Refresh the intel feeds now", "Pull new CVEs, CISA KEV, EPSS, ATT&CK campaigns and news from every source that is on",
+      function () { closePopover(true); intelRefresh(); }));
+    out.push(item("target", "Choose sources, news feeds and API keys\u2026", "Turn sources on or off, add RSS feeds, enter NVD, OTX, MISP or Group-IB keys for this session",
+      function () { closePopover(false); openIntelWin("sources", els.settingsButton); }));
+    out.push(item("filter", "My environment: products and actors to watch\u2026", "Rank CVEs for the products you run and news about the actors you track first",
+      function () { closePopover(false); openIntelWin("env", els.settingsButton); }));
+    out.push(item("upload", "Import saved feed files (offline)\u2026", "KEV, EPSS, CVE, NVD, ATT&CK, RSS, OTX or MISP files, or an intel pack from another Artemis",
+      function () { closePopover(true); intelImportFiles(); }));
+    out.push(item("download", "Export the feed for an offline Artemis", "One .artemis-intel.gz file with every CVE, campaign and article (no keys)",
+      function () { closePopover(true); apiCall(function () { return state.api.intel_pack_export(); }, function (res) { showToast("Saved " + res.path); }, "Export failed"); }));
+    out.push(item("file", "Save the intel digest as PDF", "The 40 highest-priority items with why each matters",
+      function () { closePopover(true); intelDigest("pdf"); }));
+    out.push(item("file", "Save the intel digest as Markdown", "The same digest as a .md file to paste into a ticket or a chat",
+      function () { closePopover(true); intelDigest("md"); }));
+    return out;
+  }
+
   /* ---------- Settings (gear) menu ---------- */
 
   // The gear menu: related features grouped under one heading each, opened as a sub-menu. Every title says
@@ -12130,6 +13100,11 @@
     if (rules.length) {
       groups.push({ key: "rules", icon: "scan", title: "Sigma and YARA rules",
                     sub: "Test Sigma rules and keep Sigma and YARA rules up to date", items: rules });
+    }
+    var intel = intelSettingsItems(item);
+    if (intel.length) {
+      groups.push({ key: "intel", icon: "target", title: "Threat intel feeds",
+                    sub: "Daily CVEs, exploited vulnerabilities, campaigns and news: sources, keys, My environment", items: intel });
     }
     return groups;
   }
@@ -12308,7 +13283,7 @@
     var effective = (window.innerWidth || root.clientWidth || 0) / (state.zoom || 1);
     root.classList.toggle("narrow", effective < NARROW_BELOW);
     root.classList.toggle("stack", effective < STACK_BELOW);
-    root.classList.toggle("tabs-compact", effective < 1760);   // eleven view tabs: tighter below this width
+    root.classList.toggle("tabs-compact", effective < 1900);   // thirteen view tabs: tighter below this width
     fitTopbar();
     positionViewIntro();
     if (state.drawerOpen && !drawerMode() && els.drawerButton) setDrawer(false);
@@ -12604,6 +13579,9 @@
     els.iocsView = document.getElementById("iocs-view");
     els.convertView = document.getElementById("convert-view");
     els.vendorView = document.getElementById("vendor-view");
+    els.intelView = document.getElementById("intel-view");
+    els.newsView = document.getElementById("news-view");
+    els.intelWin = document.getElementById("intel-window");
     els.campaignsView = document.getElementById("campaigns-view");
     els.plansView = document.getElementById("plans-view");
     els.coverageView = document.getElementById("coverage-view");
@@ -12801,6 +13779,7 @@
     if (!(state.popover && state.popover.menu === els.settingsMenu)) renderSettingsMenu();
     setPayload(payload || null);
     resumeImport();
+    intelAutoStart();
   }
 
   window.Artemis = { init: init, renderTime: function () { return state.lastRenderMs; } };

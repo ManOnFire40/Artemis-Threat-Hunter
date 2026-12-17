@@ -94,6 +94,16 @@ def load_imported(base: Path | None) -> list[dict]:
 
 def all_profiles(content_dir: Path, base: Path | None, catalog_groups: list | None = None) -> list[dict]:
     built, _, _ = load_builtin(content_dir)
+    # The Intel feed's ATT&CK refresh (<data>/intel/attack_groups.json) brings each group's latest techniques.
+    from artemis.intel_store import attack_groups
+    fresh = [g for g in (attack_groups(base).get("groups") or []) if isinstance(g, dict) and g.get("id")]
+    if fresh:
+        by_id = {g["id"]: g for g in fresh}
+        for p in built:
+            g = by_id.get(p["id"])
+            if g:
+                p["techniques"] = sorted(set(p["techniques"]) | set(_techs(g.get("techniques"))))
+        catalog_groups = fresh
     names = {p["name"].lower() for p in built} | {a.lower() for p in built for a in p["aliases"]}
     extra = []
     for g in catalog_groups or []:

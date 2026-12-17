@@ -1,0 +1,48 @@
+{
+ "results": [
+  {
+   "id": "6578a1b2c3d4e5f6a7b8c9d0",
+   "name": "Sample pulse: loader campaign using DLL side-loading",
+   "description": "Sample OTX pulse for the Artemis tests.",
+   "created": "2026-12-16T08:00:00.000",
+   "modified": "2026-12-16T09:00:00.000",
+   "tags": [
+    "loader"
+   ],
+   "adversary": "Lazarus Group",
+   "malware_families": [
+    {
+     "display_name": "SampleLoader"
+    }
+   ],
+   "attack_ids": [
+    {
+     "id": "T1574.002",
+     "name": "DLL Side-Loading"
+    },
+    {
+     "id": "T1105",
+     "name": "Ingress Tool Transfer"
+    }
+   ],
+   "references": [
+    "https://research.example.org/2026/12/sample-intrusion-chain/"
+   ],
+   "indicators": [
+    {
+     "indicator": "44d88612fea8a8f36de82e1278abb02f",
+     "type": "FileHash-MD5"
+    },
+    {
+     "indicator": "update-check.example.com",
+     "type": "domain"
+    },
+    {
+     "indicator": "CVE-2024-3400",
+     "type": "CVE"
+    }
+   ]
+  }
+ ],
+ "next": null
+}

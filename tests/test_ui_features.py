@@ -279,7 +279,8 @@ def test_settings_menu_groups_related_features(tmp_path):
         groups = pg.locator("#settings-menu .popover-item.has-sub")
         assert groups.all_inner_texts()[0].startswith("Import, export and share hunts")
         assert [t.split("\n")[0] for t in groups.all_inner_texts()] == [
-            "Import, export and share hunts", "SIEM and EDR connections", "Sigma and YARA rules", "Appearance"]
+            "Import, export and share hunts", "SIEM and EDR connections", "Sigma and YARA rules", "Threat intel feeds",
+            "Appearance"]
         pg.keyboard.press("ArrowDown")  # focus moves within the menu; ArrowRight opens a group, ArrowLeft goes back
         pg.get_by_role("menuitem", name="SIEM and EDR connections").focus()
         pg.keyboard.press("ArrowRight")
@@ -360,7 +361,7 @@ def test_each_tab_has_a_usage_line_under_it(tmp_path):
             line = pg.locator("#view-intro .view-intro-text").bounding_box()
             assert abs(line["x"] + line["width"] / 2 - 700) <= 2
             seen[name] = desc
-        assert len(seen) == 11 and len(set(seen.values())) == 11
+        assert len(seen) == 13 and len(set(seen.values())) == 13
         assert not errors
 
 
@@ -385,11 +386,12 @@ def test_header_fits_small_windows(tmp_path, width):
 
 
 def test_header_stays_on_one_row_when_it_fits(tmp_path):
-    with open_app(sync_api, tmp_path, viewport=(1600, 900)) as (pg, api, data, errors):
+    # thirteen tabs fit on one row from about 1700 px; narrower windows put them on a second row
+    with open_app(sync_api, tmp_path, viewport=(1760, 900)) as (pg, api, data, errors):
         assert not pg.evaluate("document.documentElement.classList.contains('tabs-row')")
         pg.set_viewport_size({"width": 1000, "height": 760})
         pg.wait_for_function("document.documentElement.classList.contains('tabs-row')")
-        pg.set_viewport_size({"width": 1600, "height": 900})
+        pg.set_viewport_size({"width": 1760, "height": 900})
         pg.wait_for_function("!document.documentElement.classList.contains('tabs-row')")
 
 

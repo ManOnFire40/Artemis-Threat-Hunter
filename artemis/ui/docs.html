@@ -13,7 +13,7 @@
       queries for the selected technique on the selected platform.</figcaption></figure>
   <h3 id="doc-layout">The window at a glance</h3>
   <ul>
-    <li><b>Header:</b> the <b>Techniques | Rules | Coverage | Campaigns | Threat actors | Hunt plan | Cases | IOCs | Docs</b> switch, the <b>Platform</b> menu, the platform's status
+    <li><b>Header:</b> the <b>Techniques | Rules | Coverage | Campaigns | Threat actors | Hunt plan | Cases | IOCs | Convert | Rule library | Intel | News | Docs</b> switch, the <b>Platform</b> menu, the platform's status
       (<span class="doc-pill doc-verified">verified</span>, <span class="doc-pill doc-docs">docs-only</span> or
       <span class="doc-pill doc-env">your SIEM</span>), the <b>Settings</b> (gear) menu and <b>About</b>.</li>
     <li><b>Small windows:</b> when the header no longer fits on one line, the tabs move to a second row across the
@@ -31,6 +31,8 @@
         <li><b>IOCs</b>: paste hashes, IPs, domains or URLs and get hunt queries for them on your platform.</li>
         <li><b>Convert</b>: paste a query for one platform and get it for every other platform.</li>
         <li><b>Rule library</b>: your saved queries for each platform next to the built-in ones.</li>
+        <li><b>Intel</b>: new CVEs, exploited vulnerabilities, campaigns and news, ranked for your environment, each one a hunt plan away.</li>
+        <li><b>News</b>: read security news and research, then build the hunt plan for what an article describes.</li>
         <li><b>Docs</b>: how every feature works, with screenshots and keyboard shortcuts.</li>
       </ul></li>
     <li><b>Technique list:</b> grouped by tactic, with a search box (<kbd>/</kbd>), filter chips and a count of
@@ -350,6 +352,106 @@
     <li>Saved actors appear in the list with a <b>Group-IB</b> tag (filter with the chips above the list) and get the
       same profile, hunt plan and campaign actions. An actor that is also built in is kept next to it, so both sets
       of TTPs stay visible. They are kept in the data folder (<code>threat-actors</code>).</li>
+  </ul>
+</section>
+
+<section id="doc-intel">
+  <h2>Intel feed: new CVEs, campaigns and news</h2>
+  <figure><img src="docs/intel-feed.jpg" alt="The Intel tab with the ranked feed on the left and a CISA KEV vulnerability open on the right">
+    <figcaption>The <b>Intel</b> tab: new CVEs, campaigns and news ranked by priority. The open CVE is in CISA KEV,
+      with the techniques an attacker would use after the exploit and how many can be hunted on this platform.</figcaption></figure>
+  <ul>
+    <li>Open the <b>Intel</b> tab (<kbd>g</kbd> <kbd>f</kbd>). Artemis keeps itself up to date every day from these
+      sources, each one on or off in <b>Settings › Threat intel feeds</b>:
+      <ul>
+        <li><b>CISA KEV</b>: vulnerabilities exploited in the wild, with CISA's due date and a ransomware flag.</li>
+        <li><b>FIRST EPSS</b>: the chance each CVE is exploited in the next 30 days.</li>
+        <li><b>CVE List</b>: every new CVE, from the CVE Program's daily release on GitHub. <b>NVD</b> adds CVSS
+          scores; it works without a key, and a free NVD API key raises its rate limit.</li>
+        <li><b>MITRE ATT&amp;CK</b>: campaigns, and the latest techniques of each threat group (the
+          <a href="#doc-actors">Threat actors</a> tab uses them too).</li>
+        <li><b>News feeds (RSS)</b>: advisories and research from CERTs and vendor threat intel teams. Add any RSS
+          or Atom feed of your own.</li>
+        <li><b>AlienVault OTX</b>, <b>MISP</b> and <b>Group-IB TI</b>: campaigns with ATT&amp;CK ids and IOCs, when
+          you enter a key.</li>
+      </ul></li>
+    <li><b>Refresh now</b> pulls from every source that is on. Artemis also refreshes on start when the last
+      refresh is more than 20 hours old. To refresh without opening the window, schedule
+      <code>py -m artemis --intel-refresh</code> once a day (Task Scheduler or cron).</li>
+    <li>Filter by <b>Kind</b> (CVEs, Campaigns, News), <b>Period</b>, <b>Relevant to me</b>, <b>Exploited (KEV)</b>
+      and <b>Unread</b>, or search by CVE, product, actor or words. Sort by <b>Priority</b> or <b>Newest</b>.</li>
+    <li><b>Priority</b> (0–100) says why each item matters: in CISA KEV, EPSS, CVSS, a product from
+      <b>My environment</b>, an actor you watch, a Sigma rule for the CVE, and how many of its techniques you can
+      hunt on the current platform.</li>
+    <li><b>My environment</b> (<b>Settings › Threat intel feeds</b>): list the products you run (or import a CSV)
+      and the actors you watch. Items that match are marked relevant and ranked first.</li>
+    <li>Every item lists its <b>Techniques</b> and how each was found: <i>named in the text</i>, <i>listed by
+      the source</i>, a <i>keyword in the text</i>, from a named <i>threat actor</i>, <i>inferred from the
+      weakness and product</i> of a CVE (its CWE and the kind of product), and the <i>usual next step after
+      this exploit</i>. Click one to open its queries in the Techniques tab.</li>
+    <li><b>Sigma rules for this CVE</b>: Sigma rules tagged with the CVE are shown with their converted query.
+      <b>Add SigmaHQ emerging-threat rules…</b> adds SigmaHQ's exploit rules as a Sigma repository.</li>
+  </ul>
+  <h3 id="doc-intel-plan">From an item to a hunt plan</h3>
+  <figure><img src="docs/intel-plan.jpg" alt="A hunt plan built from a CISA KEV vulnerability in the Intel tab">
+    <figcaption><b>Build hunt plan</b> on a CVE: the hypothesis, the time window from when it was published, where
+      to look for the product, the data you need and the queries in order.</figcaption></figure>
+  <ul>
+    <li><b>Build hunt plan</b> is on every item, CVE, campaign or news article, that has something to hunt. It
+      opens the <a href="#doc-plans">Hunt plan</a> tab with a hypothesis written for the item, the time window
+      since it was published, IOC sweeps first when the item has indicators, Sigma rules for the CVE, then the
+      queries for each technique in kill-chain order. Every query keeps <b>Copy</b>.</li>
+    <li>When an item has nothing to hunt (no technique, CVE or IOC was found), the button is greyed out and the
+      reason is shown under it.</li>
+    <li><b>Track as campaign</b>, <b>Save to case</b> and <b>Hunt the IOCs</b> take the item to the
+      <a href="#doc-campaigns">Campaigns</a>, <a href="#doc-cases">Cases</a> and <a href="#doc-iocs">IOCs</a> tabs.
+      <b>View source</b> opens the original advisory, CVE record or article in your browser.</li>
+  </ul>
+</section>
+
+<section id="doc-news">
+  <h2>News: read security news and research</h2>
+  <figure><img src="docs/news.jpg" alt="The News tab reading an article, with Build hunt plan, View source and what was found in the article">
+    <figcaption>The <b>News</b> tab: the article in a reader, its source link, <b>Build hunt plan</b>,
+      <b>View source</b>, and the techniques, actors, CVEs and IOCs found in it.</figcaption></figure>
+  <ul>
+    <li>Open the <b>News</b> tab (<kbd>g</kbd> <kbd>n</kbd>) to read the articles from the news feeds inside
+      Artemis. Pick one feed or all of them, a period, <b>Unread</b>, or <b>Huntable</b> for only the articles
+      Artemis can build a hunt plan for (they carry a <b>Hunt plan</b> badge).</li>
+    <li>The reader shows the article as plain text (no scripts, images or trackers) with its <b>Source</b> link.
+      Many feeds carry only a summary: <b>Fetch the full article</b> downloads the page once and keeps the text.</li>
+    <li><b>Found in this article</b> lists the ATT&amp;CK techniques, threat actors, CVEs and IOCs Artemis found
+      in the text, and why the article matters to you.</li>
+    <li>Each article has <b>Build hunt plan</b> (when something was found), <b>Track as campaign</b>,
+      <b>Save to case</b>, <b>Hunt the IOCs</b>, <b>Open in Intel feed</b> and <b>View source</b>, which opens
+      the original article in your browser.</li>
+  </ul>
+</section>
+
+<section id="doc-intel-settings">
+  <h2>Threat intel feeds: sources, keys and offline use</h2>
+  <figure><img src="docs/intel-sources.jpg" alt="The Threat intel feeds window with sources, an optional NVD API key and Refresh now">
+    <figcaption><b>Settings › Threat intel feeds › Choose sources, news feeds and API keys</b>.</figcaption></figure>
+  <figure><img src="docs/intel-menu.jpg" alt="The Threat intel feeds group of the Settings menu">
+    <figcaption>The <b>Threat intel feeds</b> group of the Settings menu.</figcaption></figure>
+  <ul>
+    <li><b>Choose sources, news feeds and API keys…</b>: turn each source on or off, see when it was last pulled
+      and any error, turn news feeds on or off and add your own (https only). Under <b>Updates and storage</b>:
+      refresh on start, how many days to keep CVEs, news and campaigns, and how far the first refresh looks back.</li>
+    <li><b>API keys</b> (NVD, OTX, MISP, Group-IB) are kept for this session only and are never saved; each key is
+      sent only to its own service. To keep them across restarts, set <code>ARTEMIS_NVD_API_KEY</code>,
+      <code>ARTEMIS_OTX_API_KEY</code>, <code>ARTEMIS_MISP_URL</code> and <code>ARTEMIS_MISP_KEY</code>, or
+      <code>ARTEMIS_GIB_USER</code> and <code>ARTEMIS_GIB_API_KEY</code>.</li>
+    <li><b>My environment: products and actors to watch…</b>: see <a href="#doc-intel">Intel feed</a>.</li>
+    <li><b>Import saved feed files (offline)…</b>: for networks without internet access, read files saved
+      elsewhere: the CISA KEV JSON, an EPSS CSV, CVE records or the CVE List zip, NVD answers, ATT&amp;CK STIX, RSS
+      or Atom files, OTX or MISP exports.</li>
+    <li><b>Export the feed for an offline Artemis</b>: one <code>.artemis-intel.gz</code> file with every CVE,
+      campaign and article (no keys and nothing about what you read), to import on an air-gapped Artemis.</li>
+    <li><b>Save the intel digest as PDF</b> or <b>as Markdown</b>: the 40 highest-priority items with why each
+      matters, for a morning briefing. From the command line:
+      <code>py -m artemis --intel-digest digest.md --intel-platform splunk_spl</code>.</li>
+    <li>Everything is kept in the <code>intel</code> folder of the data folder.</li>
   </ul>
 </section>
 
@@ -683,10 +785,10 @@
 
 <section id="doc-settings">
   <h2>Settings, data and sharing</h2>
-  <p>The gear menu groups related features under three headings. Pick a heading to see its options, each named
+  <p>The gear menu groups related features under four headings. Pick a heading to see its options, each named
     for what it does with a line on how; <b>Back</b> (or <kbd>←</kbd>) returns to the headings and <kbd>→</kbd> opens one.</p>
-  <figure><img src="docs/settings-menu.jpg" alt="The Settings menu with its three groups, Open data folder and Zoom">
-    <figcaption>The Settings (gear) menu: three groups, then <b>Open data folder</b> and <b>Zoom</b>.</figcaption></figure>
+  <figure><img src="docs/settings-menu.jpg" alt="The Settings menu with its four groups, Open data folder and Zoom">
+    <figcaption>The Settings (gear) menu: four groups, then <b>Open data folder</b> and <b>Zoom</b>.</figcaption></figure>
   <figure><img src="docs/settings-menu-share.jpg" alt="The Import, export and share hunts group of the Settings menu">
     <figcaption><b>Import, export and share hunts</b>: export, import, bulk import and hunt packs.</figcaption></figure>
   <figure><img src="docs/settings-menu-rules.jpg" alt="The Sigma and YARA rules group of the Settings menu">
@@ -710,8 +812,10 @@
         <li><b>Update YARA rules from YARA Forge…</b>: see <a href="#doc-yara-sync">Sync YARA Forge rules</a>.</li>
         <li><b>Preview a Sigma folder (this session only)</b>: converts a folder of rules until you close Artemis.</li>
       </ul></li>
+    <li><b>Threat intel feeds</b>: refresh now, sources and API keys, My environment, offline import and export,
+      and the intel digest. See <a href="#doc-intel-settings">Threat intel feeds</a>.</li>
     <li><b>Open data folder</b>: your hunts (<code>my-hunts</code>), YARA (<code>my-yara</code>), Sigma
-      (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), cases (<code>my-cases</code>), threat actors pulled from Group-IB (<code>threat-actors</code>), Sigma
+      (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), cases (<code>my-cases</code>), threat actors pulled from Group-IB (<code>threat-actors</code>), the Intel feed (<code>intel</code>), Sigma
       sync state (<code>sigma-sync</code>, <code>yara-sync</code>) and window settings. Tokens are never stored there. The folder is
       <code>%LOCALAPPDATA%\ArtemisThreatHunter</code>; set <code>ARTEMIS_DATA_DIR</code> to use another one.</li>
     <li><b>Appearance</b>: the colour theme, remembered for next time (in <code>settings.json</code>; the exported
@@ -747,7 +851,7 @@
     <tbody>
       <tr><td><kbd>/</kbd></td><td>Search techniques (or rules in the Rules tab)</td></tr>
       <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next technique</td></tr>
-      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Docs</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>f</kbd>, <kbd>g</kbd> <kbd>n</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Intel, News, Docs</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in, out, reset</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close a menu, window or the technique drawer</td></tr>
     </tbody>
@@ -791,6 +895,9 @@ event_types:
     <li>QRadar exports are guided steps: its API cannot create a saved search from AQL.</li>
     <li>Testing <code>.evtx</code> files needs Windows (<code>wevtutil</code>); elsewhere, export the events as XML
       or JSON first.</li>
+    <li>The Intel feed maps CVEs and news to ATT&amp;CK techniques from their text, weakness and product: a
+      mapping is a lead to hunt, not proof of what an attacker did. Some news sites block <b>Fetch the full
+      article</b>; the feed's summary is kept then.</li>
     <li>Connect SIEM reads a sample: an event type with no events in the time window shows as "Not in sample"
       and uses its channel's source.</li>
   </ul>

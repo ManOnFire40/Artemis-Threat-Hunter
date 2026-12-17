@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example CERT (sample Atom feed)</title>
+  <entry>
+    <title>Sample CERT note: Kerberoasting after a password spraying campaign</title>
+    <link rel="alternate" href="https://cert.example.org/notes/sample-1"/>
+    <id>urn:example:sample-1</id>
+    <published>2026-12-16T10:00:00Z</published>
+    <author><name>Example CERT</name></author>
+    <category term="advisory"/>
+    <summary type="html">&lt;p&gt;Password spraying, then Kerberoasting of service accounts.&lt;/p&gt;</summary>
+  </entry>
+</feed>

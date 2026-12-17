@@ -1,5 +1,6 @@
 """Native desktop window (pywebview). `webview` is imported lazily so this
 module imports cleanly, and the non-GUI logic is testable, without pywebview."""
+import copy
 import gc
 import io
 import json
@@ -11,7 +12,7 @@ import sys
 import tempfile
 import threading
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from artemis import bulk
@@ -32,6 +33,11 @@ from artemis import actors as actormod
 from artemis import gib as gibmod
 from artemis import convert as convmod
 from artemis import vendor_rules as vrmod
+from artemis import intel_digest
+from artemis import intel_feeds
+from artemis import intel_map
+from artemis import intel_store
+from artemis import intel_text
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -927,6 +933,13 @@ class Api:
                 names[t["id"]] = {"name": t["name"], "tactics": t.get("tactics") or []}
         except Exception:
             pass
+        try:  # techniques the card store has no card for keep their ATT&CK name from the Intel feed's refresh
+            fresh = intel_store.attack_groups(self._data_dir).get("technique_names") if self._data_dir else None
+            for tid, n in (fresh or {}).items():
+                if tid not in names and isinstance(n, str):
+                    names[tid] = {"name": n, "tactics": []}
+        except Exception:
+            pass
         return names
 
     def actors_list(self, target_id: str | None = None) -> dict:
@@ -1441,27 +1454,33 @@ class Api:
 
     # ------------------------------------------------------------ Hunt hypothesis builder
 
-    def _hypothesis(self, target_id, technique_ids, actor_id):
+    def _hypothesis(self, target_id, technique_ids, actor_id, intel_id=None):
         actor = None
         if actor_id:
             actor = next((g for g in self._actor_profiles() if g.get("id") == actor_id), None)
             if actor is None:
                 raise ValueError("unknown threat group")
         ids = [t.strip().upper() for t in technique_ids or [] if isinstance(t, str) and TECH_ID.fullmatch(t.strip().upper())]
-        return hypmod.build(ids, self._target(target_id), self._card_store(), actor)
+        intel = None
+        if intel_id:
+            got, intel = self._intel_plan_spec(intel_id, target_id)
+            ids = ids or got
+        return hypmod.build(ids, self._target(target_id), self._card_store(), actor, intel=intel)
 
-    def hypothesis_build(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None) -> dict:
-        """A guided hunt plan: hypothesis, data sources and the platform's queries in order."""
+    def hypothesis_build(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None,
+                         intel_id: str | None = None) -> dict:
+        """A guided hunt plan: hypothesis, data sources and the platform's queries in order. From techniques, a
+        threat group, or an Intel feed item (a CVE, a campaign or a news article)."""
         try:
-            return self._hypothesis(target_id, technique_ids, actor_id)
+            return self._hypothesis(target_id, technique_ids, actor_id, intel_id)
         except Exception as exc:
             return {"error": str(exc)}
 
     def hypothesis_save(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None,
-                        statement: str | None = None) -> dict:
+                        statement: str | None = None, intel_id: str | None = None) -> dict:
         """Save the plan as Markdown (with the analyst's edited hypothesis statement)."""
         try:
-            plan = self._hypothesis(target_id, technique_ids, actor_id)
+            plan = self._hypothesis(target_id, technique_ids, actor_id, intel_id)
             if isinstance(statement, str) and statement.strip():
                 plan["statement"] = statement.strip()
             slug = re.sub(r"[^a-z0-9]+", "-", plan["title"].lower()).strip("-")[:60] or "hunt-plan"
@@ -1523,7 +1542,14 @@ class Api:
                                        d.get("enabled", True), d.get("source", ""), d.get("mapped_by", "tagged"),
                                        d.get("kind", "rule"))
                      for d in (detections or []) if isinstance(d, dict)]
-            return gapsmod.analyze(clean, store.coverage(target_id), store.technique_list(), bool(include_disabled))
+            res = gapsmod.analyze(clean, store.coverage(target_id), store.technique_list(), bool(include_disabled))
+            if self._data_dir is not None:  # the Intel feed ranks items your detections already cover lower
+                try:
+                    intel_store.save_deployed(self._data_dir, {t for d in clean if d.get("enabled", True) or include_disabled
+                                                               for t in d.get("techniques") or []}, target_id)
+                except Exception:
+                    pass
+            return res
         except Exception as exc:
             return {"error": str(exc)}
 
@@ -1998,6 +2024,502 @@ class Api:
 
     # Only these sites can be opened from the Docs tab, so page content can never launch an arbitrary URL.
     LINK_HOSTS = ("youtu.be", "www.youtube.com", "youtube.com")
+
+    # ------------------------------------------------------------ Intel feed (CVEs, campaigns, news) and News
+
+    INTEL_ENV = {"nvd": "ARTEMIS_NVD_API_KEY", "otx": "ARTEMIS_OTX_API_KEY", "misp_url": "ARTEMIS_MISP_URL",
+                 "misp": "ARTEMIS_MISP_KEY", "gib_user": "ARTEMIS_GIB_USER", "gib": "ARTEMIS_GIB_API_KEY"}
+
+    def _intel_map(self):
+        return intel_map.load_map(str(resource_path("content")))
+
+    def _intel_keys(self) -> dict:
+        """Session keys first, then environment variables. Never written to disk or returned to the page."""
+        keys = {k: os.environ.get(env, "") for k, env in self.INTEL_ENV.items()}
+        keys.update({k: v for k, v in (getattr(self, "_intel_session", None) or {}).items() if v not in (None, "")})
+        return keys
+
+    def _intel_job_state(self) -> dict:
+        job = getattr(self, "_intel_job", None)
+        if not job:
+            return {"running": False}
+        return {k: job.get(k) for k in ("running", "done", "total", "label", "started", "finished", "results", "error")}
+
+    def intel_info(self) -> dict:
+        """Sources (on/off, last outcome), the RSS feeds, My environment, retention, which keys are set (never
+        the keys), and the state of a running refresh."""
+        try:
+            base = self._need_data()
+            m = self._intel_map()
+            cfg = intel_store.load_config(base, m)
+            st = intel_store.load_state(base)
+            keys = self._intel_keys()
+            sess = getattr(self, "_intel_session", None) or {}
+            key_state = {k: ("session" if sess.get(k) else "environment" if os.environ.get(env) else "")
+                         for k, env in self.INTEL_ENV.items()}
+            sources = []
+            for sid, meta in intel_store.SOURCES.items():
+                s = st["sources"].get(sid) or {}
+                sources.append({"id": sid, "label": meta["label"], "about": meta["about"], "key": meta["key"],
+                                "enabled": cfg["sources"].get(sid, False), "fetched": s.get("fetched", ""),
+                                "ok": s.get("ok"), "error": s.get("error", ""), "added": s.get("added", 0)})
+            feeds = []
+            for f in cfg["rss"]:
+                s = st["sources"].get("rss:" + f["id"]) or {}
+                feeds.append({**f, "fetched": s.get("fetched", ""), "ok": s.get("ok"), "error": s.get("error", ""),
+                              "added": s.get("added", 0)})
+            return {"sources": sources, "feeds": feeds, "config": {k: cfg[k] for k in (
+                        "retention", "refresh_on_start", "first_days", "products", "watch_actors", "misp_url", "gib_url")},
+                    "keys": key_state, "has_key": {k: bool(v) for k, v in keys.items()},
+                    "last_refresh": st.get("last_refresh", ""), "last_visit": st.get("last_visit", ""),
+                    "job": self._intel_job_state(), "env": dict(self.INTEL_ENV)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_settings(self, changes: dict) -> dict:
+        try:
+            intel_store.save_config(self._need_data(), self._intel_map(), changes)
+            self._intel_list_cache = None
+            return self.intel_info()
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_set_keys(self, keys: dict) -> dict:
+        """Keep API keys for this session only (memory). An empty value forgets that key."""
+        try:
+            if not isinstance(keys, dict):
+                raise ValueError("keys must be a mapping")
+            sess = dict(getattr(self, "_intel_session", None) or {})
+            for k, v in keys.items():
+                if k not in self.INTEL_ENV and k != "misp_verify":
+                    raise ValueError(f"unknown key {k!r}")
+                if k == "misp_verify":
+                    sess[k] = bool(v)
+                elif v in (None, ""):
+                    sess.pop(k, None)
+                else:
+                    v = str(v).strip()
+                    if k == "misp_url" and not v.startswith("https://"):
+                        raise ValueError("the MISP address must start with https://")
+                    sess[k] = v[:400]
+            self._intel_session = sess
+            return self.intel_info()
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_refresh(self, only: list | None = None) -> dict:
+        """Start a refresh of the enabled sources (or `only` these) in the background; poll intel_progress."""
+        try:
+            base = self._need_data()
+            job = getattr(self, "_intel_job", None)
+            if job and job.get("running"):
+                return {"started": False, "job": self._intel_job_state()}
+            profiles = self._actor_profiles()
+            keys = self._intel_keys()
+            opener = getattr(self, "_live_opener", None)
+            job = {"running": True, "done": 0, "total": 0, "label": "", "started": intel_store.now_iso(),
+                   "finished": "", "results": None, "error": ""}
+            self._intel_job = job
+
+            def progress(done, total, label):
+                job.update(done=done, total=total, label=label)
+
+            def work():
+                try:
+                    r = intel_feeds.Refresh(base, resource_path("content"), keys, opener, progress, profiles)
+                    res = r.run(set(only) if only else None)
+                    job["results"] = res["results"]
+                except Exception as exc:  # pragma: no cover - Refresh catches per source
+                    job["error"] = str(exc)
+                finally:
+                    job["running"] = False
+                    job["finished"] = intel_store.now_iso()
+                    self._intel_list_cache = None
+
+            t = threading.Thread(target=work, name="artemis-intel-refresh", daemon=True)
+            job["thread"] = t
+            t.start()
+            return {"started": True, "job": self._intel_job_state()}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_progress(self) -> dict:
+        return self._intel_job_state()
+
+    def intel_auto(self) -> dict:
+        """On start: refresh when it is turned on and the last refresh is more than 20 hours old."""
+        try:
+            if self._data_dir is None or os.environ.get("ARTEMIS_INTEL_NO_AUTO"):
+                return {"started": False}
+            base = self._need_data()
+            cfg = intel_store.load_config(base, self._intel_map())
+            last = intel_store.parse_iso(intel_store.load_state(base).get("last_refresh") or "")
+            due = last is None or (datetime.now(timezone.utc) - last).total_seconds() > 20 * 3600
+            if not cfg["refresh_on_start"] or not due:
+                return {"started": False, "last_refresh": last.isoformat() if last else ""}
+            return self.intel_refresh()
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _intel_ctx(self, target_id: str | None) -> dict:
+        base = self._need_data()
+        cfg = intel_store.load_config(base, self._intel_map())
+        store = self._card_store()
+        ctx = {"kev": intel_store.kev(base), "epss": intel_store.epss(base)["scores"], "products": cfg["products"],
+               "watch": cfg["watch_actors"], "deployed": intel_store.deployed(base),
+               "cve_rules": set(self._cve_rules()), "now": datetime.now(timezone.utc)}
+        if target_id:
+            try:
+                v = self._target(target_id)
+                ctx["huntable"] = set(store.coverage(target_id))
+                ctx["platform"] = v.label
+            except Exception:
+                pass
+        return ctx
+
+    def _cve_rules(self) -> dict:
+        store = self._card_store()
+        hit = getattr(self, "_cve_rule_index", None)
+        if hit is None or hit[0] is not store:
+            hit = (store, intel_map.sigma_cve_index(getattr(store, "_sigma_list", []) or []))
+            self._cve_rule_index = hit
+        return hit[1]
+
+    def _intel_all(self) -> list[dict]:
+        base = self._need_data()
+        out = list(intel_store.cves(base).values())
+        out += list(intel_store.items(base).values())
+        return out
+
+    def _intel_row(self, it, ctx, read, last_visit) -> dict:
+        sc, reasons, rel = intel_store.score(it, ctx)
+        kv = ctx["kev"].get(it["id"]) if it["kind"] == "cve" else None
+        date = it.get("published") or ""
+        if kv and kv.get("date_added") and kv["date_added"] + "T00:00:00Z" > date:
+            date = kv["date_added"] + "T00:00:00Z"
+        e = ctx["epss"].get(it["id"]) if it["kind"] == "cve" else None
+        return {"id": it["id"], "kind": it["kind"], "title": it.get("title") or it["id"],
+                "source": it.get("source") or ("kev" if kv else "cve"), "source_label": it.get("source_label") or
+                ("CVE" if it["kind"] == "cve" else ""), "date": date, "score": sc, "relevant": rel,
+                "reason": reasons[0] if reasons else "", "read": it["id"] in read,
+                "new": bool(last_visit and date > last_visit), "kev": bool(kv),
+                "ransomware": bool(kv and str(kv.get("ransomware", "")).lower() == "known"),
+                "epss": e[0] if e else None, "cvss": (it.get("cvss") or {}).get("score"),
+                "rule": it["kind"] == "cve" and it["id"] in ctx["cve_rules"],
+                "techniques": len(it.get("techniques") or []), "actors": [a["name"] for a in it.get("actors") or []][:3],
+                "ioc_count": it.get("ioc_count") or 0, "cves": (it.get("cves") or [])[:5],
+                "vendor": it.get("vendor") or (kv or {}).get("vendor") or "",
+                "product": it.get("product") or (kv or {}).get("product") or ""}
+
+    def intel_list(self, target_id: str | None = None, filters: dict | None = None, offset: int = 0,
+                   limit: int = 200) -> dict:
+        """The feed, filtered and sorted: kind (all, cve, campaign, news), days, q, relevant, unread, kev,
+        source, sort (priority or newest). Counts per kind follow every filter but the kind."""
+        try:
+            base = self._need_data()
+            f = dict(filters or {})
+            ctx = self._intel_ctx(target_id)
+            read = intel_store.read_map(base)
+            st = intel_store.load_state(base)
+            last_visit = f.get("since") or st.get("last_visit") or ""
+            days = int(f.get("days") or 0)
+            cut = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ") if days > 0 else ""
+            q = str(f.get("q") or "").strip().lower()
+            rows, counts = [], {"all": 0, "cve": 0, "campaign": 0, "news": 0}
+            for it in self._intel_all():
+                if f.get("source") and it.get("source") != f["source"] and it.get("feed") != f["source"]:
+                    continue
+                if q and q not in (it["id"] + " " + (it.get("title") or "") + " " + (it.get("summary") or "")[:600] +
+                                   " " + (it.get("vendor") or "") + " " + (it.get("product") or "") + " " +
+                                   " ".join(a["name"] for a in it.get("actors") or []) + " " +
+                                   " ".join(it.get("cves") or [])).lower():
+                    continue
+                row = self._intel_row(it, ctx, read, last_visit)
+                if cut and row["date"] < cut:
+                    continue
+                if f.get("relevant") and not row["relevant"]:
+                    continue
+                if f.get("unread") and row["read"]:
+                    continue
+                if f.get("kev") and not (row["kev"] or any(c in ctx["kev"] for c in it.get("cves") or [])):
+                    continue
+                counts["all"] += 1
+                counts[row["kind"]] = counts.get(row["kind"], 0) + 1
+                if f.get("kind") in ("cve", "campaign", "news") and row["kind"] != f["kind"]:
+                    continue
+                rows.append(row)
+            if f.get("sort") == "newest":
+                rows.sort(key=lambda r: (r["date"], r["score"]), reverse=True)
+            else:
+                rows.sort(key=lambda r: (r["score"], r["date"]), reverse=True)
+            offset = max(0, int(offset or 0))
+            limit = max(1, min(1000, int(limit or 200)))
+            return {"items": rows[offset:offset + limit], "total": len(rows), "counts": counts, "offset": offset,
+                    "last_refresh": st.get("last_refresh", ""), "last_visit": st.get("last_visit", ""),
+                    "new": sum(1 for r in rows if r["new"]), "job": self._intel_job_state(),
+                    "empty": not (intel_store.cves(base) or intel_store.items(base))}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _intel_item(self, item_id: str) -> dict:
+        base = self._need_data()
+        it = intel_store.cves(base).get(item_id) or intel_store.items(base).get(item_id)
+        if it is None:
+            raise ValueError("this item is no longer in the feed (it may have been cleared by retention)")
+        return copy.deepcopy(it)
+
+    def intel_get(self, item_id: str, target_id: str | None = None) -> dict:
+        """One item in full: why it ranks where it does, its techniques (with how each was found and how many
+        queries it has on the platform), Sigma rules for its CVEs, IOCs, related items and the article text."""
+        try:
+            base = self._need_data()
+            it = self._intel_item(item_id)
+            ctx = self._intel_ctx(target_id)
+            sc, reasons, rel = intel_store.score(it, ctx)
+            store = self._card_store()
+            cov = store.coverage(target_id) if target_id else {}
+            names = self._technique_names()
+            techs = []
+            for t in it.get("techniques") or []:
+                n = names.get(t["id"]) or names.get(t["id"].split(".")[0]) or {}
+                c = cov.get(t["id"]) or {}
+                # A parent technique without its own query is hunted through its sub-techniques that have one.
+                kids = [] if c or "." in t["id"] else sorted(x for x in cov if x.startswith(t["id"] + "."))[:3]
+                techs.append({**t, "name": n.get("name") or t["id"], "tactics": n.get("tactics") or [],
+                              "how_label": intel_map.HOW_LABELS.get(t["how"], t["how"]),
+                              "queries": sum(c.values()) if c else 0, "via": kids,
+                              "via_queries": sum(sum((cov.get(k) or {}).values()) for k in kids)})
+            cves = [it["id"]] if it["kind"] == "cve" else list(it.get("cves") or [])
+            idx = self._cve_rules()
+            rules = []
+            for c in cves:
+                for r in idx.get(c) or []:
+                    conv = (r.get("conversion") or {}).get(target_id) or {}
+                    rules.append({"cve": c, "key": r.get("key"), "rule_id": r.get("rule_id"), "title": r.get("title"),
+                                  "level": r.get("level"), "source": r.get("source"),
+                                  "techniques": r.get("resolved_techniques") or r.get("techniques") or [],
+                                  "converts": bool(conv.get("ok")), "reason": conv.get("reason") or ""})
+            kv = ctx["kev"]
+            related = []
+            if it["kind"] == "cve":
+                for o in intel_store.items(base).values():
+                    if it["id"] in (o.get("cves") or []):
+                        related.append({"id": o["id"], "kind": o["kind"], "title": o.get("title"),
+                                        "source_label": o.get("source_label"), "date": o.get("published")})
+            else:
+                recs = intel_store.cves(base)
+                for c in cves[:30]:
+                    r = recs.get(c)
+                    related.append({"id": c, "kind": "cve", "title": (r or {}).get("title") or (kv.get(c) or {}).get("name") or c,
+                                    "in_feed": bool(r), "kev": c in kv, "source_label": "CVE", "date": (r or {}).get("published")})
+            iocs = iocmod.parse_iocs(it.get("iocs") or "") if it.get("iocs") else None
+            article = intel_store.load_article(base, item_id) if it["kind"] == "news" else None
+            e = ctx["epss"].get(it["id"]) if it["kind"] == "cve" else None
+            if it["kind"] == "cve" and not it.get("source_label"):
+                it = {**it, "source_label": "CISA KEV" if it["id"] in kv else "CVE List"}
+            out = {**it, "techniques": techs, "score": sc, "reasons": reasons, "relevant": rel, "rules": rules,
+                   "kev": kv.get(it["id"]) if it["kind"] == "cve" else None,
+                   "epss": {"score": e[0], "percentile": e[1], "date": intel_store.epss(base)["date"]} if e else None,
+                   "related": related[:40], "ioc_counts": {k: len(v) for k, v in iocs.values.items() if v} if iocs else {},
+                   "article": article, "read": item_id in intel_store.read_map(base),
+                   "platform": ctx.get("platform") or ""}
+            out["huntable"] = sum(1 for t in techs if t["queries"] or t["via_queries"])
+            out["can_plan"] = bool(techs or rules or (iocs and iocs.count()))
+            if not out["can_plan"]:
+                out["plan_note"] = ("No technique, Sigma rule or indicator was found in this item, so there is "
+                                    "nothing to hunt for yet. Fetch the full article, or open it and add techniques "
+                                    "by hand in the Hunt plan tab.")
+            return out
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_mark_read(self, ids: list, read: bool = True) -> dict:
+        try:
+            return {"changed": intel_store.mark_read(self._need_data(), ids, bool(read))}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_visit(self) -> dict:
+        try:
+            return {"previous": intel_store.visit(self._need_data())}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_article(self, item_id: str, fetch: bool = False) -> dict:
+        """The article text kept for a news item; with fetch, read the full page from its address first (for
+        feeds that carry only a summary). The text is re-mapped to techniques, actors, CVEs and IOCs."""
+        try:
+            base = self._need_data()
+            it = self._intel_item(item_id)
+            if it["kind"] != "news":
+                raise ValueError("only news articles have article text")
+            if fetch:
+                if not str(it.get("url") or "").startswith("https://"):
+                    raise ValueError("this article has no https address to read")
+                blocks, links, _title = intel_feeds.fetch_article(it["url"], getattr(self, "_live_opener", None))
+                if sum(len(b["text"]) for b in blocks) < 200:
+                    raise ValueError("the page had no readable article text (it may need a browser or a sign-in)")
+                intel_store.save_article(base, item_id, blocks, links, True)
+                m = self._intel_map()
+                matcher = intel_map.ActorMatcher(self._actor_profiles(), m.get("alias_stoplist"))
+                fresh = intel_feeds.enrich({k: v for k, v in it.items() if k not in ("techniques", "actors", "cves", "iocs", "ioc_count")},
+                                           m, matcher, intel_text.blocks_text(blocks))
+                fresh["text_len"] = sum(len(b["text"]) for b in blocks)
+                its = dict(intel_store.items(base))
+                its[item_id] = fresh
+                intel_store.save_items(base, its)
+            return {"article": intel_store.load_article(base, item_id)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_open_link(self, item_id: str, url: str) -> dict:
+        """Open an item's own address, or a link from its article, in the system browser."""
+        try:
+            import webbrowser
+            it = self._intel_item(item_id)
+            art = intel_store.load_article(self._need_data(), item_id) or {}
+            allowed = {it.get("url")} | set(it.get("refs") or []) | set(art.get("links") or [])
+            if not str(url).startswith("https://") or url not in allowed:
+                raise ValueError("only this item's own links can be opened")
+            if not webbrowser.open(url, new=2):
+                raise ValueError("no web browser found")
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_import_files(self) -> dict:
+        """Read saved feed files (offline): KEV JSON, EPSS CSV, CVE records or the CVE List zip, NVD answers,
+        ATT&CK STIX, RSS or Atom files, OTX or MISP exports, or an Artemis intel pack."""
+        try:
+            base = self._need_data()
+            paths = self._ask_many("open_many")
+            if not paths:
+                return {"cancelled": True}
+            profiles = self._actor_profiles()
+            done = []
+            for p in paths[:100]:
+                p = Path(p)
+                try:
+                    if p.stat().st_size > 400 * 1024 * 1024:
+                        raise ValueError("larger than 400 MB")
+                    res = intel_feeds.import_file(base, resource_path("content"), p.name, p.read_bytes(), profiles)
+                    done.append({"name": p.name, **res})
+                except Exception as e:
+                    done.append({"name": p.name, "error": str(e)[:300]})
+            self._intel_list_cache = None
+            return {"files": done}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_pack_export(self) -> dict:
+        """Save the whole feed as one file to carry to an air-gapped Artemis (no keys, nothing you read)."""
+        try:
+            data = intel_store.pack_export(self._need_data())
+            path = self._ask("save", f"artemis-intel-{datetime.now(timezone.utc):%Y-%m-%d}.artemis-intel.gz")
+            if path is None:
+                return {"cancelled": True}
+            _atomic_write_bytes(Path(path), data)
+            return {"path": str(path), "bytes": len(data)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_products_csv(self) -> dict:
+        """Product lines read from an asset inventory CSV (not saved: the page adds them to My environment)."""
+        try:
+            path = self._ask("open")
+            if path is None:
+                return {"cancelled": True}
+            p = Path(path)
+            if p.stat().st_size > 20 * 1024 * 1024:
+                raise ValueError("the file is larger than 20 MB")
+            got = intel_store.products_from_csv(p.read_text(encoding="utf-8-sig", errors="replace"))
+            if not got:
+                raise ValueError("no product found in " + p.name)
+            return {"products": got}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_digest(self, target_id: str, fmt: str = "md", filters: dict | None = None, limit: int = 40) -> dict:
+        """Save the top of the feed (by priority, the filters of the Intel tab) as a Markdown or PDF digest."""
+        try:
+            if fmt not in ("md", "pdf"):
+                raise ValueError("fmt must be md or pdf")
+            res = self.intel_list(target_id, {**(filters or {}), "sort": "priority"}, 0, max(1, min(200, int(limit))))
+            if "error" in res:
+                return res
+            full = [self.intel_get(r["id"], target_id) for r in res["items"]]
+            full = [x for x in full if "error" not in x]
+            label = self._target(target_id).label if target_id else ""
+            name = f"intel-digest-{datetime.now(timezone.utc):%Y-%m-%d}.{fmt}"
+            if fmt == "md":
+                return self.save_text(name, intel_digest.markdown(full, label, res["total"]))
+            data = intel_digest.pdf(full, label, res["total"])
+            path = self._ask("save", name)
+            if path is None:
+                return {"cancelled": True}
+            _atomic_write_bytes(Path(path), data)
+            return {"path": str(path)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def intel_case(self, item_id: str, target_id: str | None = None) -> dict:
+        """Open a case for an item: its summary, why it matters and the link, ready for evidence."""
+        try:
+            it = self.intel_get(item_id, target_id)
+            if "error" in it:
+                return it
+            lines = [it.get("summary") or ""]
+            if it.get("reasons"):
+                lines.append("Why it matters: " + "; ".join(it["reasons"]))
+            if it.get("url"):
+                lines.append("Source: " + it["url"])
+            case = casemod.save(self._need_data(), {"name": ("Intel: " + (it.get("title") or item_id))[:120],
+                                                     "summary": "\n\n".join(x for x in lines if x)[:casemod.MAX_TEXT]})
+            return {"case": {"id": case["id"], "name": case["name"]}}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _intel_plan_spec(self, item_id: str, target_id: str) -> tuple[list[str], dict]:
+        it = self.intel_get(item_id, target_id)
+        if "error" in it:
+            raise ValueError(it["error"])
+        version = self._target(target_id)
+        store = self._card_store()
+        rule_ids = {r["rule_id"] for r in it["rules"] if r.get("rule_id")}
+        cards_by_tech = {t: store.get_cards(target_id, t) for t in
+                         {tt for r in it["rules"] for tt in r["techniques"]}}
+        rule_steps = intel_map.rule_cards(cards_by_tech, rule_ids)
+        ioc_cards = iocmod.ioc_cards(iocmod.parse_iocs(it.get("iocs") or ""), version) if it.get("iocs") else []
+        ids, how, names = [], {}, {}
+        for t in it["techniques"]:
+            for x in [t["id"]] + list(t.get("via") or []):
+                if x not in ids:
+                    ids.append(x)
+                    how[x] = t["how_label"] + (f" (sub-technique of {t['id']})" if x != t["id"] else "")
+            names[t["id"]] = t["name"]
+        since = (it.get("published") or "")[:10]
+        if it["kind"] == "cve" and it.get("kev") and it["kev"].get("date_added"):
+            since = min(since or it["kev"]["date_added"], it["kev"]["date_added"])
+        spec = {"item": {"id": it["id"], "kind": it["kind"], "title": it.get("title"), "url": it.get("url") or "",
+                         "source": it.get("source_label") or ""},
+                "rule_steps": rule_steps, "ioc_cards": [c for c in ioc_cards if c.get("query")], "how": how,
+                "names": names,
+                "since": since, "kev": it.get("kev"), "vendor": it.get("vendor") or (it.get("kev") or {}).get("vendor") or "",
+                "product": it.get("product") or (it.get("kev") or {}).get("product") or "",
+                "actors": [a["name"] for a in it.get("actors") or []], "summary": it.get("summary") or "",
+                "cves": [it["id"]] if it["kind"] == "cve" else (it.get("cves") or [])}
+        return ids, spec
+
+    def intel_parse(self, text: str) -> dict:
+        """Techniques, actors, CVEs and IOCs Artemis finds in pasted text (a report you read elsewhere)."""
+        try:
+            m = self._intel_map()
+            matcher = intel_map.ActorMatcher(self._actor_profiles(), m.get("alias_stoplist"))
+            item = intel_feeds.enrich({"title": "", "summary": "", "categories": []}, m, matcher, str(text or "")[:500_000])
+            return {"techniques": item["techniques"], "actors": item["actors"], "cves": item["cves"],
+                    "ioc_count": item["ioc_count"]}
+        except Exception as exc:
+            return {"error": str(exc)}
 
     def open_link(self, url: str) -> dict:
         """Open a documentation link (the video walkthrough) in the system browser."""

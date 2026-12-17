@@ -51,6 +51,9 @@ def test_sections_and_anchors():
     "Convert between platforms", "Written for", "Convert to", "Neutral form", "never matches more",
     "Rule library", "Convert and save to", "Convert all of yours to", "Show built-in queries", "Save a copy",
     "vendor-rules",
+    "Intel feed", "CISA KEV", "EPSS", "CVE List", "My environment", "Relevant to me", "Build hunt plan", "View source",
+    "Fetch the full article", "Huntable", "Threat intel feeds", "--intel-refresh", "--intel-digest", ".artemis-intel.gz",
+    "ARTEMIS_NVD_API_KEY", "Import saved feed files",
 ])
 def test_covers_feature(term):
     assert term.lower() in htmllib.unescape(DOCS).lower()

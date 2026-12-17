@@ -36,6 +36,19 @@ An 11-minute narrated video shows every feature used and tested in the app, in 1
 
 ## What's new
 
+- **Daily threat intel: Intel and News tabs.** Artemis keeps itself up to date
+  with new CVEs (CVE List, NVD), exploited vulnerabilities (CISA KEV with EPSS),
+  MITRE ATT&CK campaigns, and security news from RSS feeds (plus OTX, MISP and
+  Group-IB with a key). The **Intel** tab (`g f`) ranks every item for your
+  environment (the products you run and the actors you watch) and maps it to
+  ATT&CK techniques; **Build hunt plan** turns a CVE, campaign or article into a
+  hunt plan with queries, each with **Copy**. The **News** tab (`g n`) is a
+  reader for the articles, with **Build hunt plan** and **View source** on each.
+  Refresh on start, from **Settings > Threat intel feeds**, or daily with
+  `python -m artemis --intel-refresh`; offline import and an
+  `.artemis-intel.gz` pack cover air-gapped networks, and the intel digest
+  saves the top items as PDF or Markdown. API keys stay in memory for the
+  session (or come from `ARTEMIS_*` environment variables) and are never saved.
 - **Convert between platforms.** The **Convert** tab (`g v`) takes a query
   written for any of the 17 platforms (every KATA version, KEDR, the SIEMs and
   the EDRs) and writes it for every other one, each with **Copy**. Artemis reads

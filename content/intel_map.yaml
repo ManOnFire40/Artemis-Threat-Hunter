@@ -1,0 +1,266 @@
+# How the Intel feed turns a CVE or a news article into ATT&CK techniques (artemis/intel_map.py).
+#
+# A CVE gets techniques in three ways, each labelled in the UI so the analyst sees how sure Artemis is:
+#   rule       a Sigma rule tagged with the CVE (cve.YYYY-NNNN), e.g. SigmaHQ's rules-emerging-threats
+#   inferred   from the weakness (CWE) and the kind of product (classes below)
+#   follow-on  what attackers usually do right after this kind of exploit (web shell, shell, credential theft)
+# News text gets technique ids it names, keywords below, and the techniques of the threat actors it names.
+
+# Product classes: matched (lower case, whole words) against the vendor, product and description.
+classes:
+  edge:
+    label: Internet-facing application or appliance
+    words: [vpn, firewall, gateway, "web server", "remote access", "application delivery", "load balancer",
+            citrix, netscaler, fortios, fortigate, fortiweb, fortimanager, "pan-os", globalprotect, ivanti,
+            "connect secure", "pulse secure", "exchange server", sharepoint, confluence, jira, moveit, goanywhere,
+            "web application", apache, nginx, iis, tomcat, weblogic, jboss, wordpress, drupal, joomla, plugin,
+            portal, router, "sonicwall", "f5", "big-ip", "cisco asa", "secure firewall", "ios xe", zimbra,
+            "screenconnect", "connectwise", "teamcity", "gitlab", "jenkins", "vcenter", "esxi", "sap netweaver",
+            "crushftp", "cleo", "veeam", "sharefile", "struts", "php", "cms", "next.js", "node.js", "laravel", "django", "rails", "graphql",
+            "web interface", "management interface", "web console", "web ui"]
+    techniques: [T1190]
+    follow_on: [T1505.003, T1059.001, T1059.003, T1136.001, T1003.001]
+  client:
+    label: Client application (opened by a user)
+    words: [browser, chrome, chromium, edge, firefox, safari, office, word, excel, powerpoint, outlook,
+            acrobat, "pdf reader", "adobe reader", winrar, "7-zip", "media player", "windows shell",
+            "mark of the web", smartscreen, "internet shortcut", "html application", mshtml, "url file"]
+    techniques: [T1203, T1204.002]
+    follow_on: [T1566.001, T1059.001, T1547.001, T1105]
+  local:
+    label: Local privilege escalation
+    words: ["privilege escalation", "elevation of privilege", "escalate privileges", kernel, win32k, clfs,
+            "common log file system", "local attacker", "authenticated local", driver, "local user", "afd.sys",
+            "ancillary function driver"]
+    techniques: [T1068]
+    follow_on: [T1003.001, T1543.003, T1569.002]
+  remote:
+    label: Network service on Windows hosts
+    words: [smb, rdp, "remote desktop", rpc, "msrpc", ldap, kerberos, netlogon, "print spooler", "windows server",
+            "active directory", "domain controller", ntlm, "remote procedure call", wsus]
+    techniques: [T1210]
+    follow_on: [T1021.002, T1569.002, T1003.006, T1078.002]
+
+# Weakness (CWE) -> techniques. "by_class" picks the technique by product class where the CWE alone is ambiguous
+# (a use-after-free is a client exploit in a browser and a privilege escalation in a kernel driver).
+cwe:
+  CWE-77: [T1059, T1190]
+  CWE-78: [T1059, T1190]
+  CWE-94: [T1059, T1190]
+  CWE-95: [T1059, T1190]
+  CWE-917: [T1059, T1190]
+  CWE-1336: [T1059, T1190]
+  CWE-22: [T1190, T1505.003]
+  CWE-23: [T1190, T1505.003]
+  CWE-36: [T1190, T1505.003]
+  CWE-434: [T1505.003, T1190]
+  CWE-502: [T1190, T1059]
+  CWE-89: [T1190]
+  CWE-918: [T1190]
+  CWE-611: [T1190]
+  CWE-287: [T1190, T1078]
+  CWE-288: [T1190, T1078]
+  CWE-290: [T1190, T1078]
+  CWE-306: [T1190, T1078]
+  CWE-862: [T1190, T1078]
+  CWE-863: [T1190, T1078]
+  CWE-798: [T1078.001]
+  CWE-1392: [T1078.001]
+  CWE-521: [T1110]
+  CWE-522: [T1552, T1078]
+  CWE-269: [T1068]
+  CWE-250: [T1068]
+  CWE-266: [T1068]
+  CWE-732: [T1068]
+  CWE-59: [T1068]
+  CWE-367: [T1068]
+  CWE-426: [T1574.001]
+  CWE-427: [T1574.001]
+  CWE-428: [T1574.009]
+  CWE-284: [T1190, T1078]
+  CWE-285: [T1190, T1078]
+  CWE-639: [T1190, T1078]
+  CWE-200: []
+  CWE-79: [T1189]
+by_class:
+  memory:
+    cwes: [CWE-119, CWE-120, CWE-121, CWE-122, CWE-125, CWE-190, CWE-191, CWE-416, CWE-415, CWE-476, CWE-787,
+           CWE-822, CWE-843, CWE-908, CWE-1321]
+    edge: [T1190]
+    client: [T1203]
+    local: [T1068]
+    remote: [T1210]
+    default: [T1203]
+
+# Words in a CVE description that add a technique whatever the CWE says.
+cve_words:
+  "ntlm hash": [T1187]
+  "ntlm relay": [T1187, T1557.001]
+  "net-ntlm": [T1187]
+  "mark of the web": [T1553.005]
+  "mark-of-the-web": [T1553.005]
+  "smartscreen": [T1553.005]
+  "web shell": [T1505.003]
+  "webshell": [T1505.003]
+  "arbitrary file upload": [T1505.003, T1190]
+  "deserialization": [T1190]
+  "command injection": [T1059, T1190]
+  "privilege escalation": [T1068]
+  "elevation of privilege": [T1068]
+  "authentication bypass": [T1190, T1078]
+  "hard-coded credentials": [T1078.001]
+  "hardcoded credentials": [T1078.001]
+  "default credentials": [T1078.001]
+  "dll hijacking": [T1574.001]
+  "dll side-loading": [T1574.001]
+  "driver": [T1068]
+
+# Phrases in news articles and campaign descriptions -> techniques (lower case, whole words).
+keywords:
+  "spearphishing attachment": [T1566.001]
+  "malicious attachment": [T1566.001]
+  "phishing email": [T1566]
+  "spear-phishing": [T1566]
+  "spearphishing": [T1566]
+  "phishing link": [T1566.002]
+  "malicious link": [T1566.002]
+  "html smuggling": [T1027.006]
+  "clickfix": [T1204.004, T1059.001]
+  "fake captcha": [T1204.004, T1059.001]
+  "drive-by": [T1189]
+  "watering hole": [T1189]
+  "malvertising": [T1189]
+  "supply chain": [T1195]
+  "powershell": [T1059.001]
+  "encoded command": [T1059.001, T1027]
+  "base64-encoded": [T1027]
+  "obfuscated": [T1027]
+  "cmd.exe": [T1059.003]
+  "windows command shell": [T1059.003]
+  "vbscript": [T1059.005]
+  "javascript": [T1059.007]
+  "wmi": [T1047]
+  "wmic": [T1047]
+  "mshta": [T1218.005]
+  "rundll32": [T1218.011]
+  "regsvr32": [T1218.010]
+  "msiexec": [T1218.007]
+  "certutil": [T1105, T1140]
+  "bitsadmin": [T1197]
+  "lolbin": [T1218]
+  "living off the land": [T1218]
+  "scheduled task": [T1053.005]
+  "schtasks": [T1053.005]
+  "run key": [T1547.001]
+  "registry run": [T1547.001]
+  "startup folder": [T1547.001]
+  "new service": [T1543.003]
+  "malicious service": [T1543.003]
+  "psexec": [T1569.002, T1021.002]
+  "wmiexec": [T1047]
+  "remote desktop": [T1021.001]
+  "rdp": [T1021.001]
+  "lateral movement": [T1021]
+  "smb": [T1021.002]
+  "pass-the-hash": [T1550.002]
+  "pass the hash": [T1550.002]
+  "pass-the-ticket": [T1550.003]
+  "kerberoasting": [T1558.003]
+  "as-rep roasting": [T1558.004]
+  "golden ticket": [T1558.001]
+  "dcsync": [T1003.006]
+  "mimikatz": [T1003.001]
+  "lsass": [T1003.001]
+  "credential dumping": [T1003]
+  "ntds.dit": [T1003.003]
+  "sam database": [T1003.002]
+  "browser credentials": [T1555.003]
+  "keylogger": [T1056.001]
+  "infostealer": [T1555, T1005]
+  "stealer": [T1555]
+  "web shell": [T1505.003]
+  "webshell": [T1505.003]
+  "dll side-loading": [T1574.001]
+  "dll sideloading": [T1574.001]
+  "side-loading": [T1574.001]
+  "dll hijacking": [T1574.001]
+  "process injection": [T1055]
+  "process hollowing": [T1055.012]
+  "reflective loading": [T1620]
+  "byovd": [T1068, T1562.001]
+  "bring your own vulnerable driver": [T1068, T1562.001]
+  "vulnerable driver": [T1068]
+  "disable defender": [T1562.001]
+  "edr killer": [T1562.001]
+  "tamper": [T1562.001]
+  "clear event logs": [T1070.001]
+  "wevtutil": [T1070.001]
+  "timestomp": [T1070.006]
+  "uac bypass": [T1548.002]
+  "privilege escalation": [T1068]
+  "valid accounts": [T1078]
+  "stolen credentials": [T1078]
+  "password spraying": [T1110.003]
+  "brute force": [T1110]
+  "mfa fatigue": [T1621]
+  "remote monitoring and management": [T1219]
+  "rmm tool": [T1219]
+  "anydesk": [T1219]
+  "teamviewer": [T1219]
+  "screenconnect": [T1219]
+  "cobalt strike": [T1071.001, T1055]
+  "sliver": [T1071]
+  "beacon": [T1071.001]
+  "dns tunneling": [T1071.004]
+  "ingress tool transfer": [T1105]
+  "downloader": [T1105]
+  "loader": [T1105]
+  "exfiltration": [T1041]
+  "rclone": [T1567.002]
+  "mega.nz": [T1567.002]
+  "7-zip": [T1560.001]
+  "ransomware": [T1486, T1490]
+  "encrypted files": [T1486]
+  "shadow copies": [T1490]
+  "vssadmin": [T1490]
+  "wiper": [T1485, T1561]
+  "data destruction": [T1485]
+  "account discovery": [T1087]
+  "network discovery": [T1046]
+  "port scan": [T1046]
+  "adfind": [T1087.002, T1482]
+  "bloodhound": [T1087.002, T1069.002]
+  "sharphound": [T1087.002, T1069.002]
+  "nltest": [T1482]
+  "net group": [T1069.002]
+  "whoami": [T1033]
+  "systeminfo": [T1082]
+  "exploit public-facing": [T1190]
+  "exploited a vulnerability": [T1190]
+  "zero-day": [T1190]
+  "vpn": [T1133]
+  "external remote services": [T1133]
+
+# Threat actor aliases that are common words: never matched in news text.
+alias_stoplist: [gold, silver, iron, carbon, cobalt, storm, typhoon, blizzard, sandstorm, tempest, sleet, dust,
+                 hurricane, winnti, bronze, copper, platinum, zinc, tin, emissary, magic, wizard, spider, panda,
+                 bear, kitten, chollima, sapphire, ruby, lead, mercury, bismuth, strontium, nickel, phosphorus,
+                 potassium, cerium, thallium, hafnium, nobelium, rhodium, actinium, gallium, holmium, europium,
+                 cadet, temp, apt, group, team, operation, unknown]
+
+# Default news feeds (RSS or Atom). Settings > Threat intel feeds can turn each off and add your own.
+rss:
+  - {id: cisa-advisories, name: CISA advisories, url: "https://www.cisa.gov/cybersecurity-advisories/all.xml"}
+  - {id: ncsc-uk, name: NCSC UK, url: "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml"}
+  - {id: msrc, name: Microsoft Security Response Center, url: "https://msrc.microsoft.com/blog/feed"}
+  - {id: ms-threat-intel, name: Microsoft Threat Intelligence, url: "https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/"}
+  - {id: talos, name: Cisco Talos, url: "https://blog.talosintelligence.com/rss/"}
+  - {id: unit42, name: Unit 42, url: "https://unit42.paloaltonetworks.com/feed/"}
+  - {id: google-ti, name: Google Threat Intelligence, url: "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/"}
+  - {id: dfir-report, name: The DFIR Report, url: "https://thedfirreport.com/feed/"}
+  - {id: securelist, name: Securelist, url: "https://securelist.com/feed/"}
+  - {id: checkpoint-research, name: Check Point Research, url: "https://research.checkpoint.com/feed/"}
+  - {id: red-canary, name: Red Canary, url: "https://redcanary.com/blog/feed/"}
+  - {id: sans-isc, name: SANS Internet Storm Center, url: "https://isc.sans.edu/rssfeed_full.xml"}
+  - {id: bleepingcomputer, name: BleepingComputer, url: "https://www.bleepingcomputer.com/feed/"}
+  - {id: thehackernews, name: The Hacker News, url: "https://feeds.feedburner.com/TheHackersNews"}

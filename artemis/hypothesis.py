@@ -57,29 +57,59 @@ def _why(card, first_of_technique) -> str:
     return why if first_of_technique else why + "; widens the hunt"
 
 
-def build(technique_ids: list[str], version, store, actor: dict | None = None, max_per_technique: int = 6) -> dict:
-    """The hunt plan for `technique_ids` (or the group `actor` = {id, name, aliases, techniques}) on `version`."""
+def build(technique_ids: list[str], version, store, actor: dict | None = None, max_per_technique: int = 6,
+          intel: dict | None = None) -> dict:
+    """The hunt plan for `technique_ids` (or the group `actor` = {id, name, aliases, techniques}) on `version`.
+    `intel` (from the Intel feed: a CVE, a campaign or an article) adds its indicator sweep and the Sigma rules
+    written for its CVEs ahead of the technique hunts, and words the hypothesis for that item."""
     tech_info = {t["id"]: t for t in store.technique_list()}
     ids = list(dict.fromkeys((actor or {}).get("techniques") or technique_ids or []))
-    ids = [t for t in ids if t in tech_info or store.get_cards(version.id, t)]
-    if not ids:
-        raise ValueError("choose at least one technique")
+    intel = intel or None
+    if not intel:
+        ids = [t for t in ids if t in tech_info or store.get_cards(version.id, t)]
+    else:
+        for t, n in (intel.get("names") or {}).items():
+            tech_info.setdefault(t, {"id": t, "name": n, "tactics": []})
+    if not ids and not (intel and (intel.get("rule_steps") or intel.get("ioc_cards"))):
+        raise ValueError("choose at least one technique" if not intel else
+                         "nothing to hunt for: no technique, Sigma rule or indicator was found for this item")
     ids.sort(key=lambda t: (_tactic_rank((tech_info.get(t) or {}).get("tactics")), t))
+    if intel:
+        max_per_technique = min(max_per_technique, 3)
     steps, kinds, missing = [], {}, []
+    done_rules = set()
+    if intel:
+        for c in intel.get("ioc_cards") or []:
+            if c.get("event"):
+                kinds.setdefault(c["event"], set()).add("IOC")
+            steps.append({"technique_id": "IOC", "technique_name": "Indicators from the source", "tactic": "",
+                          "why": f"sweep for the {c.get('ioc_count') or ''} indicators the source gives: a hit is "
+                                 "strong evidence".replace("the  ", "the "), "card": c})
+        cves = ", ".join((intel.get("cves") or [])[:3]) or "this item"
+        for tid, c in intel.get("rule_steps") or []:
+            done_rules.add(c.get("rule_id"))
+            if c.get("event"):
+                kinds.setdefault(c["event"], set()).add(tid)
+            info = tech_info.get(tid) or {"name": tid, "tactics": []}
+            steps.append({"technique_id": tid, "technique_name": info["name"], "tactic": (info["tactics"] or [""])[0],
+                          "why": f"Sigma rule written for {cves}: the most precise hunt, run it first", "card": c})
     for tid in ids:
         info = tech_info.get(tid) or {"id": tid, "name": tid, "tactics": []}
         every = store.get_cards(version.id, tid)
         for c in every:  # what the hunts for this technique read, runnable here or not
             if c.get("event"):
                 kinds.setdefault(c["event"], set()).add(tid)
-        cards = [c for c in every if c.get("query")]
+        cards = [c for c in every if c.get("query") and not (c.get("rule_id") and c.get("rule_id") in done_rules)]
         cards.sort(key=lambda c: (_SOURCE_RANK.get(c.get("source"), 9),
                                   _LEVEL_RANK.get(str(c.get("level") or "").lower(), 5), len(c["query"])))
         if not cards:
             missing.append({"id": tid, "name": info["name"]})
         for i, c in enumerate(cards[:max_per_technique]):
+            why = _why(c, i == 0)
+            if intel and (intel.get("how") or {}).get(tid) and i == 0:
+                why = f"{intel['how'][tid]}; {why}"
             steps.append({"technique_id": tid, "technique_name": info["name"], "tactic": (info["tactics"] or [""])[0],
-                          "why": _why(c, i == 0), "card": c})
+                          "why": why, "card": c})
         if len(cards) > max_per_technique:
             steps[-1]["more"] = len(cards) - max_per_technique
     for i, s in enumerate(steps, 1):
@@ -96,7 +126,9 @@ def build(technique_ids: list[str], version, store, actor: dict | None = None, m
     labels = [d["label"].lower() for d in data_sources if d["collected"]]
     seen = (", ".join(labels[:-1]) + " and " + labels[-1]) if len(labels) > 1 else (labels[0] if labels else
                                                                                     "the collected telemetry")
-    if actor:
+    if intel:
+        title, statement = _intel_words(intel, names, ids, tactics, seen, version)
+    elif actor:
         aka = [a for a in actor.get("aliases") or [] if a != actor.get("name")][:3]
         title = f"Is {actor['name']} active in our environment?"
         statement = (f"{actor['name']}{' (' + ', '.join(aka) + ')' if aka else ''} is known to use {len(ids)} "
@@ -115,13 +147,25 @@ def build(technique_ids: list[str], version, store, actor: dict | None = None, m
         statement = (f"An adversary may be chaining {', '.join(f'{n} ({t})' for n, t in zip(names[:4], ids))}"
                      f"{' and more' if len(ids) > 4 else ''}. If so, {seen} on {version.label} should show it.")
     not_collected = [d for d in data_sources if not d["collected"]]
+    extra = []
+    if intel:
+        if intel.get("since"):
+            extra.append(f"Search from {intel['since']} (when it was published) to now; widen the window if the "
+                         "activity may be older.")
+        if intel["item"]["kind"] == "cve":
+            prod = product_name(intel.get("vendor"), intel.get("product")) or "the affected product"
+            kev = intel.get("kev") or {}
+            extra.append(f"Find where {prod} runs here and whether it is patched" +
+                         (f" (CISA's due date for federal agencies: {kev['due']})" if kev.get("due") else "") +
+                         ": an unpatched, exposed instance is where to hunt first.")
     return {
         "title": title, "statement": statement, "actor": actor and {k: actor.get(k) for k in ("id", "name", "aliases")},
+        "intel": intel and dict(intel["item"]),
         "platform": {"id": version.id, "label": version.label},
         "techniques": [{"id": t, "name": n, "tactics": (tech_info.get(t) or {}).get("tactics") or []}
                        for t, n in zip(ids, names)],
         "data_sources": data_sources, "steps": steps, "no_query": missing,
-        "checks": [
+        "checks": extra + [
             "Confirm the data sources above are collected for the hosts in scope and the time range.",
             "Run the queries in order; note each result as hits or nothing found.",
             "For each hit, rule out the false positives listed on the query before escalating.",
@@ -131,9 +175,54 @@ def build(technique_ids: list[str], version, store, actor: dict | None = None, m
     }
 
 
+def product_name(vendor: str, product: str) -> str:
+    """"Microsoft .NET Framework", not "Microsoft Microsoft .NET Framework"."""
+    vendor, product = (vendor or "").replace("_", " ").strip(), (product or "").strip()
+    if vendor and (product.lower().startswith(vendor.lower()) or
+                   product.lower().split(" ")[:1] == vendor.lower().split(" ")[:1]):
+        return product
+    return " ".join(x for x in (vendor, product) if x)
+
+
+def _intel_words(intel, names, ids, tactics, seen, version) -> tuple[str, str]:
+    it = intel["item"]
+    tech_words = ", ".join(f"{n} ({t})" for n, t in zip(names[:4], ids)) + (" and more" if len(ids) > 4 else "")
+    n_rules, n_iocs = len(intel.get("rule_steps") or []), len(intel.get("ioc_cards") or [])
+    look = []
+    if n_iocs:
+        look.append("the indicators the source gives")
+    if n_rules:
+        look.append("the exploit behaviour its Sigma rules match")
+    if tech_words:
+        look.append(tech_words)
+    look_for = "; ".join(look) or "the behaviour below"
+    if it["kind"] == "cve":
+        cid = it["id"]
+        prod = product_name(intel.get("vendor"), intel.get("product"))
+        title = f"Has {cid}{' (' + prod + ')' if prod else ''} been exploited in our environment?"
+        kev = intel.get("kev") or {}
+        statement = (f"{cid}{' in ' + prod if prod else ''} may have been exploited here"
+                     f"{' (CISA lists it as exploited in the wild since ' + kev['date_added'] + ')' if kev.get('date_added') else ''}. "
+                     f"If an attacker used it, {seen} on {version.label} should show {look_for}"
+                     f"{', most likely in kill-chain order: ' + ', '.join(tactics[:4]).lower() if tactics else ''}.")
+    else:
+        src = it.get("source") or "A report"
+        actors = intel.get("actors") or []
+        who = (", ".join(actors[:2]) + " " if actors else "")
+        title = f"Is the activity in “{(it.get('title') or '')[:90]}” present here?"
+        statement = (f"{src} reports {who + 'activity' if who else 'activity'} described in “{(it.get('title') or '')[:120]}”. "
+                     f"If it reached our environment, {seen} on {version.label} should show {look_for}.")
+    return title, statement
+
+
 def markdown(plan: dict) -> str:
     when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    out = [f"# Hunt plan: {plan['title']}", "", f"Platform: {plan['platform']['label']} · built {when}", "",
+    src = plan.get("intel") or {}
+    out = [f"# Hunt plan: {plan['title']}", "", f"Platform: {plan['platform']['label']} · built {when}", ""]
+    if src:
+        out += [f"From the Intel feed: {src.get('title') or src.get('id')}" +
+                (f" ({src['url']})" if src.get("url") else ""), ""]
+    out += [
            "## Hypothesis", "", plan["statement"], "", "## Data sources", "",
            "| Data | Where it comes from | Collected | Techniques |", "|---|---|---|---|"]
     for d in plan["data_sources"]:

@@ -1,0 +1,61 @@
+{
+ "resultsPerPage": 1,
+ "startIndex": 0,
+ "totalResults": 1,
+ "vulnerabilities": [
+  {
+   "cve": {
+    "id": "CVE-2026-99001",
+    "published": "2026-12-16T12:00:00.000",
+    "lastModified": "2026-12-16T12:00:00.000",
+    "vulnStatus": "Received",
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "An elevation of privilege vulnerability in the Windows Common Log File System driver allows a local attacker to gain SYSTEM privileges."
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "cvssData": {
+        "baseScore": 7.8,
+        "baseSeverity": "HIGH",
+        "vectorString": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"
+       }
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-416"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:o:microsoft:windows_11_24h2:*:*:*:*:*:*:*:*"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-99001"
+     }
+    ]
+   }
+  }
+ ]
+}

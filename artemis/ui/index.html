@@ -44,6 +44,10 @@
               aria-controls="convert-view" tabindex="-1" title="Convert a query from one platform to every other platform (g v)">Convert</button>
       <button id="view-vendor" class="view-tab" type="button" role="tab" data-view="vendor" aria-selected="false"
               aria-controls="vendor-view" tabindex="-1" title="Rule library for each platform: your saved queries and the built-in ones (g l)">Rule library</button>
+      <button id="view-intel" class="view-tab" type="button" role="tab" data-view="intel" aria-selected="false"
+              aria-controls="intel-view" tabindex="-1" title="Intel feed: new CVEs, exploited vulnerabilities, campaigns and news, ranked for you (g f)">Intel</button>
+      <button id="view-news" class="view-tab" type="button" role="tab" data-view="news" aria-selected="false"
+              aria-controls="news-view" tabindex="-1" title="Read security news and build a hunt plan from an article (g n)">News</button>
       <button id="view-docs" class="view-tab" type="button" role="tab" data-view="docs" aria-selected="false"
               aria-controls="docs-view" tabindex="-1" title="Documentation for every feature (g d)">Docs</button>
     </div>
@@ -100,6 +104,8 @@
 <main class="tool-layout" id="iocs-view" aria-label="IOC hunt" hidden></main>
 <main class="tool-layout" id="convert-view" aria-label="Convert between platforms" hidden></main>
 <main class="tool-layout" id="vendor-view" aria-label="Rule library for each platform" hidden></main>
+<main class="tool-layout" id="intel-view" aria-label="Intel feed" hidden></main>
+<main class="tool-layout news-layout" id="news-view" aria-label="News" hidden></main>
 <main class="docs-layout" id="docs-view" aria-label="Documentation" hidden></main>
 <template id="docs-source"><!--__ARTEMIS_DOCS__--></template>
 <dialog id="docs-zoom" class="docs-zoom" aria-label="Screenshot"></dialog>
@@ -115,6 +121,7 @@
 <dialog id="gib-window" class="modal live-window" aria-labelledby="gib-title" aria-modal="true"></dialog>
 <dialog id="yara-sync-window" class="modal sync-window" aria-labelledby="yara-sync-title" aria-modal="true"></dialog>
 <dialog id="siem-window" class="modal siem-window" aria-labelledby="siem-title" aria-modal="true"></dialog>
+<dialog id="intel-window" class="modal sync-window intel-window" aria-labelledby="intel-win-title" aria-modal="true"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script>
 window.__ARTEMIS_PAYLOAD__ = /*__ARTEMIS_PAYLOAD__*/null;

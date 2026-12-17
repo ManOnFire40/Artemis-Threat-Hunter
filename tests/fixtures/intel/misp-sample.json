@@ -1,0 +1,39 @@
+{
+ "response": [
+  {
+   "Event": {
+    "id": "42",
+    "uuid": "5f1c2b3a-1111-2222-3333-444455556666",
+    "info": "Sample MISP event: ransomware precursor activity",
+    "date": "2026-12-16",
+    "publish_timestamp": "1797408000",
+    "Tag": [
+     {
+      "name": "misp-galaxy:mitre-attack-pattern=\"Inhibit System Recovery - T1490\""
+     },
+     {
+      "name": "misp-galaxy:threat-actor=\"Wizard Spider\""
+     },
+     {
+      "name": "tlp:green"
+     }
+    ],
+    "Attribute": [
+     {
+      "type": "ip-dst",
+      "value": "203.0.113.10"
+     },
+     {
+      "type": "sha256",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     {
+      "type": "vulnerability",
+      "value": "CVE-2024-3400"
+     }
+    ],
+    "Object": []
+   }
+  }
+ ]
+}
