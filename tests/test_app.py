@@ -1356,8 +1356,8 @@ def test_open_link_only_opens_youtube(mine_api, monkeypatch):
     import webbrowser
     opened = []
     monkeypatch.setattr(webbrowser, "open", lambda url, new=0: opened.append(url) or True)
-    assert mine_api.open_link("https://youtu.be/q-vSnNs-37o") == {"ok": True}
-    assert opened == ["https://youtu.be/q-vSnNs-37o"]
+    assert mine_api.open_link("https://youtu.be/XqqJIdp1LIk") == {"ok": True}
+    assert opened == ["https://youtu.be/XqqJIdp1LIk"]
     for bad in ("http://youtu.be/x", "https://evil.example/x", "file:///etc/passwd", "https://u@youtu.be/x",
                 "https://youtu.be:8443/x", "javascript:alert(1)"):
         assert "only YouTube links" in mine_api.open_link(bad)["error"], bad

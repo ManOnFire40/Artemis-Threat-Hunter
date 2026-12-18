@@ -156,7 +156,7 @@ def toc(docs: str) -> list[dict]:
     return out
 
 
-VIDEO_URL = "https://youtu.be/q-vSnNs-37o"
+VIDEO_URL = "https://youtu.be/XqqJIdp1LIk"
 
 
 def build_html(ui_dir: Path = UI_DIR, author: str = "", date: str | None = None) -> str:
