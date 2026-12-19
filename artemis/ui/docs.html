@@ -605,10 +605,23 @@
           AMSI bypass, and encoded PowerShell decoded so you can read it. HTML smuggling. ZIP files are opened and what
           is inside is analyzed; ISO and VHD images are flagged.</li>
       </ul></li>
+    <li><b>Password-protected archive…</b> takes the ZIP, 7z or RAR a sample is shared in. The password box starts
+      with <b>infected</b> (the usual one on MalwareBazaar, VirusTotal and in sandboxes); if yours does not open it,
+      <b>infected</b>, <b>malware</b> and <b>virus</b> are tried too. ZIP with a classic password or AES-128/256 opens
+      in memory with no extra software; 7z and RAR need 7-Zip installed. Every file inside (up to 20) becomes its own
+      static analysis report that says which archive it came from. The sample is never run or written to disk, and
+      the password is used once and never saved. A locked ZIP picked with <b>Analyze a file (static)…</b> is opened
+      the same way.</li>
+    <li><b>Report (PDF)</b> or <b>Report (Markdown)</b> on a static analysis saves the <b>malware analysis report with the findings</b>: score and verdict, every finding with its ATT&amp;CK technique, the archive it came from,
+      the executable's structure (sections, imports, import hash, signature), macros, links, decoded payloads, notable
+      strings, indicators and the hunt plan's queries. Once you have run <b>Analyze with AI</b>, its analysis is kept
+      with the report and included too.</li>
     <li>Each finding counts toward a score of 100: <b>Likely malicious</b> from 60, <b>Suspicious</b> from 25,
       otherwise <b>No strong signs</b> (static only). The result is a report like any other: IOCs, hunt plan and
       PDF report.</li>
   </ul>
+  <figure><img src="docs/malware-archive.jpg" alt="The Analyze a password-protected archive window with the password infected">
+    <figcaption><b>Password-protected archive…</b>: the password starts as <b>infected</b>.</figcaption></figure>
   <h3 id="doc-malware-ai">AI analysis assistant (optional upgrade)</h3>
   <figure><img src="docs/malware-ai.jpg" alt="The AI analysis assistant's answer: verdict, what it does, ATT&amp;CK techniques and what to hunt for">
     <figcaption><b>Analyze with AI</b> on a report: a written analysis on top of the static or sandbox results.</figcaption></figure>

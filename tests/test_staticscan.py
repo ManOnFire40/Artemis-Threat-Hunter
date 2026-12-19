@@ -138,3 +138,112 @@ def test_d3fend_map_and_gap_suggestions():
     # a sub-technique the map lacks falls back to its parent
     assert d3fend.for_technique(idx, "T1110.999") == d3fend.for_technique(idx, "T1110")
     assert "error" in Api(data_dir=None).d3fend_open("D3-NOPE")
+
+
+# ------------------------------------------------------------------ password-protected archives
+
+ARCH = __import__("pathlib").Path(__file__).parent / "fixtures" / "malware" / "archives"
+
+
+def test_archive_zipcrypto_and_aes_with_infected_and_own_password():
+    from artemis import archive
+    r = archive.open_archive((ARCH / "zc.zip").read_bytes(), "zc.zip")           # zip -P infected
+    assert r["password"] == "infected" and r["members"][0][0] == "sample.exe"
+    r = archive.open_archive((ARCH / "aes256.zip").read_bytes(), "aes256.zip")   # WinZip AES-256, deflated
+    assert r["members"][0][0] == "dropper.exe" and len(r["members"][0][1]) == 1800
+    assert r["members"][0][1].startswith(b"MZ fake sample")
+    r = archive.open_archive((ARCH / "aes_stored.zip").read_bytes(), "x.zip", "s3cret")
+    assert b"DownloadString" in r["members"][0][1]
+    try:
+        archive.open_archive((ARCH / "aes_stored.zip").read_bytes(), "x.zip", "wrong")
+        raise AssertionError("wrong password accepted")
+    except archive.PasswordError:
+        pass
+    try:
+        archive.open_archive(b"not an archive", "a.zip")
+        raise AssertionError
+    except ValueError as e:
+        assert "not a ZIP" in str(e)
+
+
+def test_aes_matches_fips_197_vectors():
+    from artemis.archive import _encrypt_block, _expand
+    p = bytes.fromhex("00112233445566778899aabbccddeeff")
+    assert _encrypt_block(_expand(bytes(range(16))), p).hex() == "69c4e0d86a7b0430d8cdb78070b4c55a"
+    assert _encrypt_block(_expand(bytes(range(32))), p).hex() == "8ea2b7ca516745bfeafc49904b496089"
+
+
+def test_seven_zip_needs_7zip_and_uses_it_when_present(tmp_path, monkeypatch):
+    from artemis import archive
+    seven = b"7z\xbc\xaf\x27\x1c" + b"\x00" * 30
+    monkeypatch.setattr(archive, "seven_zip", lambda: "")
+    try:
+        archive.open_archive(seven, "s.7z")
+        raise AssertionError
+    except ValueError as e:
+        assert "7-Zip" in str(e)
+    calls = []
+
+    class Res:
+        returncode, stderr = 0, b""
+
+    def runner(cmd, **kw):
+        calls.append(cmd)
+        out = [c for c in cmd if c.startswith("-o")][0][2:]
+        if "-pinfected" in cmd:
+            (__import__("pathlib").Path(out) / "payload.dll").write_bytes(tiny_pe())
+        return Res()
+    monkeypatch.setattr(archive, "seven_zip", lambda: "/usr/bin/7z")
+    r = archive.open_archive(seven, "s.7z", "", runner)
+    assert r["format"] == "7z" and r["password"] == "infected" and r["members"][0][0] == "payload.dll"
+
+
+def test_api_archive_each_file_becomes_a_report_and_password_is_not_logged(tmp_path):
+    picks = {"many": [str(ARCH / "aes_stored.zip")]}
+    api = Api(data_dir=tmp_path / "data", dialog=lambda kind, name="": picks["many"] if kind == "open_many" else "")
+    assert "error" in api.malware_analyze_archive("wrong-one")
+    res = api.malware_analyze_archive("s3cret")
+    assert "error" not in res, res
+    rec = api.malware_get(res["added"][0]["id"], "splunk_spl")
+    assert rec["static"]["archive"]["protected"] and rec["static"]["archive"]["format"] == "ZIP"
+    assert "from aes_stored.zip" in rec["source_label"] and "http://x.example-bad.top/a" in "\n".join(rec.get("ioc_values") or []) + rec.get("iocs", "")
+    assert "s3cret" not in (tmp_path / "data" / "audit.jsonl").read_text()
+    assert "password-protected" in api.malware_ai_material(rec["id"])["material"]
+    # a locked ZIP picked with "Analyze a file" is opened with the usual passwords
+    picks["many"] = [str(ARCH / "zc.zip")]
+    res = api.malware_analyze_files()
+    assert res["added"][0]["title"] == "sample.exe"
+
+
+def test_malware_analysis_report_carries_static_findings_and_ai_analysis(tmp_path, monkeypatch):
+    monkeypatch.delenv("ARTEMIS_ANTHROPIC_API_KEY", raising=False)
+    sample = tmp_path / "loader.exe"
+    sample.write_bytes(tiny_pe())
+    out = {}
+
+    def dialog(kind, name=""):
+        if kind == "open_many":
+            return [str(sample)]
+        out["path"] = str(tmp_path / name)
+        return out["path"]
+    api = Api(data_dir=tmp_path / "data", dialog=dialog)
+    rid = api.malware_analyze_files()["added"][0]["id"]
+    md = open(api.malware_report(rid, "splunk_spl", "md")["path"]).read()
+    for want in ("Static analysis findings", "Imports APIs for process injection", "T1055", "Windows executable structure",
+                 ".text", "Import hash", "kernel32.dll", "WriteProcessMemory", "Hunt plan"):
+        assert want in md, want
+    assert "AI analysis" not in md                                  # nothing about AI without it
+    api.ai_settings({"provider": "anthropic"})
+    api.ai_set_key("anthropic", "sk-ant-secret")
+    api._ai_opener = FakeAI({"content": [{"type": "text", "text": "## Verdict\nA loader.\n\n- injects code\n```yara\nrule x { condition: true }\n```"}],
+                             "stop_reason": "end_turn"})
+    api.ai_malware_analysis(rid)
+    md = open(api.malware_report(rid, "splunk_spl", "md")["path"]).read()
+    assert "AI analysis" in md and "injects code" in md and "rule x" in md
+    pdf = open(api.malware_report(rid, "splunk_spl", "pdf")["path"], "rb").read()
+    assert pdf.startswith(b"%PDF") and len(pdf) > 5000
+    # an archive sample's report names the archive
+    api._dialog = lambda kind, name="": [str(ARCH / "aes_stored.zip")] if kind == "open_many" else str(tmp_path / name)
+    arid = api.malware_analyze_archive("s3cret")["added"][0]["id"]
+    md = open(api.malware_report(arid, None, "md")["path"]).read()
+    assert "Delivered in the ZIP archive aes_stored.zip (password-protected)" in md

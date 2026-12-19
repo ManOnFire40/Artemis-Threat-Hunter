@@ -16155,6 +16155,12 @@
       sb.title = "Static analysis of any file (EXE, DLL, Office, PDF, RTF, LNK, scripts, archives, ELF): nothing is run";
       parts.side.appendChild(sb);
     }
+    if (hasApi("malware_analyze_archive")) {
+      var ab = button("button-ghost", "folder", "Password-protected archive\u2026", function (e) { openMalwareArchive(e.currentTarget); });
+      ab.classList.add("mw-static-button");
+      ab.title = "A ZIP, 7z or RAR holding the sample (password \"infected\" or your own): opened in memory, every file inside is analyzed";
+      parts.side.appendChild(ab);
+    }
     var bar2 = el("div", "tool-actions mw-bar");
     var gb = button("button-ghost", "target", "Group-IB\u2026", function () { openGib(gb); });
     gb.title = "Connect Group-IB Threat Intelligence: Refresh then also pulls its malware profiles and C2 servers";
@@ -16336,10 +16342,13 @@
         if (ta) { ta.value = r.iocs; ta.dispatchEvent(new Event("input", { bubbles: true })); }
       }));
     }
-    acts.appendChild(button("", "download", "Report (PDF)", function () {
+    var rp = button("", "download", "Report (PDF)", function () {
       apiCall(function () { return state.api.malware_report(r.id, state.versionId, "pdf"); },
         function (res) { if (res.path) showToast("Saved " + res.path); }, "Couldn't save the report");
-    }));
+    });
+    rp.title = "Malware analysis report with every finding" + (r.static ? ", the file's structure, decoded payloads, strings" : "") +
+      ", indicators and the hunt plan" + (r.ai_analysis ? ", and the AI analysis" : "");
+    acts.appendChild(rp);
     acts.appendChild(button("button-ghost", "download", "Report (Markdown)", function () {
       apiCall(function () { return state.api.malware_report(r.id, state.versionId, "md"); },
         function (res) { if (res.path) showToast("Saved " + res.path); }, "Couldn't save the report");
@@ -16433,6 +16442,11 @@
     v.appendChild(el("strong", "mw-score", st.score + "/100"));
     v.appendChild(el("span", null, st.verdict + ". Static heuristics only: the file was never run."));
     sec.appendChild(v);
+    if (st.archive) {
+      sec.appendChild(el("p", "tool-note mw-archive", "From the " + st.archive.format + " archive " + st.archive.name +
+        (st.archive.protected ? " (password-protected)" : "") + (st.archive.members && st.archive.members.length > 1 ?
+        ", which holds " + plural(st.archive.members.length, "file") + ": " + st.archive.members.slice(0, 8).join(", ") : "") + "."));
+    }
     if (st.findings && st.findings.length) {
       var ul = el("ul", "mw-findings");
       st.findings.forEach(function (f) {
@@ -16509,6 +16523,31 @@
         call: function () { return state.api.ai_malware_analysis(r.id, ""); },
         render: function (body, res) { aiMarkdownResult(body, res, "malware-ai-analysis-" + String(r.family || "sample").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)); } });
     });
+  }
+
+  function openMalwareArchive(from) {
+    openToolWin({ kicker: "Malware", title: "Analyze a password-protected archive", returnFocus: from, data: { pw: "infected", show: false },
+      render: function (body, d) {
+        body.appendChild(el("p", "tool-note", "Malware samples are shared in password-protected archives so nothing scans or opens them by accident. " +
+          "Artemis opens the archive in memory and runs the static analysis on every file inside (up to 20). Nothing is run, and the sample is not written to disk."));
+        var row = el("div", "m-inline");
+        var pw = mInput(d.pw, "Archive password", d.show ? "text" : "password");
+        pw.setAttribute("aria-label", "Archive password");
+        pw.addEventListener("input", function () { d.pw = pw.value; });
+        row.appendChild(pw);
+        row.appendChild(button("button-ghost", d.show ? "block" : "zoom", d.show ? "Hide" : "Show", function () { d.show = !d.show; renderToolWin(); }));
+        body.appendChild(field("Password", row, "If it does not open, Artemis also tries infected, malware and virus. The password is used once and never saved."));
+        var ul = el("ul", "gap-formats");
+        ["ZIP with a classic password (MalwareBazaar, VirusTotal and most sandboxes) or AES-128/256 (7-Zip's ZIP AES)",
+         "7z and RAR: need 7-Zip installed on this computer"].forEach(function (t) { ul.appendChild(el("li", null, t)); });
+        body.appendChild(ul);
+        var go = el("div", "tool-actions");
+        go.appendChild(button("button-primary", "scan", "Choose the archive and analyze\u2026", function () {
+          var pass = d.pw;
+          apiCall(function () { return state.api.malware_analyze_archive(pass); }, function (res) { closeToolWin(); malwareImported(res); }, "Couldn't open the archive");
+        }));
+        body.appendChild(go);
+      } });
   }
 
   function openMalwarePaste(from) {
@@ -17468,6 +17507,7 @@
      ["Group-IB malware profiles", "intel", "malware", "Malware tab: Group-IB, then Refresh"],
      ["Malware hunt plan", "intel", "malware", "Malware tab: Build hunt plan on a report"],
      ["Static malware analysis of a file", "intel", "malware", "Malware tab: Analyze a file (static), works without AI"],
+     ["Analyze a password-protected archive (infected)", "intel", "malware", "Malware tab: Password-protected archive, then choose the ZIP, 7z or RAR"],
      ["AI malware analysis assistant", "intel", "malware", "Malware tab: Analyze with AI on a report (needs an AI provider)"],
      ["Ransomware precursors playbook", "hunt", "playbooks", "Playbooks tab: pick a playbook, then Start a run"],
      ["D3FEND mitigations for gaps", "detect", "coverage", "Coverage tab: Detection gaps mode lists MITRE D3FEND countermeasures under the grid"],

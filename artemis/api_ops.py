@@ -32,7 +32,7 @@ ROLE_NEEDS = {
         campaign_delete campaign_save campaign_set_status case_add_evidence case_add_hits case_delete case_note
         case_remove case_save case_tag delete_hunt delete_sigma delete_yara delete_yara_everywhere download_rules
         enrich_start gap_live gib_connect gib_pull import_hunts import_sigma intel_auto intel_case intel_import_files
-        intel_refresh live_connect live_run malware_analyze_files malware_delete malware_import_files
+        intel_refresh live_connect live_run malware_analyze_archive malware_analyze_files malware_delete malware_import_files
         malware_import_text malware_refresh pack_install replace_yara rule_health_live save_hunt save_sigma save_yara
         save_yara_multi schedule_delete schedule_run_now schedule_save schedule_to_case siem_delete siem_discover
         siem_save sync_apply sync_forget team_sync vlib_delete vlib_import vlib_save yara_sync_apply yara_sync_forget
@@ -44,7 +44,7 @@ ROLE_NEEDS = {
 }
 _NEED = {name: role for role, names in ROLE_NEEDS.items() if role != "settings" for name in names.split()}
 _SETTINGS = set(ROLE_NEEDS["settings"].split())
-_NO_TARGET = ("key", "connect", "whoami")     # never write these methods' arguments into the log
+_NO_TARGET = ("key", "connect", "whoami", "archive")     # never write these methods' arguments into the log
 
 
 class OpsApi:

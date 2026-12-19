@@ -47,7 +47,9 @@ A 16-minute narrated video, with subtitles, shows every feature used in the real
 - **Static malware analysis, no AI needed.** **Analyze a file (static)...** on
   any file: PE imports, sections, imphash, signature and .NET; ELF and Mach-O;
   Office macros, template injection and DDE; RTF, PDF, LNK; scripts with encoded
-  PowerShell decoded; HTML smuggling; ZIP contents. A 0-100 score and verdict.
+  PowerShell decoded; HTML smuggling; ZIP contents. **Password-protected
+  archive...** opens a ZIP (classic or AES, password "infected" by default), 7z or
+  RAR (with 7-Zip) in memory and analyzes every file inside. A 0-100 score and verdict.
   **Analyze with AI** is an optional upgrade that explains the findings; the
   file itself is never sent.
 - **Hunt playbooks.** The **Playbooks** tab (Hunt, `g p`) chains hunts into one

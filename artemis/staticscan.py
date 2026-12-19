@@ -722,7 +722,7 @@ def analyze(data: bytes, name: str = "sample", depth: int = 0) -> dict:
     iocs = [sha256, md5] + ind["urls"] + ind["ips"] + [d for d in ind["domains"] if not d.endswith(("microsoft.com", "windows.com", "w3.org", "xmlsoap.org", "openxmlformats.org", "adobe.com", "purl.org"))]
     for inner in details.get("inner") or []:
         iocs.append(inner["sha256"])
-    if ftype == "pe":
+    if ftype == "pe" and details.get("pe"):
         typ = "Windows " + ("DLL" if details["pe"]["dll"] else "driver" if details["pe"]["subsystem"].startswith("native") else
                             "executable") + f" ({details['pe']['machine']}{', .NET' if details['pe']['dotnet'] else ''})"
     else:
