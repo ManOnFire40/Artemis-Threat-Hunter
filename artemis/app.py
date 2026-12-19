@@ -44,6 +44,7 @@ from artemis import rule_health
 from artemis import rule_quality
 from artemis.api_more import MoreApi
 from artemis.api_malware import MalwareApi
+from artemis import d3fend as d3fendmod
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -1546,6 +1547,19 @@ class Api(MoreApi, MalwareApi):
         except Exception as exc:
             return {"error": str(exc)}
 
+    def d3fend_open(self, d3_id: str) -> dict:
+        """Open a D3FEND countermeasure page in the browser (only ids from the bundled map)."""
+        try:
+            import webbrowser
+            m = d3fendmod.load(resource_path("content"))["countermeasures"].get(str(d3_id))
+            if not m or not str(m.get("url", "")).startswith("https://d3fend.mitre.org/"):
+                raise ValueError("unknown D3FEND technique")
+            if not webbrowser.open(m["url"], new=2):
+                raise ValueError("no web browser found")
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
     def gap_analyze(self, target_id: str, detections: list, include_disabled: bool = False) -> dict:
         """Deployed detections against the hunt coverage of `target_id`."""
         try:
@@ -1556,6 +1570,12 @@ class Api(MoreApi, MalwareApi):
                                        d.get("kind", "rule"))
                      for d in (detections or []) if isinstance(d, dict)]
             res = gapsmod.analyze(clean, store.coverage(target_id), store.technique_list(), bool(include_disabled))
+            idx = d3fendmod.load(resource_path("content"))
+            for r in res["rows"]:   # MITRE D3FEND countermeasures next to each gap
+                if r["category"] in ("gap", "blind"):
+                    r["d3fend"] = [{k: m[k] for k in ("id", "name", "tactic")}
+                                   for m in d3fendmod.for_technique(idx, r["id"], 4)]
+            res["d3fend_source"] = idx.get("source", "")
             if self._data_dir is not None:  # the Intel feed ranks items your detections already cover lower
                 try:
                     intel_store.save_deployed(self._data_dir, {t for d in clean if d.get("enabled", True) or include_disabled

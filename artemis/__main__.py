@@ -6,7 +6,7 @@ standalone HTML file;
 from ARTEMIS_NVD_API_KEY, ARTEMIS_OTX_API_KEY, ARTEMIS_MISP_URL / ARTEMIS_MISP_KEY, ARTEMIS_GIB_USER /
 ARTEMIS_GIB_API_KEY); `--intel-digest PATH [--intel-platform ID]` writes the top of the feed as .md or .pdf;
 `--run-scheduled [--all]` runs the scheduled hunts that are due (connections from ARTEMIS_<PLATFORM>_URL /
-ARTEMIS_<PLATFORM>_TOKEN); `--build-atomic-index`, `--build-catalog`, `--build-sigma-bundle` and `--build-yara-bundle` build the bundled content at build time."""
+ARTEMIS_<PLATFORM>_TOKEN); `--build-atomic-index`, `--build-d3fend-index`, `--build-catalog`, `--build-sigma-bundle` and `--build-yara-bundle` build the bundled content at build time."""
 import argparse
 import json
 import sys
@@ -206,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--all", action="store_true", help="with --run-scheduled: run every enabled schedule now")
     parser.add_argument("--build-atomic-index", nargs=2, metavar=("INDEX_YAML", "OUT_JSON"), type=Path,
                         help="build content/atomic_tests.json from Atomic Red Team's atomics/Indexes/index.yaml")
+    parser.add_argument("--build-d3fend-index", nargs=2, metavar=("D3FEND_TTL", "OUT_JSON"), type=Path,
+                        help="build content/d3fend_map.json from the D3FEND ontology (d3fend-protege.ttl)")
     parser.add_argument("--check-yara-curated", action="store_true",
                         help="compile every curated YARA rule with yara-python (warns only) and exit")
     args = parser.parse_args(argv)
@@ -220,6 +222,12 @@ def main(argv: list[str] | None = None) -> int:
         doc = atomic.build_index(args.build_atomic_index[0].read_text(encoding="utf-8"))
         args.build_atomic_index[1].write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         print(f"Wrote {args.build_atomic_index[1]} ({len(doc['techniques'])} techniques)")
+        return 0
+    if args.build_d3fend_index:
+        from artemis import d3fend
+        doc = d3fend.build_index(args.build_d3fend_index[0].read_text(encoding="utf-8"))
+        args.build_d3fend_index[1].write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"Wrote {args.build_d3fend_index[1]} ({len(doc['techniques'])} techniques)")
         return 0
     if args.intel_refresh:
         return _intel_refresh(args.intel_only)

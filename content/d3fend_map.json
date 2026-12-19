@@ -1,0 +1,5565 @@
+{
+"version": "",
+"built": "2026-12-19",
+"source": "MITRE D3FEND ontology (MIT)",
+"techniques": {
+"T0800": [
+"D3-RFUM",
+"D3-NTF"
+],
+"T0801": [
+"D3-NTF"
+],
+"T0802": [
+"D3-NTF"
+],
+"T0803": [
+"D3-NTF"
+],
+"T0805": [
+"D3-NTF",
+"D3-MAN",
+"D3-MENCR"
+],
+"T0807": [
+"D3-CDP"
+],
+"T0809": [
+"D3-CDP"
+],
+"T0811": [
+"D3-NTF"
+],
+"T0812": [
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC"
+],
+"T0814": [
+"D3-RFUM",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T0816": [
+"D3-CDP"
+],
+"T0817": [
+"D3-HD",
+"D3-UA",
+"D3-URA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IAA",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T0819": [
+"D3-ISVA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-FRIDL",
+"D3-ITF",
+"D3-NTF"
+],
+"T0820": [
+"D3-SFCV",
+"D3-MBT",
+"D3-PCSV",
+"D3-SSC",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T0822": [
+"D3-ANET",
+"D3-ISVA",
+"D3-RAPA",
+"D3-SDA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-FRIDL",
+"D3-ITF",
+"D3-NTF"
+],
+"T0823": [
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI"
+],
+"T0830": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T0834": [
+"D3-SCA",
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI"
+],
+"T0836": [
+"D3-NTF"
+],
+"T0839": [
+"D3-RFUM",
+"D3-NTF"
+],
+"T0840": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T0842": [
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T0843": [
+"D3-SBV"
+],
+"T0843.001": [
+"D3-SBV"
+],
+"T0843.002": [
+"D3-SBV"
+],
+"T0843.003": [
+"D3-SBV"
+],
+"T0845": [
+"D3-SBV"
+],
+"T0846": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PSA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-SCA",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T0846.001": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PSA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-SCA",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T0846.002": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PSA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-SCA",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T0846.003": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PSA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-SCA",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T0847": [
+"D3-RH"
+],
+"T0848": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CDP",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T0851": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T0852": [
+"D3-SCA"
+],
+"T0853": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T0855": [
+"D3-NTF"
+],
+"T0856": [
+"D3-MAN",
+"D3-MENCR",
+"D3-NTF"
+],
+"T0857": [
+"D3-NTF",
+"D3-MAN",
+"D3-MENCR"
+],
+"T0858": [
+"D3-ACH",
+"D3-DRA"
+],
+"T0859": [
+"D3-CDP",
+"D3-ANET",
+"D3-AZET",
+"D3-JFAPA",
+"D3-RAPA",
+"D3-SDA",
+"D3-DAM",
+"D3-LAM"
+],
+"T0860": [
+"D3-RH",
+"D3-DNL"
+],
+"T0863": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T0865": [
+"D3-HD",
+"D3-SMRA",
+"D3-SRA",
+"D3-EF",
+"D3-DP",
+"D3-ER",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-ITF",
+"D3-NTF",
+"D3-DF",
+"D3-FEV"
+],
+"T0866": [
+"D3-PSEP",
+"D3-SAOR",
+"D3-SFCV",
+"D3-CAA",
+"D3-MBT",
+"D3-PCSV",
+"D3-SSC",
+"D3-NTF",
+"D3-MAN",
+"D3-MENCR",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-ER"
+],
+"T0867": [
+"D3-ER"
+],
+"T0868": [
+"D3-ACH",
+"D3-DRA"
+],
+"T0869": [
+"D3-NTF",
+"D3-OTF",
+"D3-MAN",
+"D3-MENCR",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-RRID"
+],
+"T0871": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T0873": [
+"D3-SBV"
+],
+"T0873.001": [
+"D3-SBV"
+],
+"T0874": [
+"D3-MBT",
+"D3-PCSV",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T0878": [
+"D3-MAN",
+"D3-MENCR",
+"D3-NTF"
+],
+"T0884": [
+"D3-CAA",
+"D3-RPA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T0885": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-MAN",
+"D3-MENCR",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T0886": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T0887": [
+"D3-DNL"
+],
+"T0888": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PSA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-NTF",
+"D3-FE",
+"D3-CAA",
+"D3-FA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-SCA",
+"D3-SFA",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF",
+"D3-DF",
+"D3-FEV"
+],
+"T0889": [
+"D3-SBV"
+],
+"T0890": [
+"D3-SFCV",
+"D3-MBT",
+"D3-PCSV",
+"D3-SSC",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T0891": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T0892": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T0893": [
+"D3-FE",
+"D3-FA",
+"D3-USICA",
+"D3-NTF",
+"D3-DF",
+"D3-FEV"
+],
+"T0894": [
+"D3-PSEP",
+"D3-SAOR",
+"D3-SCP",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PSA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-NTF",
+"D3-FE",
+"D3-CAA",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-FC",
+"D3-MBT",
+"D3-PCSV",
+"D3-RTA",
+"D3-RFUM",
+"D3-SCA",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF",
+"D3-DF",
+"D3-FEV"
+],
+"T0895": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PSA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-NTF",
+"D3-FE",
+"D3-CAA",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-SCA",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF",
+"D3-DF",
+"D3-FEV"
+],
+"T1001": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1001.001": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1001.002": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1001.003": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1003": [
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI",
+"D3-SDM",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-SFA",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1003.001": [
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI",
+"D3-SDM"
+],
+"T1003.002": [
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI",
+"D3-SDM"
+],
+"T1003.003": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1003.004": [
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI",
+"D3-SDM"
+],
+"T1003.005": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1003.006": [
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1003.007": [
+"D3-SFA",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1003.008": [
+"D3-CH",
+"D3-CRO",
+"D3-FE",
+"D3-CCSA",
+"D3-FA",
+"D3-DF",
+"D3-DUC",
+"D3-FEV"
+],
+"T1005": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-IDA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1007": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T1008": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1010": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T1011": [
+"D3-APCA",
+"D3-CSPP",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1011.001": [
+"D3-APCA",
+"D3-CSPP",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1012": [
+"D3-SCP",
+"D3-SCA"
+],
+"T1014": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1016": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV"
+],
+"T1016.001": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV"
+],
+"T1016.002": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV"
+],
+"T1018": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PSA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-NTF",
+"D3-FE",
+"D3-CAA",
+"D3-FA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-SCA",
+"D3-SFA",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF",
+"D3-DF",
+"D3-FEV"
+],
+"T1020": [
+"D3-APCA",
+"D3-CSPP",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1020.001": [
+"D3-APCA",
+"D3-CSPP",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1021": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1021.001": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1021.002": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1021.003": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1021.004": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1021.005": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1021.006": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1021.007": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1021.008": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1025": [
+"D3-RH"
+],
+"T1027": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1027.001": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1027.002": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1027.004": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1029": [
+"D3-APCA",
+"D3-CSPP",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1030": [
+"D3-APCA",
+"D3-CSPP",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1033": [
+"D3-PSEP",
+"D3-SAOR",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-FA",
+"D3-MBT",
+"D3-PCSV",
+"D3-SCA",
+"D3-DF",
+"D3-FEV"
+],
+"T1036": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV",
+"D3-SFA",
+"D3-SJA",
+"D3-CA",
+"D3-SCA"
+],
+"T1036.001": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1036.003": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-SFA",
+"D3-DF",
+"D3-FEV"
+],
+"T1036.004": [
+"D3-SJA"
+],
+"T1036.005": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SCA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1036.006": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1037": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-SICA"
+],
+"T1037.001": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1037.002": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1037.004": [
+"D3-DA",
+"D3-EFA",
+"D3-SICA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1037.005": [
+"D3-SICA"
+],
+"T1039": [
+"D3-DNR"
+],
+"T1040": [
+"D3-DNSTA"
+],
+"T1041": [
+"D3-CA",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-FA",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-DF",
+"D3-FEV"
+],
+"T1047": [
+"D3-ANAA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-SCA",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1048": [
+"D3-APCA",
+"D3-CSPP",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1048.001": [
+"D3-APCA",
+"D3-CSPP",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1048.002": [
+"D3-CA",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-FA",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF",
+"D3-DF",
+"D3-FEV"
+],
+"T1048.003": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1049": [
+"D3-SCA"
+],
+"T1052": [
+"D3-RH"
+],
+"T1052.001": [
+"D3-RH"
+],
+"T1053": [
+"D3-PSA",
+"D3-SJA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-PLA",
+"D3-PSMD",
+"D3-SCA",
+"D3-SDM",
+"D3-ABPI",
+"D3-KBPI"
+],
+"T1053.001": [
+"D3-PSA",
+"D3-SJA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-PLA",
+"D3-PSMD",
+"D3-SCA",
+"D3-SDM",
+"D3-ABPI",
+"D3-KBPI"
+],
+"T1053.002": [
+"D3-PSA",
+"D3-SJA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-PLA",
+"D3-PSMD",
+"D3-SCA",
+"D3-SDM",
+"D3-ABPI",
+"D3-KBPI"
+],
+"T1053.003": [
+"D3-PSA",
+"D3-SJA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-PLA",
+"D3-PSMD",
+"D3-SCA",
+"D3-SDM",
+"D3-ABPI",
+"D3-KBPI"
+],
+"T1053.004": [
+"D3-PSA",
+"D3-SJA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-FA",
+"D3-PLA",
+"D3-PSMD",
+"D3-SCA",
+"D3-SDM",
+"D3-ABPI",
+"D3-KBPI",
+"D3-DF",
+"D3-FEV"
+],
+"T1053.005": [
+"D3-PSA",
+"D3-SJA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-PLA",
+"D3-PSMD",
+"D3-SCA",
+"D3-SDM",
+"D3-ABPI",
+"D3-KBPI"
+],
+"T1053.006": [
+"D3-PSA",
+"D3-SJA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-PLA",
+"D3-PSMD",
+"D3-SCA",
+"D3-SDM",
+"D3-ABPI",
+"D3-KBPI"
+],
+"T1053.007": [
+"D3-PSA",
+"D3-SJA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-PLA",
+"D3-PSMD",
+"D3-SCA",
+"D3-SDM",
+"D3-ABPI",
+"D3-KBPI"
+],
+"T1055": [
+"D3-SCA",
+"D3-FE",
+"D3-FA",
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-DF",
+"D3-FEV",
+"D3-DA",
+"D3-EFA",
+"D3-SFA",
+"D3-MBT",
+"D3-PCSV",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T1055.001": [
+"D3-SCA",
+"D3-FE",
+"D3-FA",
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-DF",
+"D3-FEV"
+],
+"T1055.002": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1055.003": [
+"D3-SCA",
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-DF",
+"D3-FEV"
+],
+"T1055.004": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T1055.005": [
+"D3-SCA",
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI"
+],
+"T1055.008": [
+"D3-SCA",
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI"
+],
+"T1055.009": [
+"D3-SFA",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1055.012": [
+"D3-MBT",
+"D3-PCSV",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T1055.013": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T1055.014": [
+"D3-SCA",
+"D3-FE",
+"D3-FA",
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-DF",
+"D3-FEV"
+],
+"T1056": [
+"D3-RH",
+"D3-IDA",
+"D3-SBV",
+"D3-MBT",
+"D3-PCSV",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T1056.001": [
+"D3-RH",
+"D3-IDA"
+],
+"T1056.003": [
+"D3-SBV"
+],
+"T1056.004": [
+"D3-MBT",
+"D3-PCSV",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T1057": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T1059": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.001": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.002": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.003": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.004": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.005": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.006": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.007": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.008": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.009": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.010": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.011": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.012": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1059.013": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1068": [
+"D3-SFCV",
+"D3-MBT",
+"D3-PCSV",
+"D3-SSC",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T1070": [
+"D3-FE",
+"D3-FA",
+"D3-SFA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-DNR"
+],
+"T1070.002": [
+"D3-FE",
+"D3-FA",
+"D3-SFA",
+"D3-DF",
+"D3-FEV"
+],
+"T1070.004": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1070.005": [
+"D3-DNR"
+],
+"T1071": [
+"D3-CA",
+"D3-RPA",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-FA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID",
+"D3-DF",
+"D3-FEV"
+],
+"T1071.001": [
+"D3-CA",
+"D3-RPA",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-FA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID",
+"D3-DF",
+"D3-FEV"
+],
+"T1071.002": [
+"D3-CA",
+"D3-RPA",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-FA",
+"D3-FC",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID",
+"D3-DF",
+"D3-FEV"
+],
+"T1071.003": [
+"D3-CA",
+"D3-RPA",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-FA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID",
+"D3-DF",
+"D3-FEV"
+],
+"T1071.004": [
+"D3-CA",
+"D3-DNSTA",
+"D3-RPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-RRID",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-FA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSDL",
+"D3-NTF",
+"D3-OTF",
+"D3-DF",
+"D3-FEV"
+],
+"T1071.005": [
+"D3-CA",
+"D3-RPA",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-FA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID",
+"D3-DF",
+"D3-FEV"
+],
+"T1072": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SBV",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1074": [
+"D3-FE",
+"D3-FA",
+"D3-FCA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SCA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL",
+"D3-DNR"
+],
+"T1074.001": [
+"D3-FE",
+"D3-FA",
+"D3-FCA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SCA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1074.002": [
+"D3-DNR"
+],
+"T1078": [
+"D3-CDP",
+"D3-ANET",
+"D3-AZET",
+"D3-JFAPA",
+"D3-RAPA",
+"D3-SDA",
+"D3-DAM",
+"D3-LAM"
+],
+"T1078.001": [
+"D3-CDP",
+"D3-ANET",
+"D3-AZET",
+"D3-JFAPA",
+"D3-RAPA",
+"D3-SDA",
+"D3-DAM",
+"D3-LAM"
+],
+"T1078.002": [
+"D3-CDP",
+"D3-ANET",
+"D3-AZET",
+"D3-DAM",
+"D3-JFAPA",
+"D3-RAPA",
+"D3-SDA",
+"D3-LAM"
+],
+"T1078.003": [
+"D3-CDP",
+"D3-ANET",
+"D3-AZET",
+"D3-JFAPA",
+"D3-LAM",
+"D3-RAPA",
+"D3-SDA",
+"D3-DAM"
+],
+"T1078.004": [
+"D3-CDP",
+"D3-ANET",
+"D3-AZET",
+"D3-JFAPA",
+"D3-RAPA",
+"D3-SDA",
+"D3-DAM",
+"D3-LAM"
+],
+"T1080": [
+"D3-DNR"
+],
+"T1082": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-DE",
+"D3-SCA"
+],
+"T1083": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1087": [
+"D3-LAM",
+"D3-CDP",
+"D3-DAM"
+],
+"T1087.001": [
+"D3-LAM",
+"D3-CDP"
+],
+"T1087.002": [
+"D3-DAM",
+"D3-CDP"
+],
+"T1087.004": [
+"D3-CDP"
+],
+"T1090": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF",
+"D3-RPA",
+"D3-DNSTA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-OTF",
+"D3-RRID"
+],
+"T1090.001": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1090.002": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1090.003": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1090.004": [
+"D3-RPA"
+],
+"T1091": [
+"D3-RH"
+],
+"T1092": [
+"D3-RH"
+],
+"T1095": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1098": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1098.001": [
+"D3-CDP",
+"D3-CH",
+"D3-CRO",
+"D3-ANAA",
+"D3-CCSA",
+"D3-DUC",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-DAM",
+"D3-LAM",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1098.002": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1098.003": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1098.004": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1098.005": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1098.006": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1098.007": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1102": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1102.001": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1102.002": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1102.003": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1104": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1105": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1106": [
+"D3-SCA",
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI"
+],
+"T1110": [
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-ANET",
+"D3-RAPA",
+"D3-SDA",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1110.001": [
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-ANET",
+"D3-RAPA",
+"D3-SDA",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1110.002": [
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1110.003": [
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-ANAA",
+"D3-ANET",
+"D3-RAPA",
+"D3-SDA",
+"D3-CH",
+"D3-CRO",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-CCSA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-DUC"
+],
+"T1110.004": [
+"D3-ANAA",
+"D3-ANET",
+"D3-RAPA",
+"D3-SDA",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1111": [
+"D3-RH"
+],
+"T1112": [
+"D3-SCP"
+],
+"T1113": [
+"D3-SCA"
+],
+"T1114": [
+"D3-HD",
+"D3-SMRA",
+"D3-SRA",
+"D3-EF",
+"D3-ER",
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-ACH",
+"D3-DRA"
+],
+"T1114.001": [
+"D3-HD",
+"D3-SMRA",
+"D3-SRA",
+"D3-EF",
+"D3-ER",
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1114.002": [
+"D3-ER"
+],
+"T1114.003": [
+"D3-ACH",
+"D3-DRA"
+],
+"T1119": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1123": [
+"D3-RH",
+"D3-IDA"
+],
+"T1124": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T1125": [
+"D3-RH",
+"D3-IDA"
+],
+"T1132": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1132.001": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1132.002": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1133": [
+"D3-ANET",
+"D3-AZET",
+"D3-JFAPA",
+"D3-RAPA",
+"D3-SDA"
+],
+"T1134": [
+"D3-TB",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DST",
+"D3-DUC",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T1134.001": [
+"D3-TB",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DST",
+"D3-DUC"
+],
+"T1134.002": [
+"D3-TB",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DST",
+"D3-DUC"
+],
+"T1134.003": [
+"D3-TB",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DST",
+"D3-DUC"
+],
+"T1134.004": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T1136": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1136.001": [
+"D3-CDP",
+"D3-LAM",
+"D3-DAM"
+],
+"T1136.002": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1136.003": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1137": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV",
+"D3-RKD",
+"D3-SCP"
+],
+"T1137.001": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV",
+"D3-RKD"
+],
+"T1137.002": [
+"D3-RKD"
+],
+"T1137.003": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1137.006": [
+"D3-SCP"
+],
+"T1140": [
+"D3-DA",
+"D3-EFA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV"
+],
+"T1142": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1185": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1187": [
+"D3-ANET",
+"D3-RAPA",
+"D3-SDA",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1189": [
+"D3-PSEP",
+"D3-SAOR",
+"D3-HD",
+"D3-UA",
+"D3-URA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IAA",
+"D3-ISVA",
+"D3-MBT",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PCSV",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1190": [
+"D3-PSEP",
+"D3-SAOR",
+"D3-DQSA",
+"D3-ISVA",
+"D3-APCA",
+"D3-CSPP",
+"D3-MBT",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PCSV",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-FRIDL",
+"D3-ITF",
+"D3-NTF"
+],
+"T1195": [
+"D3-RH",
+"D3-HBWP",
+"D3-IDA",
+"D3-DNL",
+"D3-DKE",
+"D3-DKF"
+],
+"T1195.003": [
+"D3-RH",
+"D3-HBWP",
+"D3-IDA",
+"D3-DNL",
+"D3-DKE",
+"D3-DKF"
+],
+"T1197": [
+"D3-IPCTA",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1199": [
+"D3-CAA",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1200": [
+"D3-RH",
+"D3-HBWP",
+"D3-IDA",
+"D3-DNL",
+"D3-DKE",
+"D3-DKF"
+],
+"T1203": [
+"D3-SFCV",
+"D3-MBT",
+"D3-PCSV",
+"D3-SSC",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T1204": [
+"D3-HD",
+"D3-UA",
+"D3-URA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF",
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1204.001": [
+"D3-HD",
+"D3-UA",
+"D3-URA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1204.002": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1205": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1205.001": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1205.002": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1207": [
+"D3-SCP",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1210": [
+"D3-PSEP",
+"D3-SAOR",
+"D3-SFCV",
+"D3-CAA",
+"D3-MBT",
+"D3-PCSV",
+"D3-SSC",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-IPCTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-BDI",
+"D3-NTF"
+],
+"T1211": [
+"D3-SFCV",
+"D3-MBT",
+"D3-PCSV",
+"D3-SSC",
+"D3-PSEP",
+"D3-SAOR"
+],
+"T1212": [
+"D3-SFCV",
+"D3-MBT",
+"D3-PCSV",
+"D3-SSC",
+"D3-PSEP",
+"D3-SAOR",
+"D3-SBV"
+],
+"T1213": [
+"D3-DNR"
+],
+"T1213.001": [
+"D3-DNR"
+],
+"T1213.002": [
+"D3-DNR"
+],
+"T1218": [
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA",
+"D3-RKD",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF",
+"D3-DA",
+"D3-EFA",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-PSEP",
+"D3-SAOR",
+"D3-MBT",
+"D3-PCSV",
+"D3-SCP"
+],
+"T1218.001": [
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA"
+],
+"T1218.002": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-SCA",
+"D3-RKD"
+],
+"T1218.003": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PSA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-SCA",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1218.005": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-DA",
+"D3-EFA",
+"D3-SCA"
+],
+"T1218.011": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV"
+],
+"T1218.013": [
+"D3-PSEP",
+"D3-SAOR",
+"D3-MBT",
+"D3-PCSV",
+"D3-SCA"
+],
+"T1218.014": [
+"D3-SCP"
+],
+"T1219": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1219.001": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1219.002": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1219.003": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1220": [
+"D3-FE",
+"D3-FA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SCA",
+"D3-SFA"
+],
+"T1486": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1489": [
+"D3-SBV"
+],
+"T1491": [
+"D3-DNR"
+],
+"T1491.002": [
+"D3-DNR"
+],
+"T1497": [
+"D3-SCA"
+],
+"T1497.003": [
+"D3-SCA"
+],
+"T1498": [
+"D3-ISVA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-FRIDL",
+"D3-ITF",
+"D3-NTF"
+],
+"T1498.001": [
+"D3-ISVA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-FRIDL",
+"D3-ITF",
+"D3-NTF"
+],
+"T1498.002": [
+"D3-ISVA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-FRIDL",
+"D3-ITF",
+"D3-NTF"
+],
+"T1499": [
+"D3-ISVA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-FRIDL",
+"D3-ITF",
+"D3-NTF"
+],
+"T1499.002": [
+"D3-ISVA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-FRIDL",
+"D3-ITF",
+"D3-NTF"
+],
+"T1505": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-CS",
+"D3-DLV",
+"D3-TL",
+"D3-VI",
+"D3-SCA",
+"D3-ABPI",
+"D3-ER",
+"D3-PLA",
+"D3-PSMD",
+"D3-KBPI",
+"D3-DA",
+"D3-EFA",
+"D3-SDM"
+],
+"T1505.001": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-CS",
+"D3-DLV",
+"D3-TL",
+"D3-VI",
+"D3-SCA",
+"D3-ABPI"
+],
+"T1505.002": [
+"D3-ER"
+],
+"T1505.003": [
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI",
+"D3-DA",
+"D3-EFA",
+"D3-SDM",
+"D3-EAL",
+"D3-EDL"
+],
+"T1518": [
+"D3-SCA",
+"D3-RKD"
+],
+"T1518.001": [
+"D3-SCA",
+"D3-RKD"
+],
+"T1528": [
+"D3-TB",
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DST",
+"D3-DUC"
+],
+"T1531": [
+"D3-CDP",
+"D3-DAM",
+"D3-LAM"
+],
+"T1534": [
+"D3-HD",
+"D3-SMRA",
+"D3-SRA",
+"D3-EF",
+"D3-ER",
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1539": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1542": [
+"D3-BA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1542.003": [
+"D3-BA"
+],
+"T1542.005": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1543": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-SFA",
+"D3-SCP"
+],
+"T1543.001": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1543.002": [
+"D3-FE",
+"D3-FA",
+"D3-SFA",
+"D3-DF",
+"D3-FEV"
+],
+"T1543.003": [
+"D3-SCP"
+],
+"T1543.004": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1546": [
+"D3-RKD",
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-USICA",
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI",
+"D3-SDM",
+"D3-SCA",
+"D3-SCP",
+"D3-ACH",
+"D3-DRA"
+],
+"T1546.001": [
+"D3-RKD"
+],
+"T1546.002": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-RKD"
+],
+"T1546.003": [
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1546.004": [
+"D3-USICA",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1546.005": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1546.006": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1546.007": [
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI",
+"D3-SDM",
+"D3-RKD"
+],
+"T1546.008": [
+"D3-ANAA",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-EAL",
+"D3-EDL",
+"D3-NTF",
+"D3-DF",
+"D3-FEV",
+"D3-RKD"
+],
+"T1546.009": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV",
+"D3-RKD"
+],
+"T1546.010": [
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV",
+"D3-RKD"
+],
+"T1546.012": [
+"D3-SCP"
+],
+"T1546.014": [
+"D3-ACH",
+"D3-DRA",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1546.015": [
+"D3-SCP",
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1547": [
+"D3-DA",
+"D3-EFA",
+"D3-SICA",
+"D3-EAL",
+"D3-EDL",
+"D3-RKD",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-USICA"
+],
+"T1547.001": [
+"D3-DA",
+"D3-EFA",
+"D3-SICA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1547.002": [
+"D3-RKD"
+],
+"T1547.003": [
+"D3-RKD"
+],
+"T1547.004": [
+"D3-RKD"
+],
+"T1547.005": [
+"D3-RKD"
+],
+"T1547.006": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1547.007": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1547.008": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1547.009": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-EAL",
+"D3-EDL",
+"D3-DF",
+"D3-FEV"
+],
+"T1547.010": [
+"D3-RKD"
+],
+"T1547.011": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1547.015": [
+"D3-USICA"
+],
+"T1548": [
+"D3-DA",
+"D3-EFA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV",
+"D3-RKD",
+"D3-SFA",
+"D3-SCP",
+"D3-FCA",
+"D3-CDP"
+],
+"T1548.002": [
+"D3-DA",
+"D3-EFA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI",
+"D3-FE",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV",
+"D3-RKD"
+],
+"T1548.003": [
+"D3-FE",
+"D3-FA",
+"D3-SFA",
+"D3-DF",
+"D3-FEV"
+],
+"T1548.004": [
+"D3-SCP",
+"D3-SCA",
+"D3-FCA",
+"D3-PSA",
+"D3-EAL",
+"D3-EDL",
+"D3-HBPI"
+],
+"T1548.005": [
+"D3-CDP"
+],
+"T1550": [
+"D3-TB",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CH",
+"D3-CRO",
+"D3-CAA",
+"D3-CCSA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF",
+"D3-DST",
+"D3-DUC",
+"D3-ANET",
+"D3-RAPA",
+"D3-SDA"
+],
+"T1550.001": [
+"D3-TB",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CH",
+"D3-CRO",
+"D3-CAA",
+"D3-CCSA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF",
+"D3-DST",
+"D3-DUC"
+],
+"T1550.002": [
+"D3-ANET",
+"D3-RAPA",
+"D3-SDA"
+],
+"T1550.003": [
+"D3-ANET",
+"D3-RAPA",
+"D3-SDA"
+],
+"T1550.004": [
+"D3-CH",
+"D3-CRO",
+"D3-APCA",
+"D3-CSPP",
+"D3-CCSA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-DUC"
+],
+"T1552": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1552.001": [
+"D3-CH",
+"D3-CRO",
+"D3-FE",
+"D3-CCSA",
+"D3-FA",
+"D3-DF",
+"D3-DUC",
+"D3-FEV",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1552.002": [
+"D3-CH",
+"D3-CRO",
+"D3-SCP",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1552.003": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-FE",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1552.004": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1552.005": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1552.006": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1552.007": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1552.008": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1553": [
+"D3-RKD"
+],
+"T1553.003": [
+"D3-RKD"
+],
+"T1555": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1555.001": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1555.002": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1555.003": [
+"D3-FE",
+"D3-FA",
+"D3-SCA",
+"D3-DF",
+"D3-FEV"
+],
+"T1555.004": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1555.005": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1555.006": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1556": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-RKD",
+"D3-SFA"
+],
+"T1556.002": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-RKD"
+],
+"T1556.003": [
+"D3-FE",
+"D3-FA",
+"D3-SFA",
+"D3-DF",
+"D3-FEV"
+],
+"T1557": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1557.001": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1557.002": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1557.003": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1557.004": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1558": [
+"D3-CH",
+"D3-CRO",
+"D3-TB",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1558.001": [
+"D3-CH",
+"D3-CRO",
+"D3-TB",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1558.002": [
+"D3-CH",
+"D3-CRO",
+"D3-TB",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1558.003": [
+"D3-RTA",
+"D3-CH",
+"D3-CRO",
+"D3-TB",
+"D3-APCA",
+"D3-CSPP",
+"D3-CCSA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-DUC"
+],
+"T1558.004": [
+"D3-CH",
+"D3-CRO",
+"D3-TB",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1558.005": [
+"D3-CH",
+"D3-CRO",
+"D3-TB",
+"D3-CCSA",
+"D3-DUC"
+],
+"T1560": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1560.001": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1560.002": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1560.003": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1561": [
+"D3-DKP"
+],
+"T1561.001": [
+"D3-DKP"
+],
+"T1561.002": [
+"D3-DKP"
+],
+"T1562": [
+"D3-SDM",
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI",
+"D3-ACH",
+"D3-DRA",
+"D3-SICA",
+"D3-RKD",
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-EHB"
+],
+"T1562.001": [
+"D3-SDM",
+"D3-PLA",
+"D3-PSMD",
+"D3-PSA",
+"D3-ABPI",
+"D3-HBPI",
+"D3-KBPI"
+],
+"T1562.002": [
+"D3-ACH",
+"D3-DRA",
+"D3-SICA"
+],
+"T1562.003": [
+"D3-RKD",
+"D3-ACH",
+"D3-DRA",
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1562.009": [
+"D3-SICA"
+],
+"T1562.013": [
+"D3-EHB"
+],
+"T1563": [
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1563.001": [
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1563.002": [
+"D3-ANAA",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1564": [
+"D3-USICA",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-SCP",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SBV",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL",
+"D3-ACH",
+"D3-DRA"
+],
+"T1564.002": [
+"D3-USICA",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1564.003": [
+"D3-SCP",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1564.005": [
+"D3-SCP"
+],
+"T1564.006": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SBV",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1564.007": [
+"D3-FE",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1564.008": [
+"D3-ACH",
+"D3-DRA"
+],
+"T1565": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1565.001": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1565.002": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-CAA",
+"D3-FC",
+"D3-RTA",
+"D3-RFUM",
+"D3-DNSDL",
+"D3-ITF",
+"D3-OTF"
+],
+"T1565.003": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1566": [
+"D3-HD",
+"D3-SMRA",
+"D3-SRA",
+"D3-EF",
+"D3-ER",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-ITF",
+"D3-NTF",
+"D3-DF",
+"D3-FEV",
+"D3-UA",
+"D3-URA",
+"D3-IAA",
+"D3-CA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1566.001": [
+"D3-HD",
+"D3-SMRA",
+"D3-SRA",
+"D3-EF",
+"D3-ER",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-ITF",
+"D3-NTF",
+"D3-DF",
+"D3-FEV"
+],
+"T1566.002": [
+"D3-HD",
+"D3-SMRA",
+"D3-SRA",
+"D3-UA",
+"D3-URA",
+"D3-EF",
+"D3-ER",
+"D3-FE",
+"D3-APCA",
+"D3-CSPP",
+"D3-DA",
+"D3-EFA",
+"D3-FA",
+"D3-IAA",
+"D3-ISVA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-ITF",
+"D3-NTF",
+"D3-DF",
+"D3-FEV"
+],
+"T1566.003": [
+"D3-FE",
+"D3-FA",
+"D3-HD",
+"D3-UA",
+"D3-URA",
+"D3-DF",
+"D3-FEV",
+"D3-CA",
+"D3-DA",
+"D3-EFA",
+"D3-IAA",
+"D3-SFA",
+"D3-EAL",
+"D3-EDL"
+],
+"T1567": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1567.001": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1567.002": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1567.003": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1567.004": [
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF",
+"D3-OTF"
+],
+"T1568": [
+"D3-DNSTA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-RRID",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSDL",
+"D3-NTF",
+"D3-OTF"
+],
+"T1568.001": [
+"D3-DNSTA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-RRID",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSDL",
+"D3-NTF",
+"D3-OTF"
+],
+"T1568.002": [
+"D3-DNSTA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-RRID",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSDL",
+"D3-NTF",
+"D3-OTF"
+],
+"T1568.003": [
+"D3-DNSTA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-RRID",
+"D3-APCA",
+"D3-CSPP",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RPA",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSDL",
+"D3-NTF",
+"D3-OTF"
+],
+"T1570": [
+"D3-APCA",
+"D3-CSPP",
+"D3-CAA",
+"D3-FC",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-NTF"
+],
+"T1571": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1572": [
+"D3-RPA",
+"D3-APCA",
+"D3-CSPP",
+"D3-DNSTA",
+"D3-NTCD",
+"D3-NTSA",
+"D3-PHDURA",
+"D3-PMAD",
+"D3-RTSD",
+"D3-UGLPA",
+"D3-DNSAL",
+"D3-FRDDL",
+"D3-NTF",
+"D3-OTF",
+"D3-RRID"
+],
+"T1573": [
+"D3-RPA",
+"D3-OTF"
+],
+"T1573.001": [
+"D3-RPA",
+"D3-OTF"
+],
+"T1573.002": [
+"D3-CA",
+"D3-FE",
+"D3-FA",
+"D3-RPA",
+"D3-OTF",
+"D3-DF",
+"D3-FEV"
+],
+"T1574": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-SBV",
+"D3-SFA",
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-SICA",
+"D3-RKD"
+],
+"T1574.001": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1574.002": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1574.004": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1574.005": [
+"D3-SBV"
+],
+"T1574.006": [
+"D3-FE",
+"D3-FA",
+"D3-SFA",
+"D3-DF",
+"D3-FEV"
+],
+"T1574.007": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1574.008": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1574.009": [
+"D3-DA",
+"D3-EFA",
+"D3-EAL",
+"D3-EDL",
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV"
+],
+"T1574.010": [
+"D3-SBV"
+],
+"T1574.011": [
+"D3-SICA"
+],
+"T1574.012": [
+"D3-FE",
+"D3-FA",
+"D3-DF",
+"D3-FEV",
+"D3-RKD"
+],
+"T1578": [
+"D3-EHB"
+],
+"T1578.002": [
+"D3-EHB"
+],
+"T1578.003": [
+"D3-EHB"
+],
+"T1578.004": [
+"D3-EHB"
+],
+"T1606": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1606.001": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1606.002": [
+"D3-CH",
+"D3-CRO",
+"D3-CCSA",
+"D3-DUC",
+"D3-CDP",
+"D3-OTP",
+"D3-PR",
+"D3-SPP",
+"D3-TB"
+],
+"T1614": [
+"D3-ACH",
+"D3-DRA"
+],
+"T1614.001": [
+"D3-SCP",
+"D3-ACH",
+"D3-DRA"
+],
+"T1619": [
+"D3-HBWP",
+"D3-RH",
+"D3-DKE",
+"D3-DKF"
+],
+"T1620": [
+"D3-PSEP",
+"D3-SAOR",
+"D3-MBT",
+"D3-PCSV"
+],
+"T1649": [
+"D3-CP",
+"D3-CERO",
+"D3-CA",
+"D3-FE",
+"D3-FA",
+"D3-SBV",
+"D3-DF",
+"D3-FEV"
+]
+},
+"countermeasures": {
+"D3-ABPI": {
+"id": "D3-ABPI",
+"name": "Application-based Process Isolation",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:Application-basedProcessIsolation/",
+"definition": "Application code which prevents its own subroutines from accessing intra-process / internal memory space."
+},
+"D3-ACH": {
+"id": "D3-ACH",
+"name": "Application Configuration Hardening",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:ApplicationConfigurationHardening/",
+"definition": "Modifying an application's configuration to reduce its attack surface."
+},
+"D3-ANAA": {
+"id": "D3-ANAA",
+"name": "Administrative Network Activity Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:AdministrativeNetworkActivityAnalysis/",
+"definition": "Detection of unauthorized use of administrative network protocols by analyzing network activity against a baseline."
+},
+"D3-ANET": {
+"id": "D3-ANET",
+"name": "Authentication Event Thresholding",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:AuthenticationEventThresholding/",
+"definition": "Collecting authentication events, creating a baseline user profile, and determining whether authentication events are consistent with the baseline profile."
+},
+"D3-APCA": {
+"id": "D3-APCA",
+"name": "Application Protocol Command Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ApplicationProtocolCommandAnalysis/",
+"definition": "Analyzing application protocol level remote commands to detect unauthorized activity."
+},
+"D3-AZET": {
+"id": "D3-AZET",
+"name": "Authorization Event Thresholding",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:AuthorizationEventThresholding/",
+"definition": "Collecting authorization events, creating a baseline user profile, and determining whether authorization events are consistent with the baseline profile."
+},
+"D3-BA": {
+"id": "D3-BA",
+"name": "Bootloader Authentication",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:BootloaderAuthentication/",
+"definition": "Cryptographically authenticating the bootloader software before system boot."
+},
+"D3-BDI": {
+"id": "D3-BDI",
+"name": "Broadcast Domain Isolation",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:BroadcastDomainIsolation/",
+"definition": "Broadcast isolation restricts the number of computers a host can contact on their LAN."
+},
+"D3-CA": {
+"id": "D3-CA",
+"name": "Certificate Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:CertificateAnalysis/",
+"definition": "Analyzing Public Key Infrastructure certificates to detect if they have been misconfigured or spoofed using both network traffic, certificate fields and third-party logs."
+},
+"D3-CAA": {
+"id": "D3-CAA",
+"name": "Connection Attempt Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ConnectionAttemptAnalysis/",
+"definition": "Analyzing failed connections in a network to detect unauthorized activity."
+},
+"D3-CCSA": {
+"id": "D3-CCSA",
+"name": "Credential Compromise Scope Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:CredentialCompromiseScopeAnalysis/",
+"definition": "Determining which credentials may have been compromised by analyzing the user logon history of a particular system."
+},
+"D3-CDP": {
+"id": "D3-CDP",
+"name": "Change Default Password",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:ChangeDefaultPassword/",
+"definition": "Changing the default password means replacing the factory-set credentials with a strong, unique password before the device is deployed, preventing unauthorized access."
+},
+"D3-CERO": {
+"id": "D3-CERO",
+"name": "Certificate Rotation",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:CertificateRotation/",
+"definition": "Certificate rotation involves replacing digital certificates and their private keys to maintain cryptographic integrity and trust, mitigating key compromise risks and ensuring continuous secure communications."
+},
+"D3-CH": {
+"id": "D3-CH",
+"name": "Credential Hardening",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:CredentialHardening/",
+"definition": "Credential Hardening techniques modify system or network properties in order to protect system or network/domain credentials."
+},
+"D3-CP": {
+"id": "D3-CP",
+"name": "Certificate Pinning",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:CertificatePinning/",
+"definition": "Persisting either a server's X.509 certificate or their public key and comparing that to server's presented identity to allow for greater client confidence in the remote server's identity for SSL connections."
+},
+"D3-CRO": {
+"id": "D3-CRO",
+"name": "Credential Rotation",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:CredentialRotation/",
+"definition": "Credential rotation is a security procedure in which authentication credentials, such as passwords, API keys, or certificates, are regularly changed or replaced to minimize the risk of unauthorized access."
+},
+"D3-CS": {
+"id": "D3-CS",
+"name": "Credential Scrubbing",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:CredentialScrubbing/",
+"definition": "The systematic removal of hard-coded credentials from source code to prevent accidental exposure and unauthorized access."
+},
+"D3-CSPP": {
+"id": "D3-CSPP",
+"name": "Client-server Payload Profiling",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:Client-serverPayloadProfiling/",
+"definition": "Comparing client-server request and response payloads to a baseline profile to identify outliers."
+},
+"D3-DA": {
+"id": "D3-DA",
+"name": "Dynamic Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:DynamicAnalysis/",
+"definition": "Executing or opening a file in a synthetic \"sandbox\" environment to determine if the file is a malicious program or if the file exploits another program such as a document reader."
+},
+"D3-DAM": {
+"id": "D3-DAM",
+"name": "Domain Account Monitoring",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:DomainAccountMonitoring/",
+"definition": "Monitoring the existence of or changes to Domain User Accounts."
+},
+"D3-DE": {
+"id": "D3-DE",
+"name": "Decoy Environment",
+"tactic": "Deceive",
+"url": "https://d3fend.mitre.org/technique/d3f:DecoyEnvironment/",
+"definition": "A Decoy Environment comprises hosts and networks for the purposes of deceiving an attacker."
+},
+"D3-DF": {
+"id": "D3-DF",
+"name": "Decoy File",
+"tactic": "Deceive",
+"url": "https://d3fend.mitre.org/technique/d3f:DecoyFile/",
+"definition": "A file created for the purposes of deceiving an adversary."
+},
+"D3-DKE": {
+"id": "D3-DKE",
+"name": "Disk Erasure",
+"tactic": "Evict",
+"url": "https://d3fend.mitre.org/technique/d3f:DiskErasure/",
+"definition": "Disk Erasure is the process of securely deleting all data on a disk to ensure that it cannot be recovered by any means."
+},
+"D3-DKF": {
+"id": "D3-DKF",
+"name": "Disk Formatting",
+"tactic": "Evict",
+"url": "https://d3fend.mitre.org/technique/d3f:DiskFormatting/",
+"definition": "Disk Formatting is the process of preparing a data storage device, such as a hard drive, solid-state drive, or USB flash drive, for initial use."
+},
+"D3-DKP": {
+"id": "D3-DKP",
+"name": "Disk Partitioning",
+"tactic": "Evict",
+"url": "https://d3fend.mitre.org/technique/d3f:DiskPartitioning/",
+"definition": "Disk Partitioning is the process of dividing a disk into multiple distinct sections, known as partitions."
+},
+"D3-DLV": {
+"id": "D3-DLV",
+"name": "Domain Logic Validation",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:DomainLogicValidation/",
+"definition": "Validation of variable state in the context of the domain application."
+},
+"D3-DNL": {
+"id": "D3-DNL",
+"name": "Directional Network Link",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:DirectionalNetworkLink/",
+"definition": "Enforce one-way network communication by preventing two-way communication."
+},
+"D3-DNR": {
+"id": "D3-DNR",
+"name": "Decoy Network Resource",
+"tactic": "Deceive",
+"url": "https://d3fend.mitre.org/technique/d3f:DecoyNetworkResource/",
+"definition": "Deploying a network resource for the purposes of deceiving an adversary."
+},
+"D3-DNSAL": {
+"id": "D3-DNSAL",
+"name": "DNS Allowlisting",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:DNSAllowlisting/",
+"definition": "Permitting only approved domains and their subdomains to be resolved."
+},
+"D3-DNSDL": {
+"id": "D3-DNSDL",
+"name": "DNS Denylisting",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:DNSDenylisting/",
+"definition": "Blocking DNS Network Traffic based on criteria such as IP address, domain name, or DNS query type."
+},
+"D3-DNSTA": {
+"id": "D3-DNSTA",
+"name": "DNS Traffic Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:DNSTrafficAnalysis/",
+"definition": "Analysis of domain name metadata, including name and DNS records, to determine whether the domain is likely to resolve to an undesirable host."
+},
+"D3-DP": {
+"id": "D3-DP",
+"name": "Decoy Persona",
+"tactic": "Deceive",
+"url": "https://d3fend.mitre.org/technique/d3f:DecoyPersona/",
+"definition": "Establishing a fake online identity to misdirect, deceive, and or interact with adversaries."
+},
+"D3-DQSA": {
+"id": "D3-DQSA",
+"name": "Database Query String Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:DatabaseQueryStringAnalysis/",
+"definition": "Analyzing database queries to detect [SQL Injection](https://capec.mitre.org/data/definitions/66.html)."
+},
+"D3-DRA": {
+"id": "D3-DRA",
+"name": "Disable Remote Access",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:DisableRemoteAccess/",
+"definition": "Limiting access to a computing device which is not required through or from a non-organization-controlled network."
+},
+"D3-DST": {
+"id": "D3-DST",
+"name": "Decoy Session Token",
+"tactic": "Deceive",
+"url": "https://d3fend.mitre.org/technique/d3f:DecoySessionToken/",
+"definition": "An authentication token created for the purposes of deceiving an adversary."
+},
+"D3-DUC": {
+"id": "D3-DUC",
+"name": "Decoy User Credential",
+"tactic": "Deceive",
+"url": "https://d3fend.mitre.org/technique/d3f:DecoyUserCredential/",
+"definition": "A Credential created for the purpose of deceiving an adversary."
+},
+"D3-EAL": {
+"id": "D3-EAL",
+"name": "Executable Allowlisting",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:ExecutableAllowlisting/",
+"definition": "Using a digital signature to authenticate a file before opening."
+},
+"D3-EDL": {
+"id": "D3-EDL",
+"name": "Executable Denylisting",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:ExecutableDenylisting/",
+"definition": "Blocking the execution of files on a host in accordance with defined application policy rules."
+},
+"D3-EF": {
+"id": "D3-EF",
+"name": "Email Filtering",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:EmailFiltering/",
+"definition": "Filtering incoming email traffic based on specific criteria."
+},
+"D3-EFA": {
+"id": "D3-EFA",
+"name": "Emulated File Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:EmulatedFileAnalysis/",
+"definition": "Emulating instructions in a file looking for specific patterns."
+},
+"D3-EHB": {
+"id": "D3-EHB",
+"name": "Endpoint Health Beacon",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:EndpointHealthBeacon/",
+"definition": "Monitoring the security status of an endpoint by sending periodic messages with health status, where absence of a response may indicate that the endpoint has been compromised."
+},
+"D3-ER": {
+"id": "D3-ER",
+"name": "Email Removal",
+"tactic": "Evict",
+"url": "https://d3fend.mitre.org/technique/d3f:EmailRemoval/",
+"definition": "The email removal technique deletes email files from system storage."
+},
+"D3-FA": {
+"id": "D3-FA",
+"name": "File Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:FileAnalysis/",
+"definition": "File Analysis is an analytic process to determine a file's status. For example: virus, trojan, benign, malicious, trusted, unauthorized, sensitive, etc."
+},
+"D3-FC": {
+"id": "D3-FC",
+"name": "File Carving",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:FileCarving/",
+"definition": "Identifying and extracting files from network application protocols through the use of network stream reassembly software."
+},
+"D3-FCA": {
+"id": "D3-FCA",
+"name": "File Creation Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:FileCreationAnalysis/",
+"definition": "Analyzing the properties of file create system call invocations."
+},
+"D3-FE": {
+"id": "D3-FE",
+"name": "File Encryption",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:FileEncryption/",
+"definition": "Encrypting a file using a cryptographic key."
+},
+"D3-FEV": {
+"id": "D3-FEV",
+"name": "File Eviction",
+"tactic": "Evict",
+"url": "https://d3fend.mitre.org/technique/d3f:FileEviction/",
+"definition": "File eviction techniques delete files from system storage."
+},
+"D3-FRDDL": {
+"id": "D3-FRDDL",
+"name": "Forward Resolution Domain Denylisting",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:ForwardResolutionDomainDenylisting/",
+"definition": "Blocking a lookup based on the query's domain name value."
+},
+"D3-FRIDL": {
+"id": "D3-FRIDL",
+"name": "Forward Resolution IP Denylisting",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:ForwardResolutionIPDenylisting/",
+"definition": "Blocking a DNS lookup's answer's IP address value."
+},
+"D3-HBPI": {
+"id": "D3-HBPI",
+"name": "Hardware-based Process Isolation",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:Hardware-basedProcessIsolation/",
+"definition": "Preventing one process from writing to the memory space of another process through hardware based address manager implementations."
+},
+"D3-HBWP": {
+"id": "D3-HBWP",
+"name": "Hardware-based Write Protection",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:Hardware-basedWriteProtection/",
+"definition": "Physical methods of preventing data from being written to computer storage."
+},
+"D3-HD": {
+"id": "D3-HD",
+"name": "Homoglyph Detection",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:HomoglyphDetection/",
+"definition": "Comparing strings using a variety of techniques to determine if a deceptive or malicious string is being presented to a user."
+},
+"D3-IAA": {
+"id": "D3-IAA",
+"name": "Identifier Activity Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:IdentifierActivityAnalysis/",
+"definition": "Taking known malicious identifiers and determining if they are present in a system."
+},
+"D3-IDA": {
+"id": "D3-IDA",
+"name": "Input Device Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:InputDeviceAnalysis/",
+"definition": "Operating system level mechanisms to prevent abusive input device exploitation."
+},
+"D3-IPCTA": {
+"id": "D3-IPCTA",
+"name": "IPC Traffic Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:IPCTrafficAnalysis/",
+"definition": "Analyzing standard inter process communication (IPC) protocols to detect deviations from normal protocol activity."
+},
+"D3-ISVA": {
+"id": "D3-ISVA",
+"name": "Inbound Session Volume Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:InboundSessionVolumeAnalysis/",
+"definition": "Analyzing inbound network session or connection attempt volume."
+},
+"D3-ITF": {
+"id": "D3-ITF",
+"name": "Inbound Traffic Filtering",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:InboundTrafficFiltering/",
+"definition": "Restricting network traffic originating from untrusted networks destined towards a private host or enclave."
+},
+"D3-JFAPA": {
+"id": "D3-JFAPA",
+"name": "Job Function Access Pattern Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:JobFunctionAccessPatternAnalysis/",
+"definition": "Detecting anomalies in user access patterns by comparing user access activity to behavioral profiles that categorize users by role such as job title, function, department."
+},
+"D3-KBPI": {
+"id": "D3-KBPI",
+"name": "Kernel-based Process Isolation",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:Kernel-basedProcessIsolation/",
+"definition": "Using kernel-level capabilities to isolate processes."
+},
+"D3-LAM": {
+"id": "D3-LAM",
+"name": "Local Account Monitoring",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:LocalAccountMonitoring/",
+"definition": "Analyzing local user accounts to detect unauthorized activity."
+},
+"D3-MAN": {
+"id": "D3-MAN",
+"name": "Message Authentication",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:MessageAuthentication/",
+"definition": "Authenticating the sender of a message and ensuring message integrity."
+},
+"D3-MBT": {
+"id": "D3-MBT",
+"name": "Memory Boundary Tracking",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:MemoryBoundaryTracking/",
+"definition": "Analyzing a call stack for return addresses which point to unexpected memory locations."
+},
+"D3-MENCR": {
+"id": "D3-MENCR",
+"name": "Message Encryption",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:MessageEncryption/",
+"definition": "Encrypting a message body using a cryptographic key."
+},
+"D3-NTCD": {
+"id": "D3-NTCD",
+"name": "Network Traffic Community Deviation",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficCommunityDeviation/",
+"definition": "Establishing baseline communities of network hosts and identifying statistically divergent inter-community communication."
+},
+"D3-NTF": {
+"id": "D3-NTF",
+"name": "Network Traffic Filtering",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficFiltering/",
+"definition": "Restricting network traffic originating from any location."
+},
+"D3-NTSA": {
+"id": "D3-NTSA",
+"name": "Network Traffic Signature Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficSignatureAnalysis/",
+"definition": "Analyzing network traffic and compares it to known signatures"
+},
+"D3-OTF": {
+"id": "D3-OTF",
+"name": "Outbound Traffic Filtering",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:OutboundTrafficFiltering/",
+"definition": "Restricting network traffic originating from a private host or enclave destined towards untrusted networks."
+},
+"D3-OTP": {
+"id": "D3-OTP",
+"name": "One-time Password",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:One-timePassword/",
+"definition": "A one-time password is valid for only one user authentication."
+},
+"D3-PCSV": {
+"id": "D3-PCSV",
+"name": "Process Code Segment Verification",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ProcessCodeSegmentVerification/",
+"definition": "Comparing the \"text\" or \"code\" memory segments to a source of truth."
+},
+"D3-PHDURA": {
+"id": "D3-PHDURA",
+"name": "Per Host Download-Upload Ratio Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:PerHostDownload-UploadRatioAnalysis/",
+"definition": "Detecting anomalies that indicate malicious activity by comparing the amount of data downloaded versus data uploaded by a host."
+},
+"D3-PLA": {
+"id": "D3-PLA",
+"name": "Process Lineage Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ProcessLineageAnalysis/",
+"definition": "Identification of suspicious processes executing on an end-point device by examining the ancestry and siblings of a process, and the associated metadata of each node on the tree, such as process execution, duration, and order relative to siblings and ancestors."
+},
+"D3-PMAD": {
+"id": "D3-PMAD",
+"name": "Protocol Metadata Anomaly Detection",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ProtocolMetadataAnomalyDetection/",
+"definition": "Collecting network communication protocol metadata and identifying statistical outliers."
+},
+"D3-PR": {
+"id": "D3-PR",
+"name": "Password Rotation",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:PasswordRotation/",
+"definition": "Password rotation is a security policy that mandates the periodic change of user account passwords to mitigate the risk of unauthorized access due to compromised credentials."
+},
+"D3-PSA": {
+"id": "D3-PSA",
+"name": "Process Spawn Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ProcessSpawnAnalysis/",
+"definition": "Analyzing spawn arguments or attributes of a process to detect processes that are unauthorized."
+},
+"D3-PSEP": {
+"id": "D3-PSEP",
+"name": "Process Segment Execution Prevention",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:ProcessSegmentExecutionPrevention/",
+"definition": "Preventing execution of any address in a memory region other than the code segment."
+},
+"D3-PSMD": {
+"id": "D3-PSMD",
+"name": "Process Self-Modification Detection",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ProcessSelf-ModificationDetection/",
+"definition": "Detects processes that modify, change, or replace their own code at runtime."
+},
+"D3-RAPA": {
+"id": "D3-RAPA",
+"name": "Resource Access Pattern Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ResourceAccessPatternAnalysis/",
+"definition": "Analyzing the resources accessed by a user to identify unauthorized activity."
+},
+"D3-RFUM": {
+"id": "D3-RFUM",
+"name": "Remote Firmware Update Monitoring",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:RemoteFirmwareUpdateMonitoring/",
+"definition": "Monitoring of remote firmware update commands to identify unauthorized software installations."
+},
+"D3-RH": {
+"id": "D3-RH",
+"name": "Radiation Hardening",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:RadiationHardening/",
+"definition": "Radiation hardening is the process of making electronic components and circuits resistant to damage or malfunction caused by high levels of ionizing radiation."
+},
+"D3-RKD": {
+"id": "D3-RKD",
+"name": "Registry Key Deletion",
+"tactic": "Evict",
+"url": "https://d3fend.mitre.org/technique/d3f:RegistryKeyDeletion/",
+"definition": "Delete a registry key."
+},
+"D3-RPA": {
+"id": "D3-RPA",
+"name": "Relay Pattern Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:RelayPatternAnalysis/",
+"definition": "The detection of an internal host relaying traffic between the internal network and the external network."
+},
+"D3-RRID": {
+"id": "D3-RRID",
+"name": "Reverse Resolution IP Denylisting",
+"tactic": "Isolate",
+"url": "https://d3fend.mitre.org/technique/d3f:ReverseResolutionIPDenylisting/",
+"definition": "Blocking a reverse lookup based on the query's IP address value."
+},
+"D3-RTA": {
+"id": "D3-RTA",
+"name": "RPC Traffic Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:RPCTrafficAnalysis/",
+"definition": "Monitoring the activity of remote procedure calls in communication traffic to establish standard protocol operations and potential attacker activities."
+},
+"D3-RTSD": {
+"id": "D3-RTSD",
+"name": "Remote Terminal Session Detection",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:RemoteTerminalSessionDetection/",
+"definition": "Detection of an unauthorized remote live terminal console session by examining network traffic to a network host."
+},
+"D3-SAOR": {
+"id": "D3-SAOR",
+"name": "Segment Address Offset Randomization",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:SegmentAddressOffsetRandomization/",
+"definition": "Randomizing the base (start) address of one or more segments of memory during the initialization of a process."
+},
+"D3-SBV": {
+"id": "D3-SBV",
+"name": "Service Binary Verification",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ServiceBinaryVerification/",
+"definition": "Analyzing changes in service binary files by comparing to a source of truth."
+},
+"D3-SCA": {
+"id": "D3-SCA",
+"name": "System Call Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:SystemCallAnalysis/",
+"definition": "Analyzing system calls to determine whether a process is exhibiting unauthorized behavior."
+},
+"D3-SCP": {
+"id": "D3-SCP",
+"name": "System Configuration Permissions",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:SystemConfigurationPermissions/",
+"definition": "Restricting system configuration modifications to a specific user or group of users."
+},
+"D3-SDA": {
+"id": "D3-SDA",
+"name": "Session Duration Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:SessionDurationAnalysis/",
+"definition": "Analyzing the duration of user sessions in order to detect unauthorized activity."
+},
+"D3-SDM": {
+"id": "D3-SDM",
+"name": "System Daemon Monitoring",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:SystemDaemonMonitoring/",
+"definition": "Tracking changes to the state or configuration of critical system level processes."
+},
+"D3-SFA": {
+"id": "D3-SFA",
+"name": "System File Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:SystemFileAnalysis/",
+"definition": "Monitoring system files such as authentication databases, configuration files, system logs, and system executables for modification or tampering."
+},
+"D3-SFCV": {
+"id": "D3-SFCV",
+"name": "Stack Frame Canary Validation",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:StackFrameCanaryValidation/",
+"definition": "Comparing a value stored in a stack frame with a known good value in order to prevent or detect a memory segment overwrite."
+},
+"D3-SICA": {
+"id": "D3-SICA",
+"name": "System Init Config Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:SystemInitConfigAnalysis/",
+"definition": "Analysis of any system process startup configuration."
+},
+"D3-SJA": {
+"id": "D3-SJA",
+"name": "Scheduled Job Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ScheduledJobAnalysis/",
+"definition": "Analysis of source files, processes, destination files, or destination servers associated with a scheduled job to detect unauthorized use of job scheduling."
+},
+"D3-SMRA": {
+"id": "D3-SMRA",
+"name": "Sender MTA Reputation Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:SenderMTAReputationAnalysis/",
+"definition": "Characterizing the reputation of mail transfer agents (MTA) to determine the security risk in emails."
+},
+"D3-SPP": {
+"id": "D3-SPP",
+"name": "Strong Password Policy",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:StrongPasswordPolicy/",
+"definition": "Modifying system configuration to increase password strength."
+},
+"D3-SRA": {
+"id": "D3-SRA",
+"name": "Sender Reputation Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:SenderReputationAnalysis/",
+"definition": "Ascertaining sender reputation based on information associated with a message (e.g. email/instant messaging)."
+},
+"D3-SSC": {
+"id": "D3-SSC",
+"name": "Shadow Stack Comparisons",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:ShadowStackComparisons/",
+"definition": "Comparing a call stack in system memory with a shadow call stack maintained by the processor to determine unauthorized shellcode activity."
+},
+"D3-TB": {
+"id": "D3-TB",
+"name": "Token Binding",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:TokenBinding/",
+"definition": "Token binding is a security mechanism used to enhance the protection of tokens, such as cookies or OAuth tokens, by binding them to a specific connection."
+},
+"D3-TL": {
+"id": "D3-TL",
+"name": "Trusted Library",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:TrustedLibrary/",
+"definition": ""
+},
+"D3-UA": {
+"id": "D3-UA",
+"name": "URL Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:URLAnalysis/",
+"definition": "Determining if a URL is benign or malicious by analyzing the URL or its components."
+},
+"D3-UGLPA": {
+"id": "D3-UGLPA",
+"name": "User Geolocation Logon Pattern Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:UserGeolocationLogonPatternAnalysis/",
+"definition": "Monitoring geolocation data of user logon attempts and comparing it to a baseline user behavior profile to identify anomalies in logon location."
+},
+"D3-URA": {
+"id": "D3-URA",
+"name": "URL Reputation Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:URLReputationAnalysis/",
+"definition": "Analyzing the reputation of a URL."
+},
+"D3-USICA": {
+"id": "D3-USICA",
+"name": "User Session Init Config Analysis",
+"tactic": "Detect",
+"url": "https://d3fend.mitre.org/technique/d3f:UserSessionInitConfigAnalysis/",
+"definition": "Analyzing modifications to user session config files such as .bashrc or .bash_profile."
+},
+"D3-VI": {
+"id": "D3-VI",
+"name": "Variable Initialization",
+"tactic": "Harden",
+"url": "https://d3fend.mitre.org/technique/d3f:VariableInitialization/",
+"definition": "Setting variables to a known value before use."
+}
+}
+}
