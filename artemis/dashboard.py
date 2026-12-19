@@ -56,7 +56,7 @@ def render(s: dict) -> str:
              (t.get("cases_open", 0), "open cases", ""),
              (t.get("scheduled", 0), "nightly scheduled hunts", ""),
              (t.get("new_hits", 0), "new hits from scheduled hunts (7 days)", "bad" if t.get("new_hits") else "ok"),
-             (t.get("drift_alerts", 0), "data sources that stopped or dropped", "bad" if t.get("drift_alerts") else "ok")]
+             (t.get("drift_alerts", 0), "data source alerts (stopped, dropped or a field gone)", "bad" if t.get("drift_alerts") else "ok")]
     out.append("<div class=\"tiles\">" + "".join(f"<div class=\"tile {c}\"><b>{_e(v)}</b><span>{lab}</span></div>" for v, lab, c in tiles) + "</div>")
     plats = s.get("platforms") or []
     if plats:

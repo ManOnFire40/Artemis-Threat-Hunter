@@ -64,7 +64,7 @@ def check(profile: dict, new_inv: dict, knowledge: dict, depends: dict | None = 
     h_old = window_hours((base_inv.get("meta") or {}).get("window")) or 24 * 7
     h_new = window_hours((new_inv.get("meta") or {}).get("window")) or h_old
     kinds_k = (knowledge or {}).get("kinds") or {}
-    findings, seen_src = [], set()
+    findings, seen_src, seen_field = [], set(), set()
     for kind, entry in (mapping.get("kinds") or {}).items():
         if entry.get("status") in ("unsupported", "off"):
             continue
@@ -95,7 +95,8 @@ def check(profile: dict, new_inv: dict, knowledge: dict, depends: dict | None = 
             of, nf = set(old[sid].get("fields") or []), set((new.get(sid) or {}).get("fields") or [])
             if of and nf and n > 0:
                 for f, val in _mapped_fields(mapping, kind).items():
-                    if val in of and val not in nf:
+                    if val in of and val not in nf and (sid, val) not in seen_field:
+                        seen_field.add((sid, val))
                         findings.append({"level": "field", "kind": kind, "source": name, "source_id": sid,
                                          "field": val, "artemis_field": f,
                                          "text": f"{name} no longer has the field {val} ({f})",

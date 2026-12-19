@@ -29,9 +29,9 @@
   <ul>
     <li><b>Sections:</b> <b>Home | Hunt | Detect | Intel | Investigate</b>. Each section keeps a few tabs:
       <ul>
-        <li><b>Hunt</b>: <b>Techniques</b>, <b>Hunt plan</b>, <b>IOCs</b>, <b>Campaigns</b>.</li>
-        <li><b>Detect</b>: <b>Rules</b>, <b>Rule library</b>, <b>Convert</b>, <b>Coverage</b>.</li>
-        <li><b>Intel</b>: <b>Intel feed</b>, <b>News</b>, <b>Threat actors</b>.</li>
+        <li><b>Hunt</b>: <b>Techniques</b>, <b>Hunt plan</b>, <b>Playbooks</b>, <b>IOCs</b>, <b>Campaigns</b>, <b>Scheduled</b>.</li>
+        <li><b>Detect</b>: <b>Rules</b>, <b>Rule library</b>, <b>Convert</b>, <b>Coverage</b>, <b>Attack simulation</b>.</li>
+        <li><b>Intel</b>: <b>Intel feed</b>, <b>News</b>, <b>Malware</b>, <b>Threat actors</b>.</li>
         <li><b>Investigate</b>: <b>Cases</b>.</li>
       </ul>
       A section reopens the tab you last used in it. The <kbd>g</kbd> shortcuts still open any tab directly (see
@@ -43,13 +43,15 @@
       (<span class="doc-pill doc-verified">verified</span>, <span class="doc-pill doc-docs">docs-only</span> or
       <span class="doc-pill doc-env">your SIEM</span>), <b>Ask AI</b>, the <b>Settings</b> (gear) menu, <b>Docs and
       help</b> (<b>?</b>, opens these Docs) and <b>About</b>.</li>
-    <li><b>Small windows:</b> when the header no longer fits on one line, the sections move to a second row across
-      the full width, so the title, the Platform menu and the buttons are never cut off. Below about 1100 px the
+    <li><b>Small windows:</b> on laptops (about 1000 to 1700 px wide) the header tightens step by step (shorter
+      labels, icon-only Find and Ask AI) and stays on one row. Only when it still does not fit do the sections move
+      to a second row across the full width, so the title, the Platform menu and the buttons are never cut off. Below about 1100 px the
       technique list becomes a drawer (the menu button on the left).</li>
     <li><b>Tab description:</b> next to the section's tabs, one line says what the open tab is for:
       <ul>
         <li><b>Techniques</b>: pick an ATT&amp;CK technique to get ready-to-copy hunt queries, YARA and Sigma rules for your platform.</li>
         <li><b>Hunt plan</b>: turn a hypothesis or a threat actor into a plan: data sources to check and queries in order.</li>
+        <li><b>Playbooks</b>: several hunts chained into one guided flow: run each stage, record what you found, save the report.</li>
         <li><b>IOCs</b>: paste hashes, IPs, domains or URLs and get hunt queries for them on your platform.</li>
         <li><b>Campaigns</b>: group techniques into a hunt campaign and track what you hunted and when.</li>
         <li><b>Rules</b>: browse, search and export every YARA and Sigma rule in Artemis, your own included.</li>
@@ -58,6 +60,7 @@
         <li><b>Coverage</b>: see which ATT&amp;CK techniques each platform can hunt, compare platforms and find detection gaps.</li>
         <li><b>Intel feed</b>: new CVEs, exploited vulnerabilities, campaigns and news, ranked for your environment, each one a hunt plan away.</li>
         <li><b>News</b>: read security news and research, then build the hunt plan for what an article describes.</li>
+        <li><b>Malware</b>: malware analysis reports from your sandbox, public research and Group-IB, each with its IOCs, artifacts and a hunt plan.</li>
         <li><b>Threat actors</b>: look up well-known threat actors and their TTPs, then build a hunt plan against one.</li>
         <li><b>Cases</b>: keep an investigation's evidence, verdicts, notes and timeline, then export the hunt report.</li>
         <li><b>Docs</b>: how every feature works, with screenshots and keyboard shortcuts.</li>
@@ -559,6 +562,68 @@
   </ul>
 </section>
 
+<section id="doc-malware">
+  <h2>Malware: analysis reports, static analysis and hunt plans</h2>
+  <figure><img src="docs/malware.jpg" alt="The Malware tab with an AgentTesla sandbox report: hashes, techniques and indicators, each box with Copy">
+    <figcaption>The <b>Malware</b> tab (Intel section, <kbd>g</kbd> <kbd>w</kbd>): an imported CAPE report with its
+      hashes, ATT&amp;CK techniques and indicators.</figcaption></figure>
+  <ul>
+    <li><b>Import reports…</b> reads sandbox and analysis reports by meaning, not by one fixed layout: CAPE and
+      Cuckoo, VirusTotal behaviour summaries, Hybrid Analysis, ANY.RUN, Joe Sandbox, Triage, STIX 2.1 bundles, and the
+      text of a malware write-up (Markdown, HTML or plain text). <b>Paste a report…</b> takes the same as text.</li>
+    <li>Each report gives the family, the sample's hashes, the ATT&amp;CK techniques, the network indicators
+      (private addresses and well-known benign domains are left out), and artifacts: commands, files, registry
+      persistence keys and named pipes. Every box keeps <b>Copy</b>; <b>Copy IOCs</b> and <b>Hunt IOCs</b> take the
+      indicators to the IOCs tab.</li>
+    <li><b>Refresh</b> reads public malware research (ANY.RUN, Elastic Security Labs, The DFIR Report, CERT Polska,
+      Sekoia, Securelist, Check Point Research, Unit 42, Talos, ESET, FortiGuard, Proofpoint, Malwarebytes and SANS
+      ISC), like the News tab. General feeds are filtered to malware posts. <b>Sources…</b> turns feeds on or off and
+      adds your own.</li>
+    <li><b>abuse.ch</b> (MalwareBazaar and ThreatFox) needs a free Auth-Key in <b>Sources…</b>; it is kept in memory
+      for the session, or read from <code>ARTEMIS_ABUSECH_KEY</code>, and never saved. <b>Group-IB…</b> connects
+      Group-IB Threat Intelligence; <b>Refresh</b> then also pulls its malware profiles and their C2 servers
+      (collections <code>malware/malware</code> and <code>malware/cnc</code>).</li>
+    <li><b>Build hunt plan</b> opens the plan on the Hunt plan tab: the report's techniques in order, an IOC sweep,
+      and <b>Artifacts from the analysis</b> (the sample's files, persistence keys and pipes as queries on your
+      platform). <b>Report (PDF)</b> and <b>Report (Markdown)</b> save a malware analysis report.</li>
+  </ul>
+  <h3 id="doc-malware-static">Static analysis (no AI needed)</h3>
+  <figure><img src="docs/malware-static.jpg" alt="Static analysis of a Windows executable: score 46 of 100, Suspicious, with process injection imports and a writable and executable section">
+    <figcaption><b>Analyze a file (static)…</b>: the file is never run. Score, verdict and findings, each with its
+      ATT&amp;CK technique.</figcaption></figure>
+  <ul>
+    <li><b>Analyze a file (static)…</b> works on any file up to 200 MB, fully without AI: hashes, file type, entropy,
+      strings and indicators for every file, plus by type:
+      <ul>
+        <li>Windows executables and DLLs: sections (entropy, writable and executable), imports grouped by what they do
+          (process injection, credential access, keylogging, anti-debugging, networking and more), imphash, exports,
+          overlay, signature, .NET and TLS callbacks. Linux ELF and macOS Mach-O headers.</li>
+        <li>Office files: VBA macros and their auto-run entry points, remote template injection, DDE fields,
+          embedded objects and ActiveX; RTF exploit patterns; PDF JavaScript, auto actions, launch and embedded files;
+          Windows shortcuts (LNK) that run scripts.</li>
+        <li>Scripts (PowerShell, VBScript, JScript, batch, HTA, shell, Python): download cradles, obfuscation,
+          AMSI bypass, and encoded PowerShell decoded so you can read it. HTML smuggling. ZIP files are opened and what
+          is inside is analyzed; ISO and VHD images are flagged.</li>
+      </ul></li>
+    <li>Each finding counts toward a score of 100: <b>Likely malicious</b> from 60, <b>Suspicious</b> from 25,
+      otherwise <b>No strong signs</b> (static only). The result is a report like any other: IOCs, hunt plan and
+      PDF report.</li>
+  </ul>
+  <h3 id="doc-malware-ai">AI analysis assistant (optional upgrade)</h3>
+  <figure><img src="docs/malware-ai.jpg" alt="The AI analysis assistant's answer: verdict, what it does, ATT&amp;CK techniques and what to hunt for">
+    <figcaption><b>Analyze with AI</b> on a report: a written analysis on top of the static or sandbox results.</figcaption></figure>
+  <ul>
+    <li><b>Analyze with AI</b> appears only once an AI provider is set (see <a href="#doc-ai">AI assistant</a>).
+      Everything above works without it.</li>
+    <li>It sends the analysis results: findings, structure, a sample of strings, decoded payloads and indicators.
+      <b>The file itself is never sent</b>, and neither are your SIEM or EDR logs. <b>What will be sent</b> shows the
+      exact text first.</li>
+    <li>The answer gives a verdict with confidence, what the sample does, the likely family (only when the evidence
+      supports one), ATT&amp;CK techniques with their evidence, what to hunt for, next steps, and a YARA rule draft
+      built from strings in the material.</li>
+  </ul>
+</section>
+
 <section id="doc-intel-settings">
   <h2>Threat intel feeds: sources, keys and offline use</h2>
   <figure><img src="docs/intel-sources.jpg" alt="The Threat intel feeds window with sources, an optional NVD API key and Refresh now">
@@ -771,6 +836,29 @@
   </ul>
 </section>
 
+<section id="doc-playbooks">
+  <h2>Hunt playbooks</h2>
+  <figure><img src="docs/playbooks.jpg" alt="The Playbooks tab: a ransomware precursors run with stage outcomes and the queries of a stage">
+    <figcaption>The <b>Playbooks</b> tab (Hunt section, <kbd>g</kbd> <kbd>p</kbd>): a run of <b>Ransomware
+      precursors</b>, one stage with hits, and a stage's queries open inline.</figcaption></figure>
+  <ul>
+    <li>A playbook chains several hunts into one guided flow. Built in: <b>Ransomware precursors</b> (8 stages, from
+      the first loader to shadow copy deletion), <b>Credential theft sweep</b>, <b>Web shell on an internet-facing
+      server</b>, <b>Living off the land</b>, <b>Persistence sweep</b> and <b>Cloud account takeover</b>.</li>
+    <li>Each stage names its goal and ATT&amp;CK techniques. <b>Show the hunt queries</b> opens the stage's plan on
+      the platform in the header; every query keeps <b>Copy</b>, <b>Copy all queries</b> copies the stage.
+      <b>Open in Hunt plan</b> shows the full plan with its data sources.</li>
+    <li><b>Start a run</b>, then record each stage: <b>Hits found</b>, <b>Nothing found</b>, <b>Data missing</b> or
+      <b>Skipped</b>, with a note. Stages marked "worth running when an earlier stage found something" are the
+      follow-up steps. The verdict line says where activity was found, or where the result is inconclusive because
+      data was missing.</li>
+    <li>Runs are kept (<code>playbook-runs</code> in the data folder) so you can come back to one.
+      <b>Report (PDF)</b> and <b>Report (Markdown)</b> save the run with every stage's outcome and queries.</li>
+    <li><b>New playbook…</b> or <b>Copy and edit…</b> on a built-in one makes your own (saved in
+      <code>playbooks</code>).</li>
+  </ul>
+</section>
+
 <section id="doc-cases">
   <h2>Cases: notes and evidence</h2>
   <figure><img src="docs/case-save.jpg" alt="Run results with two rows ticked and the Save to case controls">
@@ -864,7 +952,14 @@
       ATT&amp;CK id are listed so you can map them.</li>
     <li><b>Gap report</b> saves the result as Markdown, gaps first, for the detection engineering backlog. From a
       gap, <b>Export…</b> on the technique's query turns the hunt into a detection.</li>
+    <li><b>Mitigate the gaps (MITRE D3FEND)</b>, under the grid, suggests countermeasures for each gap while its
+      detection is being written, grouped as <b>Harden</b>, <b>Detect</b> and <b>Isolate, evict or deceive</b>. They
+      come from the MITRE D3FEND ontology: a countermeasure is listed when it acts on the same artifact the technique
+      uses (a process, a file, a credential…). Click one to open it on d3fend.mitre.org. The gap report includes
+      them.</li>
   </ul>
+  <figure><img src="docs/d3fend.jpg" alt="D3FEND countermeasures next to each detection gap: harden, detect and isolate">
+    <figcaption>D3FEND countermeasures next to each gap.</figcaption></figure>
 </section>
 
 <section id="doc-team">
@@ -965,6 +1060,81 @@
   <p>Saved environments are listed at the top of Connect SIEM with <b>Use</b>, <b>Edit</b> (reopen the mapping
     without reconnecting) and <b>Delete</b>. They are stored as target files in the data folder
     (<code>siem-profiles\env_*.yaml</code>). Run Connect SIEM again when your sources or field names change.</p>
+</section>
+
+<section id="doc-drift">
+  <h2>Detection drift alerts</h2>
+  <figure><img src="docs/drift.jpg" alt="Detection drift alerts: Sysmon process start events stopped, fields gone, and the hunts that depend on them">
+    <figcaption><b>Settings › SIEM and EDR connections › Detection drift alerts…</b></figcaption></figure>
+  <ul>
+    <li>A hunt that reads a log source that stopped sending finds nothing and looks clean. Drift alerts catch that.
+      The discovery a SIEM environment was built from (see <a href="#doc-siem">Connect SIEM</a>) is the baseline.</li>
+    <li><b>Check from exported results…</b> reads the same discovery queries' results; <b>Check live
+      (read-only)…</b> runs them on Splunk, QRadar or Elastic with a token used for that check only.</li>
+    <li>It reports a source that <b>stopped</b> (or no longer sends the event ids a hunt reads), one that
+      <b>dropped</b> under a fifth of its usual rate (compared per hour, so a 24 hour check is fair against a 7 day
+      baseline), a <b>field</b> your hunts use that is gone, and <b>new</b> sources to map. Each line names how many
+      hunts and which scheduled hunts depend on it.</li>
+    <li>While an alert is open, a red <b>drift alert</b> button sits in the header. <b>Accept as the new baseline</b> after a planned change; <b>Save as Markdown</b> for the ticket. Checks are kept in
+      <code>drift</code> in the data folder.</li>
+  </ul>
+</section>
+
+<section id="doc-dashboard">
+  <h2>Read-only dashboard for managers</h2>
+  <figure><img src="docs/dashboard.jpg" alt="The manager dashboard: coverage tiles, gaps, open cases, drift alerts and coverage by platform">
+    <figcaption>The dashboard page: one read-only page, no script.</figcaption></figure>
+  <ul>
+    <li><b>Settings › Team, Git and customer reports › Read-only dashboard for managers…</b> builds one page with
+      techniques huntable and coverage, detection gaps (from your last gap analysis) with D3FEND mitigations, open
+      cases, scheduled hunts and their new hits, data source health from drift checks, coverage by platform and by
+      tactic, hunting activity and coverage over time.</li>
+    <li><b>Save as an HTML file…</b> to send it, or <b>Start the link</b> for a private link that refreshes on every
+      page load. The link has a random 128-bit path, only answers page views, and listens on this computer only
+      unless you tick <b>Reachable from the local network</b>. It stops when you stop it or close Artemis.</li>
+    <li>The page holds no query, log, indicator or credential. Sharing a link needs the <b>Lead</b> role when roles
+      are on.</li>
+  </ul>
+  <figure><img src="docs/dashboard-link.jpg" alt="The dashboard window with the private link running and its Copy button">
+    <figcaption>The private link, with <b>Copy</b>.</figcaption></figure>
+</section>
+
+<section id="doc-offline">
+  <h2>Offline bundle for air-gapped SOCs</h2>
+  <figure><img src="docs/offline.jpg" alt="The offline bundle window: content to pack, the passphrase and Open a bundle">
+    <figcaption><b>Settings › Import, export and share hunts › Offline bundle for air-gapped SOCs…</b></figcaption></figure>
+  <ul>
+    <li>On a machine with internet, sync what you need (Sigma rules, YARA Forge, the Intel feed, malware reports,
+      threat actor profiles), then <b>Build the bundle…</b>: one <code>.zip</code> in the format
+      <code>artemis-offline/1</code>.</li>
+    <li>Carry it across and press <b>Open a bundle…</b> on the machine with no internet. Every file is checked
+      against its SHA-256 before anything is written; with a shared <b>passphrase</b> the bundle is also signed
+      (HMAC-SHA256) and the signature is verified. Then pick what to apply.</li>
+    <li>Settings and source state stay on each machine, and no key, token or password is ever packed. Paths in a
+      bundle can never write outside their folder.</li>
+  </ul>
+</section>
+
+<section id="doc-roles">
+  <h2>Analyst roles and audit log</h2>
+  <figure><img src="docs/roles.jpg" alt="Analyst roles: four people with Admin, Lead, Analyst and Viewer roles, and the audit log with its hash chain">
+    <figcaption><b>Settings › Team, Git and customer reports › Analyst roles and audit log…</b></figcaption></figure>
+  <ul>
+    <li>Four roles: <b>Admin</b> (everything, including roles and team settings), <b>Lead</b> (analyst rights plus
+      deploying detections, Git push and the dashboard link), <b>Analyst</b> (hunt, run queries, write hunts, cases
+      and rules, import content) and <b>Viewer</b> (read only: browse, copy queries, build plans and save
+      reports).</li>
+    <li><b>Turn roles on</b> makes you admin; add people by name. <b>This is me</b> sets who is at this computer.
+      Someone not on the list is a viewer. In team mode the roster lives in the team folder, so the whole team
+      shares it.</li>
+    <li>Every change (saving a case or hunt, importing, running, exporting, syncing, settings) is written to the
+      <b>audit log</b>: when, who, role, action and target. Refused actions are logged too. Each line carries the
+      SHA-256 of the line before it, so an edited or deleted line breaks the <b>hash chain</b> and the window says
+      where. In team mode the log is also written to <code>AUDIT.jsonl</code> in the team folder. <b>Export
+      CSV…</b> saves it.</li>
+    <li>Roles are a guard rail for a shared workstation or team folder, not a security boundary against someone
+      who can edit the files.</li>
+  </ul>
 </section>
 
 <section id="doc-my-hunts">
@@ -1204,7 +1374,7 @@
     <tbody>
       <tr><td><kbd>/</kbd></td><td>Search techniques (or rules in the Rules tab)</td></tr>
       <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next technique</td></tr>
-      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>f</kbd>, <kbd>g</kbd> <kbd>n</kbd>, <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>o</kbd>, <kbd>g</kbd> <kbd>s</kbd>, <kbd>g</kbd> <kbd>x</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Intel feed, News, Docs, Home, Scheduled, Attack simulation</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>f</kbd>, <kbd>g</kbd> <kbd>n</kbd>, <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>o</kbd>, <kbd>g</kbd> <kbd>s</kbd>, <kbd>g</kbd> <kbd>x</kbd>, <kbd>g</kbd> <kbd>w</kbd>, <kbd>g</kbd> <kbd>p</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Intel feed, News, Docs, Home, Scheduled, Attack simulation, Malware, Playbooks</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Find a feature by name</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in, out, reset</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close a menu, window or the technique drawer</td></tr>
@@ -1252,6 +1422,9 @@ event_types:
     <li>The Intel feed maps CVEs and news to ATT&amp;CK techniques from their text, weakness and product: a
       mapping is a lead to hunt, not proof of what an attacker did. Some news sites block <b>Fetch the full
       article</b>; the feed's summary is kept then.</li>
+    <li>Malware report formats and the Group-IB malware collections are read by field meaning and were tested on
+      samples, not on every vendor's latest export. Static analysis is heuristic: a clean score is not proof a file
+      is safe.</li>
     <li>Connect SIEM reads a sample: an event type with no events in the time window shows as "Not in sample"
       and uses its channel's source.</li>
   </ul>

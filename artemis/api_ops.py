@@ -342,7 +342,7 @@ class OpsApi:
         for x in versions:
             cov = store.coverage(x.id)
             plats.append({"label": x.label, "techniques": len(cov), "queries": sum(sum(c.values()) for c in cov.values())})
-        plats.sort(key=lambda p: -p["techniques"])
+        plats = sorted((p for p in plats if p["techniques"]), key=lambda p: -p["techniques"])
         cov = set(store.coverage(v.id))
         totals, hunt = {}, {}
         for t in cat:
@@ -380,7 +380,7 @@ class OpsApi:
                            "cases_open": sum(1 for c in cases if c["status"] == "open"),
                            "scheduled": ss.get("enabled", 0), "new_hits": ss.get("new_hits", 0),
                            "drift_alerts": sum(r["counts"]["stopped"] + r["counts"]["dropped"] + r["counts"]["field"] for r in drift)},
-                "platforms": plats[:20], "tactics": tactics,
+                "platforms": plats[:12], "tactics": tactics,
                 "gaps": gaps_doc.get("gaps") or [] if gaps_doc.get("target_id") == v.id else [],
                 "activity": act, "recent_cases": [{"name": c["name"], "status": c["status"], "updated": c["modified"]} for c in cases[:8]],
                 "drift": drift, "history": hist}
