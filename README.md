@@ -27,11 +27,12 @@ Copy them, or run them on your own SIEM/EDR and see the hits inside Artemis.
 ## Video walkthrough
 
 <p align="center">
-  <a href="https://youtu.be/q-vSnNs-37o"><img src="artemis/ui/docs/video-walkthrough.jpg" alt="Artemis Threat Hunter video walkthrough on YouTube" width="640"></a>
+  <a href="https://youtu.be/XqqJIdp1LIk"><img src="artemis/ui/docs/video-walkthrough.jpg" alt="Artemis Threat Hunter video walkthrough on YouTube" width="640"></a>
 </p>
 
-An 11-minute narrated video shows every feature used and tested in the app, in 17 chapters:
-**[watch it on YouTube](https://youtu.be/q-vSnNs-37o)**. It is also linked from the in-app Docs tab
+A 16-minute narrated video, with subtitles, shows every feature used in the real app, in 24 chapters
+(Home, Hunt, Detect, Intel, Investigate, the AI assistant, team sharing and settings):
+**[watch it on YouTube](https://youtu.be/XqqJIdp1LIk)**. It is also linked from the in-app Docs tab
 (Getting started > Video walkthrough) and from the documentation PDF.
 
 ## What's new

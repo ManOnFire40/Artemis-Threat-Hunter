@@ -464,6 +464,6 @@ def test_docs_video_link_opens_in_the_browser_not_the_app(tmp_path):
         start = pg.url
         pg.locator(".docs-body a.doc-ext").first.click()
         pg.wait_for_timeout(200)
-        assert opened == ["https://youtu.be/q-vSnNs-37o"] and pg.url == start
+        assert opened == ["https://youtu.be/XqqJIdp1LIk"] and pg.url == start
         assert pg.locator(".docs-body img[alt*='video walkthrough']").count() == 1
         assert not errors
