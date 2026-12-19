@@ -44,6 +44,7 @@ from artemis import rule_health
 from artemis import rule_quality
 from artemis.api_more import MoreApi
 from artemis.api_malware import MalwareApi
+from artemis.api_ops import OpsApi
 from artemis import d3fend as d3fendmod
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
@@ -93,7 +94,7 @@ IMPORT_BUSY = {"error": "an import is running — wait for it to finish"}
 class AIEnvOff(ValueError):
     """An AI feature needs the analyst's environment data while the safeguard is off."""
 
-class Api(MoreApi, MalwareApi):
+class Api(MoreApi, MalwareApi, OpsApi):
     """Exposed to the page as window.pywebview.api. Public methods only; keep
     helpers underscored (pywebview exposes every public attribute)."""
 
@@ -115,6 +116,7 @@ class Api(MoreApi, MalwareApi):
         self._gib = None  # Group-IB TI connection: in memory for this session only, API key included
         self._actor_pending = None  # actors pulled or read, shown for review before they are saved
         self._pack = None  # the hunt pack opened for import (its document), until installed or replaced
+        self._install_role_guard()  # analyst roles: methods that change something check the role and are audited
 
     def _bind(self, window):
         self._window = window
@@ -1576,6 +1578,7 @@ class Api(MoreApi, MalwareApi):
                     r["d3fend"] = [{k: m[k] for k in ("id", "name", "tactic")}
                                    for m in d3fendmod.for_technique(idx, r["id"], 4)]
             res["d3fend_source"] = idx.get("source", "")
+            self._dash_keep_gaps(target_id, res)
             if self._data_dir is not None:  # the Intel feed ranks items your detections already cover lower
                 try:
                     intel_store.save_deployed(self._data_dir, {t for d in clean if d.get("enabled", True) or include_disabled

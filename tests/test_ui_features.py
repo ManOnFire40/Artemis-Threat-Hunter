@@ -355,7 +355,7 @@ def test_each_tab_has_a_usage_line_under_it(tmp_path):
             if sec.inner_text() == "Home":
                 assert tabs == [] and pg.locator("#home-view .home-card").count() >= 8
                 continue
-            assert 1 <= len(tabs) <= 5, sec.inner_text()       # a section shows only its own tabs
+            assert 1 <= len(tabs) <= 6, sec.inner_text()       # a section shows only its own tabs
             for tab in tabs:
                 tab.click()
                 assert pg.locator("#view-intro").is_visible()

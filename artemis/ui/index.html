@@ -72,6 +72,8 @@
               aria-controls="techniques-view" title="Techniques (g t)">Techniques</button>
       <button id="view-plans" class="view-tab" type="button" role="tab" data-view="plans" aria-selected="false"
               aria-controls="plans-view" tabindex="-1" title="Hunt plan: hypothesis, data sources and ordered queries (g h)">Hunt plan</button>
+      <button id="view-playbooks" class="view-tab" type="button" role="tab" data-view="playbooks" aria-selected="false"
+              aria-controls="playbooks-view" tabindex="-1" title="Hunt playbooks: several hunts chained into one guided flow (g p)">Playbooks</button>
       <button id="view-iocs" class="view-tab" type="button" role="tab" data-view="iocs" aria-selected="false"
               aria-controls="iocs-view" tabindex="-1" title="Hunt for pasted hashes, IPs, domains and URLs (g i)">IOCs</button>
       <button id="view-campaigns" class="view-tab" type="button" role="tab" data-view="campaigns" aria-selected="false"
@@ -136,6 +138,7 @@
 <main class="tool-layout" id="simulate-view" aria-label="Attack simulation" hidden></main>
 <main class="tool-layout" id="intel-view" aria-label="Intel feed" hidden></main>
 <main class="tool-layout news-layout" id="news-view" aria-label="News" hidden></main>
+<main class="tool-layout" id="playbooks-view" aria-label="Hunt playbooks" hidden></main>
 <main class="tool-layout" id="malware-view" aria-label="Malware analysis reports" hidden></main>
 <main class="docs-layout" id="docs-view" aria-label="Documentation" hidden></main>
 <template id="docs-source"><!--__ARTEMIS_DOCS__--></template>

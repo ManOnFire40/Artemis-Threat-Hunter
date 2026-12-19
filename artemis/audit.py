@@ -108,12 +108,10 @@ def update_roster(roster: dict, changes: dict, me: str) -> dict:
         people[n.lower()] = {"name": n, "role": role}
     enabled = bool(changes.get("enabled", roster.get("enabled")))
     if enabled:
-        if not people:   # turning roles on: the person doing it becomes admin
+        if not roster.get("enabled") and me.lower() not in people:   # turning roles on: you become admin
             people[me.lower()] = {"name": me, "role": "admin"}
         if not any(p["role"] == "admin" for p in people.values()):
             raise ValueError("keep at least one admin, or nobody can change roles again")
-        if me.lower() in people and people[me.lower()]["role"] != "admin" and roster.get("enabled"):
-            pass   # an admin may demote themselves as long as another admin remains
     return {"enabled": enabled, "people": sorted(people.values(), key=lambda p: (-ROLES[p["role"]], p["name"].lower()))}
 
 
