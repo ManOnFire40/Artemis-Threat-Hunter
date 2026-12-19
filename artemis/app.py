@@ -43,6 +43,7 @@ from artemis import intel_text
 from artemis import rule_health
 from artemis import rule_quality
 from artemis.api_more import MoreApi
+from artemis.api_malware import MalwareApi
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -91,7 +92,7 @@ IMPORT_BUSY = {"error": "an import is running — wait for it to finish"}
 class AIEnvOff(ValueError):
     """An AI feature needs the analyst's environment data while the safeguard is off."""
 
-class Api(MoreApi):
+class Api(MoreApi, MalwareApi):
     """Exposed to the page as window.pywebview.api. Public methods only; keep
     helpers underscored (pywebview exposes every public attribute)."""
 
@@ -1463,7 +1464,7 @@ class Api(MoreApi):
 
     # ------------------------------------------------------------ Hunt hypothesis builder
 
-    def _hypothesis(self, target_id, technique_ids, actor_id, intel_id=None):
+    def _hypothesis(self, target_id, technique_ids, actor_id, intel_id=None, malware_id=None):
         actor = None
         if actor_id:
             actor = next((g for g in self._actor_profiles() if g.get("id") == actor_id), None)
@@ -1474,22 +1475,25 @@ class Api(MoreApi):
         if intel_id:
             got, intel = self._intel_plan_spec(intel_id, target_id)
             ids = ids or got
+        elif malware_id:
+            got, intel = self._malware_plan_spec(malware_id, target_id)
+            ids = ids or got
         return hypmod.build(ids, self._target(target_id), self._card_store(), actor, intel=intel)
 
     def hypothesis_build(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None,
-                         intel_id: str | None = None) -> dict:
+                         intel_id: str | None = None, malware_id: str | None = None) -> dict:
         """A guided hunt plan: hypothesis, data sources and the platform's queries in order. From techniques, a
         threat group, or an Intel feed item (a CVE, a campaign or a news article)."""
         try:
-            return self._hypothesis(target_id, technique_ids, actor_id, intel_id)
+            return self._hypothesis(target_id, technique_ids, actor_id, intel_id, malware_id)
         except Exception as exc:
             return {"error": str(exc)}
 
     def hypothesis_save(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None,
-                        statement: str | None = None, intel_id: str | None = None) -> dict:
+                        statement: str | None = None, intel_id: str | None = None, malware_id: str | None = None) -> dict:
         """Save the plan as Markdown (with the analyst's edited hypothesis statement)."""
         try:
-            plan = self._hypothesis(target_id, technique_ids, actor_id, intel_id)
+            plan = self._hypothesis(target_id, technique_ids, actor_id, intel_id, malware_id)
             if isinstance(statement, str) and statement.strip():
                 plan["statement"] = statement.strip()
             slug = re.sub(r"[^a-z0-9]+", "-", plan["title"].lower()).strip("-")[:60] or "hunt-plan"

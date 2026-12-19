@@ -366,7 +366,7 @@ def test_each_tab_has_a_usage_line_under_it(tmp_path):
                 seen[name] = desc
         pg.click("#help-button")
         assert pg.locator("#docs-view").is_visible() and pg.locator("#view-intro .view-intro-name").inner_text() == "Docs"
-        assert len(seen) == 14 and len(set(seen.values())) == 14
+        assert len(seen) >= 15 and len(set(seen.values())) == len(seen)
         assert not errors
 
 
@@ -412,15 +412,19 @@ def test_header_fits_small_windows(tmp_path, width):
                       page: document.documentElement.scrollWidth - W, cut: mark.scrollWidth > mark.clientWidth + 1,
                       pick: pick.getBoundingClientRect().width};
             }""")
-            assert res["row"] and res["bad"] == [] and res["page"] <= 0 and not res["cut"] and res["pick"] >= 150, (v, res)
+            assert (res["row"] or width >= 1000) and res["bad"] == [] and res["page"] <= 0 and not res["cut"] and res["pick"] >= 150, (v, res)
         assert not errors
 
 
 def test_header_stays_on_one_row_when_it_fits(tmp_path):
-    # the five sections fit on one row from about 1300 px; narrower windows put them on a second row
+    # the header tightens in steps (hdr-1..3) so laptops keep one row; only narrow windows use a second row
     with open_app(sync_api, tmp_path, viewport=(1600, 900)) as (pg, api, data, errors):
         assert not pg.evaluate("document.documentElement.classList.contains('tabs-row')")
-        pg.set_viewport_size({"width": 1000, "height": 760})
+        for w in (1366, 1280, 1100):
+            pg.set_viewport_size({"width": w, "height": 760})
+            pg.wait_for_function("document.documentElement.classList.contains('hdr-1')")
+            assert not pg.evaluate("document.documentElement.classList.contains('tabs-row')"), w
+        pg.set_viewport_size({"width": 900, "height": 760})
         pg.wait_for_function("document.documentElement.classList.contains('tabs-row')")
         pg.set_viewport_size({"width": 1760, "height": 900})
         pg.wait_for_function("!document.documentElement.classList.contains('tabs-row')")

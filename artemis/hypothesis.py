@@ -70,7 +70,7 @@ def build(technique_ids: list[str], version, store, actor: dict | None = None, m
     else:
         for t, n in (intel.get("names") or {}).items():
             tech_info.setdefault(t, {"id": t, "name": n, "tactics": []})
-    if not ids and not (intel and (intel.get("rule_steps") or intel.get("ioc_cards"))):
+    if not ids and not (intel and (intel.get("rule_steps") or intel.get("ioc_cards") or intel.get("artifact_cards"))):
         raise ValueError("choose at least one technique" if not intel else
                          "nothing to hunt for: no technique, Sigma rule or indicator was found for this item")
     ids.sort(key=lambda t: (_tactic_rank((tech_info.get(t) or {}).get("tactics")), t))
@@ -85,6 +85,13 @@ def build(technique_ids: list[str], version, store, actor: dict | None = None, m
             steps.append({"technique_id": "IOC", "technique_name": "Indicators from the source", "tactic": "",
                           "why": f"sweep for the {c.get('ioc_count') or ''} indicators the source gives: a hit is "
                                  "strong evidence".replace("the  ", "the "), "card": c})
+        for c in intel.get("artifact_cards") or []:
+            if c.get("event"):
+                kinds.setdefault(c["event"], set()).add("ART")
+            steps.append({"technique_id": "ART", "technique_name": "Artifacts from the analysis", "tactic": "",
+                          "why": f"{c.get('ioc_count') or ''} {c.get('artifact_kind') or 'artifacts'} the analysed sample "
+                                 "left behind: precise, run right after the indicator sweep".replace("  ", " ").strip(),
+                          "card": c})
         cves = ", ".join((intel.get("cves") or [])[:3]) or "this item"
         for tid, c in intel.get("rule_steps") or []:
             done_rules.add(c.get("rule_id"))
@@ -195,7 +202,17 @@ def _intel_words(intel, names, ids, tactics, seen, version) -> tuple[str, str]:
         look.append("the exploit behaviour its Sigma rules match")
     if tech_words:
         look.append(tech_words)
+    if intel.get("artifact_cards"):
+        look.insert(1 if n_iocs else 0, "the files, registry keys and pipes the sample created")
     look_for = "; ".join(look) or "the behaviour below"
+    if it["kind"] == "malware":
+        fam = intel.get("family") or it.get("family") or (it.get("title") or "")[:60]
+        actors = intel.get("actors") or []
+        title = f"Is {fam} present in our environment?"
+        statement = (f"{fam}{' (used by ' + ', '.join(actors[:2]) + ')' if actors else ''} may be running here. "
+                     f"If a host is infected, {seen} on {version.label} should show {look_for}"
+                     f"{', most likely in kill-chain order: ' + ', '.join(tactics[:4]).lower() if tactics else ''}.")
+        return title, statement
     if it["kind"] == "cve":
         cid = it["id"]
         prod = product_name(intel.get("vendor"), intel.get("product"))
@@ -219,7 +236,10 @@ def markdown(plan: dict) -> str:
     when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     src = plan.get("intel") or {}
     out = [f"# Hunt plan: {plan['title']}", "", f"Platform: {plan['platform']['label']} · built {when}", ""]
-    if src:
+    if src and src.get("kind") == "malware":
+        out += [f"From the Malware tab: {src.get('title') or src.get('id')}" +
+                (f" ({src['url']})" if src.get("url") else ""), ""]
+    elif src:
         out += [f"From the Intel feed: {src.get('title') or src.get('id')}" +
                 (f" ({src['url']})" if src.get("url") else ""), ""]
     out += [

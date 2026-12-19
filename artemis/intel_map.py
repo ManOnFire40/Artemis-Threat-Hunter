@@ -182,7 +182,7 @@ def text_techniques(m: dict, text: str, actors: list[dict] | None = None, listed
 
 _HASH = re.compile(r"(?<![0-9a-fA-F])([0-9a-fA-F]{64}|[0-9a-fA-F]{40}|[0-9a-fA-F]{32})(?![0-9a-fA-F])")
 _DEFANGED = re.compile(r"\b((?:hxxps?|fxp)\[?:\]?//[^\s<>\"']+|[A-Za-z0-9-]+(?:\[\.\]|\(\.\)|\{\.\})[A-Za-z0-9.\[\]()-]+)")
-_IPV4 = re.compile(r"(?<![\d.])((?:\d{1,3}(?:\.|\[\.\])){3}\d{1,3})(?![\d.])")
+_IPV4 = re.compile(r"(?<![\d.])((?:\d{1,3}(?:\.|\[\.\])){3}\d{1,3})(?!\d|\.\d)")
 
 
 def news_iocs(text: str) -> str:

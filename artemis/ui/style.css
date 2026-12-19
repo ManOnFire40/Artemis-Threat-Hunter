@@ -3906,3 +3906,22 @@ p.ai-env.is-on > .icon { color: var(--amber); }
 .tool-body .live-table-wrap { margin-bottom: var(--sp-3); }
 .cov-mode { align-self: stretch; }
 .poc-preview, .tool-win-body .live-table-wrap, .poc-multi { flex: none; }
+
+/* Malware tab */
+.mw-bar { margin: 0 0 8px; flex-wrap: wrap; gap: 6px; }
+.mw-status { margin: 2px 0 10px; }
+.mw-search { margin-bottom: 8px; }
+.mw-item-title { display: block; font-size: 0.86em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-facts dd.mono { word-break: break-all; }
+.mw-paste { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: 0.86em; resize: vertical; }
+.mw-feeds .pack-item-meta { word-break: break-all; }
+.intel-chip.is-huntable { border-color: var(--accent); }
+
+/* Header steps before the tabs take a second row (fitTopbar): laptops keep one header row. */
+.hdr-1 .platform-label, .hdr-1 .find-kbd { display: none; }
+.hdr-2 .find-button > span, .hdr-2 .ask-ai-button > span { display: none; }
+.hdr-2 .find-button, .hdr-2 .ask-ai-button { padding-left: calc(8 * var(--u)); padding-right: calc(8 * var(--u)); }
+.hdr-2 .section-tab { padding: 0 calc(11 * var(--u)); }
+.hdr-2 .topbar { column-gap: calc(10 * var(--u)); }
+.hdr-3 .wordmark-accent { display: none; }
+.hdr-3 .section-tab { padding: 0 calc(8 * var(--u)); }

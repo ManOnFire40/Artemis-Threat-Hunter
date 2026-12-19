@@ -102,6 +102,7 @@
     news: "Read security news and research, then build the hunt plan for what an article describes.",
     schedule: "Saved hunts that run every night on your connected platform, and a morning summary of the new hits.",
     simulate: "Prove a hunt catches its technique with Atomic Red Team tests, then see which techniques are validated.",
+    malware: "Malware analysis reports from your sandbox, public research and Group-IB, each with its IOCs, artifacts and a hunt plan.",
     docs: "How every feature works, with screenshots and keyboard shortcuts.",
     home: "Start here: pick what you want to do, or press Ctrl+K to find any feature by name."
   };
@@ -9800,10 +9801,10 @@
   }
 
   function runHypothesis(given) {
-    var a = given && (given.actor || given.intel || given.ids) ? given : hypothesisArgs();
+    var a = given && (given.actor || given.intel || given.ids || given.malware) ? given : hypothesisArgs();
     if (!a) { showToast(hyp.mode === "group" ? "Pick a group from the list" : "Enter at least one technique id", true); return; }
     var vid = state.versionId, seq = ++hyp.seq;
-    Promise.resolve(state.api.hypothesis_build(vid, a.ids, a.actor, a.intel || null)).then(function (res) {
+    Promise.resolve(state.api.hypothesis_build(vid, a.ids, a.actor, a.intel || null, a.malware || null)).then(function (res) {
       if (seq !== hyp.seq) return;
       if (!res || res.error) { showToast("Couldn't build the plan: " + ((res && res.error) || "no answer"), true); return; }
       hyp.plan = res;
@@ -9826,7 +9827,7 @@
     var head = el("div", "camp-head");
     var titles = el("div", "camp-titles");
     titles.appendChild(el("h2", "camp-name", p.title));
-    titles.appendChild(el("p", "camp-sub", (p.intel ? "From the " + (p.intel.kind === "news" ? "News" : "Intel feed") + " · " : "") +
+    titles.appendChild(el("p", "camp-sub", (p.intel ? "From the " + (p.intel.kind === "news" ? "News" : p.intel.kind === "malware" ? "Malware tab" : "Intel feed") + " · " : "") +
       "On " + p.platform.label + " · " + plural(p.techniques.length, "technique") + " · " + plural(p.steps.length, "query", "queries")));
     head.appendChild(titles);
     var acts = el("div", "camp-actions");
@@ -9835,7 +9836,7 @@
     }, "Copy all queries"));
     acts.appendChild(button("", "download", "Save plan", function () {
       var a = hyp.planFor.args;
-      apiCall(function () { return state.api.hypothesis_save(hyp.planFor.vid, a.ids, a.actor, hyp.statement, a.intel || null); },
+      apiCall(function () { return state.api.hypothesis_save(hyp.planFor.vid, a.ids, a.actor, hyp.statement, a.intel || null, a.malware || null); },
         function (res) { if (res.path) showToast("Saved " + res.path); }, "Couldn't save the plan");
     }));
     if (hasApi("campaign_save")) {
@@ -9852,7 +9853,7 @@
       var stale = el("p", "tool-note is-warning", "The platform changed to " + v.label + ". ");
       stale.appendChild(button("button-ghost", "retry", "Rebuild for " + v.label, function () {
         hyp.planFor.vid = v.id;
-        Promise.resolve(state.api.hypothesis_build(v.id, hyp.planFor.args.ids, hyp.planFor.args.actor, hyp.planFor.args.intel || null)).then(function (res) {
+        Promise.resolve(state.api.hypothesis_build(v.id, hyp.planFor.args.ids, hyp.planFor.args.actor, hyp.planFor.args.intel || null, hyp.planFor.args.malware || null)).then(function (res) {
           if (res && !res.error) { hyp.plan = res; renderHypothesis(); }
         });
       }));
@@ -14376,18 +14377,31 @@
      so 150 % zoom on a 1366 px window lays out like a 910 px one. */
   // When the brand, the view tabs and the platform picker do not fit on one line, the tabs move to a second
   // header row of their own (html.tabs-row), so nothing is cut off or overlaps.
+  // Before that, the header tightens in steps (hdr-1: no "Platform" label or Ctrl K hint; hdr-2: Find and Ask AI
+  // as icons, slimmer section tabs; hdr-3: the short name), so laptops from about 1000 px keep one header row.
+  var HDR_STEPS = ["hdr-1", "hdr-2", "hdr-3"];
   function fitTopbar() {
     var root = document.documentElement;
     var bar = document.querySelector(".topbar");
     if (!bar) return;
     root.classList.remove("tabs-row");
+    HDR_STEPS.forEach(function (c) { root.classList.remove(c); });
     var mark = bar.querySelector(".wordmark");
     var pick = els.platformButton || document.getElementById("platform-button");
     var u = parseFloat(getComputedStyle(root).getPropertyValue("--u")) || 1;
-    var tight = bar.scrollWidth > bar.clientWidth + 1 ||
-      (mark && mark.offsetParent && mark.scrollWidth > mark.clientWidth + 1) ||
-      (pick && pick.getBoundingClientRect().width < 190 * u);
-    root.classList.toggle("tabs-row", !!tight);
+    var tight = function () {
+      return bar.scrollWidth > bar.clientWidth + 1 ||
+        (mark && mark.offsetParent && mark.scrollWidth > mark.clientWidth + 1) ||
+        (pick && pick.getBoundingClientRect().width < 190 * u);
+    };
+    for (var i = 0; i < HDR_STEPS.length && tight(); i++) root.classList.add(HDR_STEPS[i]);
+    root.classList.toggle("tabs-row", !!tight());
+  }
+
+  var layoutFrame = 0;
+  function scheduleLayout() {   // one layout pass per frame while the window is being resized
+    if (layoutFrame) return;
+    layoutFrame = requestAnimationFrame(function () { layoutFrame = 0; updateLayoutClasses(); });
   }
 
   function updateLayoutClasses() {
@@ -14694,6 +14708,7 @@
     els.vendorView = document.getElementById("vendor-view");
     els.intelView = document.getElementById("intel-view");
     els.newsView = document.getElementById("news-view");
+    els.malwareView = document.getElementById("malware-view");
     els.intelWin = document.getElementById("intel-window");
     els.toolWin = document.getElementById("tool-window");
     els.campaignsView = document.getElementById("campaigns-view");
@@ -14718,7 +14733,7 @@
     wireSections();
 
     updateLayoutClasses();
-    window.addEventListener("resize", updateLayoutClasses);
+    window.addEventListener("resize", scheduleLayout);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateLayoutClasses);
     els.drawerButton.addEventListener("click", function () { setDrawer(!state.drawerOpen, els.drawerButton); });
     els.drawerScrim.addEventListener("click", function () { setDrawer(false, els.drawerButton); });
@@ -16062,13 +16077,412 @@
     return out;
   }
 
+  /* ---------- Malware: analysis reports (imported, public research, abuse.ch, Group-IB) and their hunt plans ---------- */
+
+  var mw = { built: false, list: [], q: "", src: "all", currentId: null, rep: null, job: { running: false }, timer: null, seq: 0 };
+
+  function buildMalwareView() {
+    var parts = toolLayout(els.malwareView, { title: "Malware analysis",
+      sub: "Sandbox reports you import, public malware research and Group-IB malware profiles. Each report gives its IOCs, artifacts and a hunt plan." });
+    mw.side = parts.side;
+    mw.body = parts.body;
+    mw.built = true;
+    if (!hasApi("malware_list")) { desktopOnly(parts.body, "Malware analysis reports"); return; }
+    var bar = el("div", "tool-actions mw-bar");
+    mw.refreshBtn = button("button-primary", "retry", "Refresh", function () { malwareRefresh(); });
+    mw.refreshBtn.title = "Read new reports from the public malware research feeds, abuse.ch and Group-IB (when connected)";
+    bar.appendChild(mw.refreshBtn);
+    bar.appendChild(button("", "upload", "Import reports\u2026", function () {
+      apiCall(function () { return state.api.malware_import_files(); }, malwareImported, "Couldn't import the reports");
+    }));
+    bar.appendChild(button("button-ghost", "plus", "Paste a report\u2026", function (e) { openMalwarePaste(e.currentTarget); }));
+    parts.side.appendChild(bar);
+    var bar2 = el("div", "tool-actions mw-bar");
+    var gb = button("button-ghost", "target", "Group-IB\u2026", function () { openGib(gb); });
+    gb.title = "Connect Group-IB Threat Intelligence: Refresh then also pulls its malware profiles and C2 servers";
+    bar2.appendChild(gb);
+    bar2.appendChild(button("button-ghost", "gear", "Sources\u2026", function (e) { openMalwareSources(e.currentTarget); }));
+    parts.side.appendChild(bar2);
+    mw.status = el("p", "tool-note mw-status");
+    parts.side.appendChild(mw.status);
+    var search = el("input", "input mw-search");
+    search.type = "search";
+    search.placeholder = "Family, file name or hash";
+    search.setAttribute("aria-label", "Search malware reports");
+    search.addEventListener("input", function () { mw.q = search.value; renderMalwareList(); });
+    parts.side.appendChild(search);
+    mw.seg = el("div", "camp-seg actor-src");
+    mw.seg.setAttribute("role", "radiogroup");
+    mw.seg.setAttribute("aria-label", "Source");
+    parts.side.appendChild(mw.seg);
+    mw.listEl = el("div", "camp-list mw-list");
+    mw.listEl.setAttribute("role", "list");
+    parts.side.appendChild(mw.listEl);
+    malwareLoad();
+  }
+
+  var MW_SOURCES = { all: "All", upload: "Imported", rss: "Public research", abusech: "abuse.ch", gib: "Group-IB" };
+
+  function malwareLoad(selectId) {
+    var seq = ++mw.seq;
+    Promise.resolve(state.api.malware_list(state.versionId, "", "all")).then(function (res) {
+      if (seq !== mw.seq) return;
+      if (!res || res.error) { showToast("Couldn't load malware reports: " + ((res && res.error) || "no answer"), true); return; }
+      mw.list = res.reports || [];
+      mw.last = res.last_refresh || "";
+      mw.job = res.job || { running: false };
+      if (selectId) mw.currentId = selectId;
+      if (!mw.list.some(function (r) { return r.id === mw.currentId; })) mw.currentId = mw.list.length ? mw.list[0].id : null;
+      renderMalwareStatus();
+      renderMalwareList();
+      if (mw.currentId) malwareOpen(mw.currentId); else { mw.rep = null; renderMalware(); }
+      if (mw.job.running) malwarePollSoon(800);
+    });
+  }
+
+  function renderMalwareStatus() {
+    if (!mw.status) return;
+    var j = mw.job || {};
+    mw.status.textContent = j.running ? "Refreshing" + (j.total ? " " + (j.done + 1) + " of " + j.total : "") + (j.label ? ": " + j.label : "") + "\u2026" :
+      mw.last ? "Last refresh " + mw.last.replace("T", " ").slice(0, 16) + " UTC \u00b7 " + plural(mw.list.length, "report") :
+      plural(mw.list.length, "report") + " \u00b7 press Refresh for public malware research";
+    mw.refreshBtn.disabled = !!j.running;
+    setButtonContent(mw.refreshBtn, "retry", j.running ? "Refreshing\u2026" : "Refresh");
+  }
+
+  function malwareRefresh(only) {
+    apiCall(function () { return state.api.malware_refresh(only || null); }, function (res) {
+      mw.job = res.job || { running: true };
+      if (!res.started) showToast("A refresh is already running");
+      renderMalwareStatus();
+      malwarePollSoon(300);
+    }, "Couldn't start the refresh");
+  }
+
+  function malwarePollSoon(ms) { clearTimeout(mw.timer); mw.timer = setTimeout(malwarePoll, ms || 1000); }
+
+  function malwarePoll() {
+    Promise.resolve(state.api.malware_progress()).then(function (job) {
+      if (!job) return;
+      var was = mw.job && mw.job.running;
+      mw.job = job;
+      renderMalwareStatus();
+      if (job.running) { malwarePollSoon(1000); return; }
+      if (was) {
+        var res = job.results || {}, added = 0, failed = [];
+        Object.keys(res).forEach(function (k) { if (res[k].ok) added += res[k].added || 0; else failed.push(res[k].label); });
+        showToast("Malware reports refreshed: " + plural(added, "new report") +
+          (failed.length ? "; couldn't read " + failed.slice(0, 3).join(", ") + (failed.length > 3 ? " and " + (failed.length - 3) + " more" : "") : ""),
+          failed.length > 0 && !added);
+        malwareLoad();
+      }
+    }, function () {});
+  }
+
+  function malwareImported(res) {
+    var n = (res.added || []).length;
+    showToast("Imported " + plural(n, "report") + ((res.errors || []).length ? "; " + res.errors.join("; ") : ""), !n);
+    if (tw && tw.data && tw.data.mwPaste) closeToolWin();
+    malwareLoad(n ? res.added[0].id : null);
+  }
+
+  function renderMalwareList() {
+    if (!mw.seg) return;
+    var have = { all: true };
+    mw.list.forEach(function (r) { have[r.source] = true; });
+    if (!have[mw.src]) mw.src = "all";
+    mw.seg.textContent = "";
+    Object.keys(MW_SOURCES).forEach(function (s) {
+      if (!have[s]) return;
+      var b = el("button", "camp-seg-item", MW_SOURCES[s]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", mw.src === s ? "true" : "false");
+      b.addEventListener("click", function () { mw.src = s; renderMalwareList(); });
+      mw.seg.appendChild(b);
+    });
+    var q = mw.q.trim().toLowerCase();
+    var host = mw.listEl;
+    host.textContent = "";
+    var shown = mw.list.filter(function (r) {
+      if (mw.src !== "all" && r.source !== mw.src) return false;
+      return !q || [r.title, r.family, r.source_label, r.id].some(function (x) { return String(x || "").toLowerCase().indexOf(q) >= 0; });
+    });
+    if (!shown.length) {
+      host.appendChild(el("p", "tool-note", mw.list.length ? "No report matches." :
+        "No malware report yet. Import a sandbox report (CAPE, VirusTotal, Hybrid Analysis, ANY.RUN, Joe Sandbox, STIX) or press Refresh."));
+      return;
+    }
+    shown.slice(0, 500).forEach(function (r) {
+      var b = el("button", "camp-item mw-item" + (r.id === mw.currentId ? " is-selected" : ""));
+      b.type = "button";
+      b.setAttribute("role", "listitem");
+      var top = el("span", "camp-item-name", r.family || r.title);
+      top.appendChild(el("span", "actor-src-pill", MW_SOURCES[r.source] || r.source));
+      b.appendChild(top);
+      if (r.family && r.title !== r.family) b.appendChild(el("span", "mw-item-title", r.title));
+      b.appendChild(el("span", "camp-item-meta", [intelDate(r.published), plural(r.techniques, "technique"),
+        r.ioc_count ? plural(r.ioc_count, "IOC") : "", r.huntable ? r.huntable + " huntable here" : ""].filter(Boolean).join(" \u00b7 ")));
+      b.addEventListener("click", function () { mw.currentId = r.id; renderMalwareList(); malwareOpen(r.id); });
+      host.appendChild(b);
+    });
+  }
+
+  function malwareOpen(id) {
+    apiCall(function () { return state.api.malware_get(id, state.versionId); }, function (res) { mw.rep = res; renderMalware(); },
+      "Couldn't open the report");
+  }
+
+  function malwarePlan(r) {
+    setView("plans");
+    runHypothesis({ ids: null, actor: null, malware: r.id });
+  }
+
+  function mwSection(title, meta) {
+    var sec = el("section", "hyp-section");
+    var h = el("div", "case-sec-head");
+    h.appendChild(el("h3", "hyp-h", title));
+    if (meta) h.appendChild(meta);
+    sec.appendChild(h);
+    return sec;
+  }
+
+  var MW_IOC_LABELS = { sha256: "SHA256", sha1: "SHA1", md5: "MD5", ip: "IP addresses", domain: "Domains", url: "URLs" };
+  var MW_ART_LABELS = { commands: "Command lines", files: "Files written", registry: "Registry keys", mutexes: "Mutexes", pipes: "Named pipes" };
+
+  function renderMalware() {
+    var body = mw.body;
+    if (!body) return;
+    body.textContent = "";
+    var r = mw.rep;
+    if (!r) { body.appendChild(stateBox("No report selected", "Pick a report on the left, import one, or press Refresh.")); return; }
+    var v = currentVersion();
+    var head = el("div", "camp-head");
+    var titles = el("div", "camp-titles");
+    titles.appendChild(el("p", "intel-kicker", [r.source_label, intelDate(r.published), r.format].filter(Boolean).join(" \u00b7 ")));
+    titles.appendChild(el("h2", "camp-name", r.family ? r.family : r.title));
+    if (r.family && r.title !== r.family) titles.appendChild(el("p", "camp-sub", r.title));
+    head.appendChild(titles);
+    var acts = el("div", "camp-actions");
+    if (hasApi("hypothesis_build")) acts.appendChild(button("button-primary", "zoom", "Build hunt plan", function () { malwarePlan(r); }));
+    if (r.iocs) acts.appendChild(copyAllButton(function () { return r.iocs; }, "Copy IOCs"));
+    if (r.iocs && els.iocsView) {
+      acts.appendChild(button("button-ghost", "scan", "Hunt IOCs", function () {
+        setView("iocs");
+        var ta = document.querySelector("#iocs-view textarea");
+        if (ta) { ta.value = r.iocs; ta.dispatchEvent(new Event("input", { bubbles: true })); }
+      }));
+    }
+    acts.appendChild(button("", "download", "Report (PDF)", function () {
+      apiCall(function () { return state.api.malware_report(r.id, state.versionId, "pdf"); },
+        function (res) { if (res.path) showToast("Saved " + res.path); }, "Couldn't save the report");
+    }));
+    acts.appendChild(button("button-ghost", "download", "Report (Markdown)", function () {
+      apiCall(function () { return state.api.malware_report(r.id, state.versionId, "md"); },
+        function (res) { if (res.path) showToast("Saved " + res.path); }, "Couldn't save the report");
+    }));
+    if (r.source === "upload") {
+      acts.appendChild(button("button-ghost", "trash", "Delete", function () {
+        apiCall(function () { return state.api.malware_delete(r.id); }, function () { mw.currentId = null; malwareLoad(); showToast("Report deleted"); },
+          "Couldn't delete the report");
+      }));
+    }
+    head.appendChild(acts);
+    body.appendChild(head);
+    if (r.url) {
+      var srcLine = el("p", "news-source");
+      srcLine.appendChild(el("span", null, "Source: "));
+      var sl = el("button", "link-button", r.url);
+      sl.type = "button";
+      sl.title = "View the original in your browser";
+      sl.addEventListener("click", function () { apiCall(function () { return state.api.malware_open_link(r.id, r.url); }, function () {}, "Couldn't open the source"); });
+      srcLine.appendChild(sl);
+      body.appendChild(srcLine);
+    }
+    if (r.aliases && r.aliases.length) {
+      var al = el("div", "actor-aliases");
+      r.aliases.slice(0, 20).forEach(function (x) { al.appendChild(el("span", "actor-alias", x)); });
+      body.appendChild(al);
+    }
+    var s = r.sample || {};
+    var facts = el("dl", "case-kv actor-facts mw-facts");
+    [["Category", r.category], ["Platforms", (r.platforms || []).join(", ")], ["Actors", (r.actors || []).map(function (a) { return a.name; }).join(", ")],
+     ["File name", s.name], ["File type", s.type], ["SHA256", s.sha256], ["SHA1", s.sha1], ["MD5", s.md5], ["Verdict", s.verdict],
+     ["CVEs", (r.cves || []).join(", ")]].forEach(function (f) {
+      if (!f[1]) return;
+      facts.appendChild(el("dt", null, f[0]));
+      facts.appendChild(el("dd", /^(SHA|MD5)/.test(f[0]) ? "mono" : null, f[1]));
+    });
+    if (facts.children.length) body.appendChild(facts);
+    if (r.summary) body.appendChild(el("p", "actor-desc", r.summary));
+
+    var tsec = mwSection("Techniques (" + (r.techniques || []).length + ")",
+      el("span", "camp-item-meta", (r.huntable || 0) + " of " + (r.techniques || []).length + " have queries on " + (v ? v.label : "this platform")));
+    if (!(r.techniques || []).length) tsec.appendChild(el("p", "tool-note", "No ATT&CK technique was found in this report. The hunt plan uses its IOCs and artifacts."));
+    var chips = el("div", "actor-aliases");
+    (r.techniques || []).forEach(function (t) {
+      var b = el("button", "actor-alias intel-chip" + (t.queries || (t.via && t.via.length) ? " is-huntable" : ""), t.id + " " + t.name);
+      b.type = "button";
+      b.title = (t.how_label || "") + (t.why ? ": " + t.why : "");
+      b.addEventListener("click", function () { setView("techniques"); selectTechnique(t.via && t.via.length && !t.queries ? t.via[0] : t.id, true); });
+      chips.appendChild(b);
+    });
+    tsec.appendChild(chips);
+    body.appendChild(tsec);
+
+    var kinds = Object.keys(r.ioc_values || {});
+    if (kinds.length) {
+      var isec = mwSection("Indicators (" + (r.ioc_count || 0) + ")", copyAllButton(function () { return r.iocs; }, "Copy all"));
+      kinds.forEach(function (k) {
+        isec.appendChild(codeBox(MW_IOC_LABELS[k] || k, r.ioc_values[k].join("\n"), "lang-ioc"));
+      });
+      body.appendChild(isec);
+    }
+    var beh = r.behaviour || {};
+    var artKeys = Object.keys(MW_ART_LABELS).filter(function (k) { return beh[k] && beh[k].length; });
+    if (artKeys.length) {
+      var asec = mwSection("Behaviour artifacts", el("span", "camp-item-meta", "Dropped files, autostart keys and pipes become hunt queries in the plan"));
+      artKeys.forEach(function (k) { asec.appendChild(codeBox(MW_ART_LABELS[k], beh[k].join("\n"), "lang-ioc")); });
+      body.appendChild(asec);
+    }
+    if (r.article && r.article.blocks && r.article.blocks.length) {
+      var rsec = mwSection("Report text", r.source === "rss" && r.url ? button("button-ghost", "download", "Read the full article", function () {
+        apiCall(function () { return state.api.malware_article(r.id); }, function (res) { mw.rep = res; renderMalware(); }, "Couldn't read the article");
+      }) : null);
+      renderArticle(rsec, r.article);
+      body.appendChild(rsec);
+    } else if (r.source === "rss" && r.url) {
+      var fsec = mwSection("Report text", null);
+      fsec.appendChild(button("", "download", "Read the full article", function () {
+        apiCall(function () { return state.api.malware_article(r.id); }, function (res) { mw.rep = res; renderMalware(); }, "Couldn't read the article");
+      }));
+      body.appendChild(fsec);
+    }
+  }
+
+  function openMalwarePaste(from) {
+    openToolWin({ kicker: "Malware", title: "Paste a malware analysis report", returnFocus: from, data: { mwPaste: true, text: "", name: "" },
+      render: function (body, d) {
+        body.appendChild(el("p", "field-hint", "Paste sandbox JSON (CAPE, Cuckoo, VirusTotal, Hybrid Analysis, ANY.RUN, Joe Sandbox, Triage), " +
+          "a STIX 2.1 bundle, or the text of a malware write-up. Artemis finds the family, hashes, ATT&CK techniques, IOCs and artifacts."));
+        var nm = el("input", "input");
+        nm.placeholder = "Name (optional), e.g. invoice sample 23 Dec";
+        nm.value = d.name;
+        nm.addEventListener("input", function () { d.name = nm.value; });
+        body.appendChild(field("Name", nm));
+        var ta = el("textarea", "input mw-paste");
+        ta.rows = 12;
+        ta.spellcheck = false;
+        ta.value = d.text;
+        ta.setAttribute("aria-label", "Report");
+        ta.addEventListener("input", function () { d.text = ta.value; });
+        body.appendChild(ta);
+        var row = el("div", "tool-actions");
+        row.appendChild(button("button-primary", "plus", "Add report", function () {
+          apiCall(function () { return state.api.malware_import_text(d.text, d.name); }, malwareImported, "Couldn't read the report");
+        }));
+        body.appendChild(row);
+      } });
+  }
+
+  function openMalwareSources(from) {
+    openToolWin({ kicker: "Malware", title: "Malware report sources", returnFocus: from, data: { info: null, key: "", feed: { name: "", url: "" } },
+      render: function (body, d) {
+        if (!d.info) {
+          body.appendChild(el("p", "tool-note", "Loading\u2026"));
+          Promise.resolve(state.api.malware_info()).then(function (res) { if (tw && res && !res.error) { d.info = res; renderToolWin(); } });
+          return;
+        }
+        var info = d.info, st = info.sources || {};
+        var save = function (changes) {
+          apiCall(function () { return state.api.malware_settings(changes); }, function (res) { d.info = res; renderToolWin(); }, "Couldn't save");
+        };
+        body.appendChild(el("p", "field-hint", "Refresh reads these. Each source fails on its own, so one unreachable feed never stops the others."));
+        body.appendChild(el("h3", "hyp-h", "Public malware research (RSS)"));
+        var list = el("div", "pack-items mw-feeds");
+        info.config.feeds.forEach(function (f) {
+          var lab = el("label", "pack-item");
+          var cb = el("input");
+          cb.type = "checkbox";
+          cb.checked = f.enabled;
+          cb.addEventListener("change", function () { var c = {}; c[f.id] = cb.checked; save({ feeds: c }); });
+          lab.appendChild(cb);
+          var txt = el("span", "pack-item-text");
+          txt.appendChild(el("span", "pack-item-name", f.name));
+          var s = st["rss:" + f.id];
+          txt.appendChild(el("span", "pack-item-meta", f.url + (s ? " \u00b7 " + (s.ok ? "ok, " + plural(s.added || 0, "new report") : "failed: " + s.error) : "")));
+          lab.appendChild(txt);
+          if (!f.builtin) {
+            var rm = button("button-ghost", "close", "Remove", function (e) { e.preventDefault(); save({ remove_feed: f.id }); });
+            lab.appendChild(rm);
+          }
+          list.appendChild(lab);
+        });
+        body.appendChild(list);
+        var add = el("div", "live-form");
+        var fn = el("input", "input");
+        fn.placeholder = "Name";
+        fn.value = d.feed.name;
+        fn.addEventListener("input", function () { d.feed.name = fn.value; });
+        var fu = el("input", "input");
+        fu.placeholder = "https://\u2026/feed/";
+        fu.value = d.feed.url;
+        fu.addEventListener("input", function () { d.feed.url = fu.value; });
+        add.appendChild(field("Add a feed", fn));
+        add.appendChild(field("Address", fu, "RSS or Atom, https only."));
+        body.appendChild(add);
+        var ar = el("div", "tool-actions");
+        ar.appendChild(button("", "plus", "Add feed", function () { save({ add_feed: d.feed }); d.feed = { name: "", url: "" }; }));
+        body.appendChild(ar);
+        body.appendChild(el("h3", "hyp-h", "abuse.ch MalwareBazaar and ThreatFox"));
+        var ab = el("label", "pack-opt");
+        var abc = el("input");
+        abc.type = "checkbox";
+        abc.checked = info.config.abusech;
+        abc.addEventListener("change", function () { save({ abusech: abc.checked }); });
+        ab.appendChild(abc);
+        ab.appendChild(el("span", null, "New samples and C2 indicators of the last day, grouped by malware family (free Auth-Key from auth.abuse.ch)"));
+        body.appendChild(ab);
+        var k = el("input", "input");
+        k.type = "password";
+        k.autocomplete = "off";
+        k.placeholder = info.keys.abusech ? "Key set (" + info.keys.abusech + ")" : "Auth-Key";
+        k.addEventListener("input", function () { d.key = k.value; });
+        body.appendChild(field("abuse.ch Auth-Key", k, "Kept in memory for this session only, or set ARTEMIS_ABUSECH_KEY. Never saved."));
+        var kr = el("div", "tool-actions");
+        kr.appendChild(button("", "check", "Use key", function () {
+          apiCall(function () { return state.api.malware_set_key("abusech", d.key); }, function (res) { d.key = ""; d.info = res; renderToolWin(); }, "Couldn't set the key");
+        }));
+        body.appendChild(kr);
+        body.appendChild(el("h3", "hyp-h", "Group-IB Threat Intelligence"));
+        var gl = el("label", "pack-opt");
+        var gc = el("input");
+        gc.type = "checkbox";
+        gc.checked = info.config.gib;
+        gc.addEventListener("change", function () { save({ gib: gc.checked }); });
+        gl.appendChild(gc);
+        gl.appendChild(el("span", null, "Malware profiles (malware/malware) and C2 servers (malware/cnc) " +
+          (info.gib && info.gib.connected ? "\u00b7 connected as " + info.gib.user : "\u00b7 not connected: use Group-IB\u2026 on the Malware tab")));
+        body.appendChild(gl);
+        var gs = st.gib;
+        if (gs) body.appendChild(el("p", "tool-note" + (gs.ok ? "" : " is-warning"), gs.ok ? "Last pull: " + plural(gs.added || 0, "new profile") + (gs.note ? ". " + gs.note : "") : "Last pull failed: " + gs.error));
+      } });
+  }
+
+  EXTRA_VIEWS.malware = {
+    key: "w",
+    main: function () { return els.malwareView; },
+    show: function () { if (!mw.built) buildMalwareView(); else malwareLoad(); },
+    onVersion: function () { if (mw.built && mw.currentId) malwareOpen(mw.currentId); }
+  };
+
   /* ---------- Sections: Home, Hunt, Detect, Intel, Investigate (each holds a few view tabs) ---------- */
 
   var SECTIONS = [
     { id: "home", label: "Home", views: ["home"] },
     { id: "hunt", label: "Hunt", views: ["techniques", "plans", "iocs", "campaigns", "schedule"] },
     { id: "detect", label: "Detect", views: ["rules", "vendor", "convert", "coverage", "simulate"] },
-    { id: "intel", label: "Intel", views: ["intel", "news", "actors"] },
+    { id: "intel", label: "Intel", views: ["intel", "news", "malware", "actors"] },
     { id: "investigate", label: "Investigate", views: ["cases"] },
     { id: "help", label: "Docs", views: ["docs"], hiddenSection: true }
   ];
@@ -16127,6 +16541,7 @@
       { icon: "person", title: "Hunt a threat actor", sub: "Look up a group's TTPs and build a hunt plan against it.", view: "actors" },
       { icon: "scan", title: "Hunt IOCs", sub: "Paste hashes, IPs, domains or URLs and get queries for them.", view: "iocs" },
       { icon: "steps", title: "Build a hunt plan", sub: "From techniques, a group or a question: data you need and queries in order.", view: "plans" },
+      { icon: "scan", title: "Hunt a malware family", sub: "Import a sandbox report or read public malware research, then hunt it.", view: "malware" },
       { icon: "target", title: "See what's new in intel", sub: "New CVEs, exploited vulnerabilities, campaigns and news, ranked for you.", view: "intel" },
       { icon: "briefcase", title: "Work a case", sub: "Evidence, verdicts, notes, timeline and the hunt report.", view: "cases" },
       { icon: "swap", title: "Convert a query", sub: "Paste a query for one platform and get it for every other one.", view: "convert" },
@@ -16274,6 +16689,9 @@
      ["Hunt report (PDF or Markdown)", "investigate", "cases", "Cases: Report (PDF) or Report (Markdown) on a case"],
      ["Draft a case report with AI", "investigate", "cases", "Cases: Draft report with AI on a case"],
      ["Group-IB threat actors", "intel", "actors", "Threat actors tab: Group-IB Threat Intelligence"],
+     ["Malware analysis reports", "intel", "malware", "Malware tab: Import reports, or Refresh for public research"],
+     ["Group-IB malware profiles", "intel", "malware", "Malware tab: Group-IB, then Refresh"],
+     ["Malware hunt plan", "intel", "malware", "Malware tab: Build hunt plan on a report"],
      ["Build a hunt plan from news", "intel", "news", "News tab: Build hunt plan on an article"],
      ["Draft a Sigma rule with AI from intel", "intel", "intel", "Intel feed or News: Draft rule with AI on an item"],
      ["Write a threat briefing with AI", "intel", "intel", "Intel feed: Write a briefing with AI"],
