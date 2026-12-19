@@ -67,6 +67,12 @@ def test_sections_and_anchors():
     "Detection-as-code", "artemis-detection/1", "check_detections.py", "GitHub Actions", "Customer POC report",
     "Neutral wording", "VirusTotal", "AbuseIPDB", "Shodan", "never sent", "AWS CloudTrail", "Entra ID", "Okta",
     "Linux hunt", "macOS hunt", "Endpoint OS",
+    "Malware", "Import reports", "Analyze a file (static)", "Analyze with AI", "The file itself is never sent",
+    "MalwareBazaar", "ThreatFox", "ARTEMIS_ABUSECH_KEY", "Artifacts from the analysis", "Likely malicious",
+    "Hunt playbooks", "Ransomware precursors", "Start a run", "Hits found", "Data missing",
+    "Detection drift alerts", "Accept as the new baseline", "Read-only dashboard for managers", "Start the link",
+    "Reachable from the local network", "Offline bundle for air-gapped SOCs", "artemis-offline/1", "HMAC-SHA256",
+    "Analyst roles and audit log", "Viewer", "hash chain", "AUDIT.jsonl", "MITRE D3FEND", "Harden", "Password-protected archive", "infected", "AES-128/256", "malware analysis report with the findings",
 ])
 def test_covers_feature(term):
     assert term.lower() in htmllib.unescape(DOCS).lower()

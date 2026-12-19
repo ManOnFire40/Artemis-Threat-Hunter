@@ -43,6 +43,9 @@ from artemis import intel_text
 from artemis import rule_health
 from artemis import rule_quality
 from artemis.api_more import MoreApi
+from artemis.api_malware import MalwareApi
+from artemis.api_ops import OpsApi
+from artemis import d3fend as d3fendmod
 from artemis.catalog import load_groups
 from artemis.myhunts import (TECH_ID, _atomic_write, _to_detection, _validate, count_yara, data_dir, delete_hunt_report,
                              delete_yara, export_hunts, get_hunt, import_hunts, save_hunt, save_yara)
@@ -91,7 +94,7 @@ IMPORT_BUSY = {"error": "an import is running — wait for it to finish"}
 class AIEnvOff(ValueError):
     """An AI feature needs the analyst's environment data while the safeguard is off."""
 
-class Api(MoreApi):
+class Api(MoreApi, MalwareApi, OpsApi):
     """Exposed to the page as window.pywebview.api. Public methods only; keep
     helpers underscored (pywebview exposes every public attribute)."""
 
@@ -113,6 +116,7 @@ class Api(MoreApi):
         self._gib = None  # Group-IB TI connection: in memory for this session only, API key included
         self._actor_pending = None  # actors pulled or read, shown for review before they are saved
         self._pack = None  # the hunt pack opened for import (its document), until installed or replaced
+        self._install_role_guard()  # analyst roles: methods that change something check the role and are audited
 
     def _bind(self, window):
         self._window = window
@@ -1463,7 +1467,7 @@ class Api(MoreApi):
 
     # ------------------------------------------------------------ Hunt hypothesis builder
 
-    def _hypothesis(self, target_id, technique_ids, actor_id, intel_id=None):
+    def _hypothesis(self, target_id, technique_ids, actor_id, intel_id=None, malware_id=None):
         actor = None
         if actor_id:
             actor = next((g for g in self._actor_profiles() if g.get("id") == actor_id), None)
@@ -1474,22 +1478,25 @@ class Api(MoreApi):
         if intel_id:
             got, intel = self._intel_plan_spec(intel_id, target_id)
             ids = ids or got
+        elif malware_id:
+            got, intel = self._malware_plan_spec(malware_id, target_id)
+            ids = ids or got
         return hypmod.build(ids, self._target(target_id), self._card_store(), actor, intel=intel)
 
     def hypothesis_build(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None,
-                         intel_id: str | None = None) -> dict:
+                         intel_id: str | None = None, malware_id: str | None = None) -> dict:
         """A guided hunt plan: hypothesis, data sources and the platform's queries in order. From techniques, a
         threat group, or an Intel feed item (a CVE, a campaign or a news article)."""
         try:
-            return self._hypothesis(target_id, technique_ids, actor_id, intel_id)
+            return self._hypothesis(target_id, technique_ids, actor_id, intel_id, malware_id)
         except Exception as exc:
             return {"error": str(exc)}
 
     def hypothesis_save(self, target_id: str, technique_ids: list | None = None, actor_id: str | None = None,
-                        statement: str | None = None, intel_id: str | None = None) -> dict:
+                        statement: str | None = None, intel_id: str | None = None, malware_id: str | None = None) -> dict:
         """Save the plan as Markdown (with the analyst's edited hypothesis statement)."""
         try:
-            plan = self._hypothesis(target_id, technique_ids, actor_id, intel_id)
+            plan = self._hypothesis(target_id, technique_ids, actor_id, intel_id, malware_id)
             if isinstance(statement, str) and statement.strip():
                 plan["statement"] = statement.strip()
             slug = re.sub(r"[^a-z0-9]+", "-", plan["title"].lower()).strip("-")[:60] or "hunt-plan"
@@ -1542,6 +1549,19 @@ class Api(MoreApi):
         except Exception as exc:
             return {"error": str(exc)}
 
+    def d3fend_open(self, d3_id: str) -> dict:
+        """Open a D3FEND countermeasure page in the browser (only ids from the bundled map)."""
+        try:
+            import webbrowser
+            m = d3fendmod.load(resource_path("content"))["countermeasures"].get(str(d3_id))
+            if not m or not str(m.get("url", "")).startswith("https://d3fend.mitre.org/"):
+                raise ValueError("unknown D3FEND technique")
+            if not webbrowser.open(m["url"], new=2):
+                raise ValueError("no web browser found")
+            return {"ok": True}
+        except Exception as exc:
+            return {"error": str(exc)}
+
     def gap_analyze(self, target_id: str, detections: list, include_disabled: bool = False) -> dict:
         """Deployed detections against the hunt coverage of `target_id`."""
         try:
@@ -1552,6 +1572,13 @@ class Api(MoreApi):
                                        d.get("kind", "rule"))
                      for d in (detections or []) if isinstance(d, dict)]
             res = gapsmod.analyze(clean, store.coverage(target_id), store.technique_list(), bool(include_disabled))
+            idx = d3fendmod.load(resource_path("content"))
+            for r in res["rows"]:   # MITRE D3FEND countermeasures next to each gap
+                if r["category"] in ("gap", "blind"):
+                    r["d3fend"] = [{k: m[k] for k in ("id", "name", "tactic")}
+                                   for m in d3fendmod.for_technique(idx, r["id"], 4)]
+            res["d3fend_source"] = idx.get("source", "")
+            self._dash_keep_gaps(target_id, res)
             if self._data_dir is not None:  # the Intel feed ranks items your detections already cover lower
                 try:
                     intel_store.save_deployed(self._data_dir, {t for d in clean if d.get("enabled", True) or include_disabled

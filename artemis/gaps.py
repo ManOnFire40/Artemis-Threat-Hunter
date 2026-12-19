@@ -232,7 +232,9 @@ def report(result: dict, platform_label: str) -> str:
              f"{result['detections']} detections read ({result['enabled']} enabled, {result['mapped']} mapped to "
              "ATT&CK).", "",
              "| Covered | Gap (huntable, no alert) | Alert only | Neither |", "|---|---|---|---|",
-             f"| {c['covered']} | {c['gap']} | {c['alert_only']} | {c['blind']} |", "", "## Gaps", ""]
+             f"| {c['covered']} | {c['gap']} | {c['alert_only']} | {c['blind']} |", "", "## Gaps", "",
+             "Each gap lists MITRE D3FEND countermeasures that act on what the technique uses (inferred from the "
+             "D3FEND ontology): put one in place while the detection is written.", ""]
     gaps = [r for r in result["rows"] if r["category"] == "gap"]
     if not gaps:
         lines.append("None: every technique Artemis can hunt here has a detection.")
@@ -241,8 +243,10 @@ def report(result: dict, platform_label: str) -> str:
         by_tactic.setdefault((r["tactics"] or ["Other"])[0], []).append(r)
     for tactic, rows in by_tactic.items():
         lines += [f"### {tactic}", ""]
-        lines += [f"- **{r['id']}** {r['name']} ({r['hunts']} hunt quer{'y' if r['hunts'] == 1 else 'ies'})"
-                  for r in rows]
+        for r in rows:
+            lines.append(f"- **{r['id']}** {r['name']} ({r['hunts']} hunt quer{'y' if r['hunts'] == 1 else 'ies'})")
+            if r.get("d3fend"):
+                lines.append("  - D3FEND: " + "; ".join(f"{m['tactic']}: {m['name']} ({m['id']})" for m in r["d3fend"]))
         lines.append("")
     if result["unmapped_count"]:
         lines += ["## Detections without an ATT&CK mapping", ""]

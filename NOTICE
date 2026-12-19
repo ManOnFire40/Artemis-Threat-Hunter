@@ -25,6 +25,12 @@ Atomic Red Team
   https://github.com/redcanaryco/atomic-red-team
   Copyright (c) 2018 Red Canary, Inc. Licensed under the MIT License.
 
+MITRE D3FEND(TM)
+  The defensive technique suggestions (content/d3fend_map.json) are derived
+  from the D3FEND ontology: https://github.com/d3fend/d3fend-ontology
+  (c) The MITRE Corporation. Licensed under the MIT License.
+  D3FEND is a trademark of The MITRE Corporation.
+
 YARA Forge
   The optional bundled YARA rules are converted at build time from the YARA
   Forge core rule set: https://github.com/YARAHQ/yara-forge

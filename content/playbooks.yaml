@@ -1,0 +1,62 @@
+# Built-in hunt playbooks: several hunts chained into one guided flow. Each stage is a hunt plan for its
+# techniques on the chosen platform; the analyst records an outcome per stage and the run becomes a report.
+# gate: always (run it) or if_hits (worth running when an earlier stage found something).
+playbooks:
+  - id: ransomware-precursors
+    name: Ransomware precursors
+    summary: The steps human-operated ransomware takes in the days before encryption, from the first loader to inhibiting recovery. Finding any of them early is the cheapest place to stop an attack.
+    tags: [ransomware, intrusion]
+    stages:
+      - {title: Initial access and loaders, goal: "Phishing payloads, user-run files and script loaders that start most intrusions.", techniques: [T1566.001, T1204.002, T1059.001, T1218.011]}
+      - {title: Remote access and tooling, goal: "Remote access tools and downloads the operators bring in.", techniques: [T1219, T1105, T1071.001]}
+      - {title: Domain discovery, goal: "AdFind, nltest, net group and similar reconnaissance of the domain.", techniques: [T1087.002, T1482, T1018, T1069.002]}
+      - {title: Credential theft, goal: "LSASS access, Kerberoasting and browser credential theft.", techniques: [T1003.001, T1558.003, T1555.003]}
+      - {title: Lateral movement, goal: "RDP, SMB admin shares, WMI and tool transfer between hosts.", techniques: [T1021.001, T1021.002, T1047, T1570], gate: if_hits}
+      - {title: Defense evasion, goal: "Security tools turned off, logs cleared, registry tampering.", techniques: [T1562.001, T1070.001, T1112], gate: if_hits}
+      - {title: Staging and exfiltration, goal: "Archiving data and sending it to cloud storage before encryption (double extortion).", techniques: [T1560.001, T1567.002, T1048], gate: if_hits}
+      - {title: Pre-encryption, goal: "Shadow copies deleted, services stopped, first files encrypted. Escalate at once.", techniques: [T1490, T1489, T1486]}
+  - id: credential-theft
+    name: Credential theft sweep
+    summary: Every common way to steal credentials on Windows and in Active Directory, from LSASS dumps to Kerberoasting and password spraying.
+    tags: [credentials]
+    stages:
+      - {title: Memory and registry dumps, goal: "LSASS, SAM and NTDS access.", techniques: [T1003.001, T1003.002, T1003.003]}
+      - {title: Kerberos abuse, goal: "Kerberoasting and AS-REP roasting.", techniques: [T1558.003, T1558.004]}
+      - {title: Stored credentials, goal: "Credentials in files, browsers and the registry.", techniques: [T1552.001, T1555.003, T1552.002]}
+      - {title: Guessing and spraying, goal: "Brute force and password spraying against accounts.", techniques: [T1110.001, T1110.003]}
+  - id: web-shell
+    name: Web shell on an internet-facing server
+    summary: From the exploit of a public application to a web shell, the commands it runs and the first move inside.
+    tags: [web, intrusion]
+    stages:
+      - {title: Exploitation, goal: "Signs that a public-facing application was exploited.", techniques: [T1190]}
+      - {title: Web shell, goal: "Web server processes that spawn shells or write scripts.", techniques: [T1505.003, T1059.003]}
+      - {title: Tooling and credentials, goal: "Downloads and credential access from the server.", techniques: [T1105, T1003.001], gate: if_hits}
+      - {title: First move inside, goal: "SMB and RDP from the web server to internal hosts.", techniques: [T1021.002, T1021.001], gate: if_hits}
+  - id: living-off-the-land
+    name: Living off the land
+    summary: Signed Windows binaries abused to run code, download payloads and persist without dropping obvious malware.
+    tags: [lolbins]
+    stages:
+      - {title: Proxy execution, goal: "mshta, regsvr32 and rundll32 running remote or unusual content.", techniques: [T1218.005, T1218.010, T1218.011]}
+      - {title: Downloads, goal: "BITS jobs and certutil-style downloads.", techniques: [T1197, T1105]}
+      - {title: Scripting, goal: "PowerShell and WMI used for execution.", techniques: [T1059.001, T1047]}
+      - {title: Persistence, goal: "Scheduled tasks and services created with built-in tools.", techniques: [T1053.005, T1543.003]}
+  - id: persistence-sweep
+    name: Persistence sweep
+    summary: The autostart places attackers use to survive a reboot, checked one after another.
+    tags: [persistence]
+    stages:
+      - {title: Autostart keys and folders, goal: "Run keys and startup folders.", techniques: [T1547.001]}
+      - {title: Tasks and services, goal: "Scheduled tasks and new services.", techniques: [T1053.005, T1543.003]}
+      - {title: Event-triggered execution, goal: "WMI subscriptions and other triggers.", techniques: [T1546.003, T1546.015]}
+      - {title: Accounts and server components, goal: "New local accounts and web shells.", techniques: [T1136.001, T1505.003]}
+  - id: cloud-account-takeover
+    name: Cloud account takeover
+    summary: A stolen cloud identity used to sign in, add persistence and weaken logging (AWS, Entra ID, Okta).
+    tags: [cloud, identity]
+    stages:
+      - {title: Sign-in abuse, goal: "Valid cloud accounts and password spraying.", techniques: [T1078.004, T1110.003]}
+      - {title: Persistence, goal: "New credentials, roles or accounts.", techniques: [T1098, T1136.003]}
+      - {title: Defense evasion, goal: "Cloud logging turned off.", techniques: [T1562.008], gate: if_hits}
+      - {title: Data access, goal: "Data read from cloud storage.", techniques: [T1530], gate: if_hits}

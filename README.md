@@ -37,6 +37,41 @@ A 16-minute narrated video, with subtitles, shows every feature used in the real
 
 ## What's new
 
+- **Malware tab.** The **Malware** tab (Intel, `g w`) imports sandbox and
+  analysis reports (CAPE/Cuckoo, VirusTotal, Hybrid Analysis, ANY.RUN, Joe
+  Sandbox, Triage, STIX 2.1, or a write-up's text), reads public malware research
+  with **Refresh** (14 feeds, like News), and pulls MalwareBazaar/ThreatFox with
+  an abuse.ch key and Group-IB malware profiles and C2 servers when connected.
+  Each report gives hashes, techniques, IOCs and artifacts, a hunt plan (IOC
+  sweep plus file, registry and pipe hunts) and a PDF or Markdown report.
+- **Static malware analysis, no AI needed.** **Analyze a file (static)...** on
+  any file: PE imports, sections, imphash, signature and .NET; ELF and Mach-O;
+  Office macros, template injection and DDE; RTF, PDF, LNK; scripts with encoded
+  PowerShell decoded; HTML smuggling; ZIP contents. **Password-protected
+  archive...** opens a ZIP (classic or AES, password "infected" by default), 7z or
+  RAR (with 7-Zip) in memory and analyzes every file inside. A 0-100 score and verdict.
+  **Analyze with AI** is an optional upgrade that explains the findings; the
+  file itself is never sent.
+- **Hunt playbooks.** The **Playbooks** tab (Hunt, `g p`) chains hunts into one
+  guided flow: Ransomware precursors, Credential theft, Web shell, Living off
+  the land, Persistence sweep, Cloud account takeover, or your own. Record each
+  stage's outcome and save the run as a report.
+- **Detection drift alerts.** Warns when a log source or field your hunts depend
+  on stops or drops, against the environment's Connect SIEM baseline, and names
+  the hunts and scheduled hunts that depend on it.
+- **Read-only dashboard for managers.** Coverage, gaps with D3FEND mitigations,
+  cases, scheduled hits and data source health as one HTML file or a private
+  link (this computer or the local network).
+- **Offline bundle for air-gapped SOCs.** Sigma, YARA Forge, Intel, malware
+  reports and threat actors packed into one hashed (optionally signed) zip, and
+  applied on a machine with no internet.
+- **Analyst roles and audit log.** Admin, Lead, Analyst and Viewer roles (shared
+  through the team folder), and a hash-chained audit log of every change with
+  CSV export.
+- **MITRE D3FEND mitigations** next to each detection gap (Coverage > Detection
+  gaps) and in the gap report. `--build-d3fend-index TTL OUT` rebuilds the map.
+- **Header fits laptops.** From about 1000 to 1700 px the header tightens step
+  by step and stays on one row.
 - **Scheduled hunts and a morning summary.** **Schedule** next to Copy runs a
   query every night on a connected platform (read-only). The **Scheduled** tab
   (Hunt, `g s`) lists only the hits that are new since you last looked; save
