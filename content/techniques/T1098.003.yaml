@@ -1,0 +1,41 @@
+id: T1098.003
+name: Additional Cloud Roles
+tactic: Persistence
+detections:
+  - title: Policy attached to an AWS user, group or role
+    description: Hunts IAM calls that attach or write a policy, the usual way to give a compromised identity more rights.
+    false_positives: Routine IAM work by administrators and infrastructure-as-code pipelines; check the user agent and caller.
+    event: cloud_api
+    detection:
+      selection:
+        cloud.event_name:
+        - 'AttachUserPolicy'
+        - 'AttachRolePolicy'
+        - 'AttachGroupPolicy'
+        - 'PutUserPolicy'
+        - 'PutRolePolicy'
+        - 'PutGroupPolicy'
+        - 'AddUserToGroup'
+        - 'CreatePolicyVersion'
+      condition: 'selection'
+  - title: Member added to an Entra ID role
+    description: Hunts directory role assignments, including Global Administrator and the eligible (PIM) variants.
+    false_positives: Planned role changes; Privileged Identity Management activations of eligible roles.
+    event: directory_audit
+    level: high
+    detection:
+      selection:
+        audit.operation|contains:
+        - 'Add member to role'
+        - 'Add eligible member to role'
+      condition: 'selection'
+  - title: Okta administrator role granted
+    description: Hunts Okta events that give a user or group an administrator role.
+    false_positives: Planned delegation of Okta administration.
+    event: okta
+    detection:
+      selection:
+        okta.event_type:
+        - 'user.account.privilege.grant'
+        - 'group.privilege.grant'
+      condition: 'selection'

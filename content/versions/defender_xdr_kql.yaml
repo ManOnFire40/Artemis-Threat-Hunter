@@ -73,3 +73,7 @@ notes:
   - "CONFIRMED (Defender XDR schema reference): DeviceProcessEvents FileName, FolderPath, ProcessCommandLine, AccountName, InitiatingProcessFolderPath, InitiatingProcessCommandLine; DeviceFileEvents ActionType FileCreated / FileModified / FileRenamed; DeviceRegistryEvents RegistryKey, RegistryValueName, RegistryValueData; DeviceNetworkEvents RemoteIP, RemotePort (int), RemoteUrl."
   - "UNVERIFIED: the PipeName key inside AdditionalFields of DeviceEvents ActionType NamedPipeEvent."
   - "Not mapped on purpose: dns (Defender keeps DNS only as DeviceEvents DnsQueryResponse with the query inside AdditionalFields JSON), winlog (Windows event logs are not an Advanced Hunting table), process_access, injection and wmi (API-call ActionTypes with different fields), script_scan and console_input, parent.image outside process events (only the parent's file name is kept), registry.path (key and value name are separate columns)."
+# Defender for Endpoint on Linux and macOS writes to the same Device* tables.
+os:
+  linux: {}
+  macos: {}

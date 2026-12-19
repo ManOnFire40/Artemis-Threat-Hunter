@@ -9,6 +9,10 @@ unsupported_message: null
 query_template: >-
   SELECT DATEFORMAT(starttime,'yyyy-MM-dd HH:mm:ss') AS "Time", LOGSOURCENAME(logsourceid) AS "Log Source", username FROM events WHERE {event_filter} AND {conditions} LAST 7 DAYS
 event_filters:
+  cloud_api: "LOGSOURCETYPENAME(devicetype) = 'Amazon AWS CloudTrail'"
+  signin: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Azure Active Directory' AND \"Result Type\" IS NOT NULL"
+  directory_audit: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Azure Active Directory' AND \"Activity Display Name\" IS NOT NULL"
+  okta: "LOGSOURCETYPENAME(devicetype) = 'Okta'"
   process_start: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND \"Event ID\" = '1'"
   file_change: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND \"Event ID\" = '11'"
   registry: "LOGSOURCETYPENAME(devicetype) = 'Microsoft Windows Security Event Log' AND (\"Event ID\" = '12' OR \"Event ID\" = '13' OR \"Event ID\" = '14')"
@@ -23,6 +27,25 @@ event_filters:
   console_input: null
 event_types: {}
 fields:
+  cloud.event_name: '"eventName"'
+  cloud.event_source: '"eventSource"'
+  cloud.user: username
+  cloud.user_type: '"userIdentity Type"'
+  cloud.error_code: '"errorCode"'
+  cloud.user_agent: '"userAgent"'
+  cloud.region: '"awsRegion"'
+  signin.user: username
+  signin.app: '"Application Name"'
+  signin.result: '"Result Type"'
+  signin.client_app: '"Client App Used"'
+  audit.operation: '"Activity Display Name"'
+  audit.initiator: username
+  audit.category: '"Category"'
+  audit.result: '"Result"'
+  okta.event_type: '"eventType"'
+  okta.actor: username
+  okta.outcome: '"Outcome Result"'
+  okta.reason: '"Outcome Reason"'
   host.name: '"Hostname"'
   user.name: username
   process.name: '"Process Name"'
@@ -49,6 +72,7 @@ field_overrides:
   injection:
     access.target_command_line: '"Target Process Path"'
 caveats:
+  - "UNVERIFIED: cloud and identity hunts (AWS CloudTrail, Azure AD, Okta) use custom event property names that follow the source JSON keys (eventName, errorCode, ...) and the log source type names Amazon AWS CloudTrail, Microsoft Azure Active Directory and Okta; check both in Log Activity before you rely on them."
   - "QRadar property names unverified — check your DSM's custom properties (names follow the QRadar Custom Properties for Microsoft Windows and Sysmon content extensions; Sysmon events must reach QRadar through the Microsoft Windows Security Event Log DSM)."
   - "Backslash handling in AQL ILIKE is unverified. If a path query returns nothing, test doubling the backslashes in your console."
 sources:
@@ -65,3 +89,5 @@ notes:
   - "UNVERIFIED: AQL string-literal handling of backslashes (the renderer emits Windows paths unescaped, e.g. ILIKE '%\\schtasks.exe'); only the single quote is doubled. Values containing % are refused because ILIKE has no documented escape for it."
   - "UNVERIFIED: that the Sysmon events populate these properties on your log source (properties are regex based on the event text)."
   - "Unmapped on purpose: net.remote_ip / net.remote_port (destinationip and destinationport are typed fields; ILIKE on them is not valid), file.path / file.full_name (no documented full-path property), dns.query, wmi.*, access.rights, injection.dll_name, script.content, process.* console fields, winlog.status, winlog.sub_status, winlog.channel."
+# Cloud and identity hunts: the AWS CloudTrail, Azure Active Directory and Okta DSMs name their custom event
+# properties per deployment. The names below follow the source JSON keys; rename them to yours in an override file.

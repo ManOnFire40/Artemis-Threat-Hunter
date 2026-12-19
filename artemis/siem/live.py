@@ -294,6 +294,71 @@ class Connection:
         cols = [c.get("name") for c in tables[0].get("columns") or []]
         return cols, [list(r) for r in tables[0].get("rows") or []]
 
+    # ------------------------------------------------------------ rule health (how deployed rules fire)
+
+    def alert_stats(self, days: int = 30) -> dict:
+        """How each deployed rule fired over the last `days`, read-only. Returns {"rules": [...], "source": text}
+        (artemis.rule_health rows)."""
+        from artemis import rule_health as rh
+        days = max(1, min(90, int(days)))
+        p = self.platform
+        if p == "splunk":
+            data = self.client.get_json("/services/alerts/fired_alerts/-",
+                                        {"output_mode": "json", "count": "5000", "search": f"trigger_time>-{days}d"})
+            rules = rh.from_splunk((data or {}).get("entry") or [], days)
+            try:  # enabled alerts that never fired are listed as silent
+                enabled = [d["name"] for d in self.list_detections() if d.get("enabled")
+                           and d.get("kind") in ("alert", "correlation search")]
+            except ConnectError:
+                enabled = []
+            seen = {r["name"] for r in rules}
+            rules += [rh.assess(rh._rule(n), days) for n in enabled if n not in seen]
+            return {"rules": rules, "source": "Splunk fired alerts"}
+        if p == "elastic":
+            terms = {f.replace(".", "_"): {"terms": {"field": f, "size": 3}}
+                     for f in ("host.name", "user.name", "process.executable", "process.parent.executable")}
+            body = {"size": 0, "query": {"range": {"@timestamp": {"gte": f"now-{days}d"}}},
+                    "aggs": {"rules": {"terms": {"field": "kibana.alert.rule.name", "size": 500},
+                                       "aggs": {"per_day": {"date_histogram": {"field": "@timestamp",
+                                                                               "calendar_interval": "1d"}},
+                                                "last": {"max": {"field": "@timestamp"}},
+                                                "status": {"terms": {"field": "kibana.alert.workflow_status", "size": 5}},
+                                                "reason": {"terms": {"field": "kibana.alert.workflow_reason", "size": 5}},
+                                                **terms}}}}
+            data = self.client.post_json("/.alerts-security.alerts-*/_search", {"ignore_unavailable": "true"}, body=body)
+            return {"rules": rh.from_elastic((data or {}).get("aggregations") or {}, days),
+                    "source": "Elastic Security alerts"}
+        if p == "qradar":
+            since = int((time.time() - days * 86400) * 1000)
+            offenses = self.client.get_json("/api/siem/offenses", {
+                "fields": "id,description,rules,start_time,status,closing_reason_id,offense_source,offense_type",
+                "filter": f"start_time > {since}"})
+            names = {r.get("id"): r.get("name") for r in self.client.get_json("/api/analytics/rules",
+                                                                                {"fields": "id,name"}) or []}
+            reasons = {r.get("id"): r.get("text") for r in self.client.get_json(
+                "/api/siem/offense_closing_reasons", {"fields": "id,text"}) or []}
+            return {"rules": rh.from_qradar(offenses if isinstance(offenses, list) else [], names, reasons, days),
+                    "source": "QRadar offenses"}
+        if p == "defender":
+            since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+            data = self.client.get_json("/v1.0/security/alerts_v2", {"$filter": f"createdDateTime ge {since}",
+                                                                     "$top": "999"})
+            rows = []
+            for a in (data or {}).get("value") or []:
+                ev = a.get("evidence") or []
+                host = next((e.get("deviceDnsName") for e in ev if e.get("deviceDnsName")), "")
+                user = next(((e.get("userAccount") or {}).get("accountName") for e in ev if e.get("userAccount")), "")
+                rows.append({"rule": a.get("title"), "time": a.get("createdDateTime"), "status": a.get("status"),
+                             "verdict": a.get("classification") or "", "host": host, "user": user})
+            return {"rules": rh.from_rows(rows, days, "rule", "time", "verdict", "status", ("host", "user")),
+                    "source": "Microsoft Defender XDR alerts"}
+        cols, rows = self._sentinel(
+            f"SecurityAlert | where TimeGenerated > ago({days}d) | project AlertName, TimeGenerated, Status, "
+            f"CompromisedEntity | take 50000", f"P{days}D")
+        dicts = [dict(zip(cols, r)) for r in rows]
+        return {"rules": rh.from_rows(dicts, days, "AlertName", "TimeGenerated", None, "Status", ("CompromisedEntity",)),
+                "source": "Microsoft Sentinel alerts"}
+
     # ------------------------------------------------------------ deployed detections (gap analysis)
 
     def list_detections(self) -> list[dict]:

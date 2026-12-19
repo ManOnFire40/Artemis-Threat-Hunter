@@ -11,34 +11,63 @@
   <figure><img src="docs/overview.jpg" alt="The Techniques view: technique list on the left, queries for the selected technique on the right">
     <figcaption>The Techniques view. The list on the left holds every ATT&amp;CK technique; the right side shows the
       queries for the selected technique on the selected platform.</figcaption></figure>
-  <h3 id="doc-layout">The window at a glance</h3>
+  <h3 id="doc-home">Home: start here</h3>
+  <figure><img src="docs/home.jpg" alt="The Home page with What do you want to do cards and Your setup tiles">
+    <figcaption><b>Home</b>: what you can do, and how Artemis is set up (platform, live connections, AI and the
+      Intel feed).</figcaption></figure>
   <ul>
-    <li><b>Header:</b> the <b>Techniques | Rules | Coverage | Campaigns | Threat actors | Hunt plan | Cases | IOCs | Docs</b> switch, the <b>Platform</b> menu, the platform's status
+    <li>Artemis opens on <b>Home</b>. Each card goes straight to the right place: <b>Hunt a technique</b>,
+      <b>Hunt a threat actor</b>, <b>Hunt IOCs</b>, <b>Build a hunt plan</b>, <b>See what's new in intel</b>,
+      <b>Work a case</b>, <b>Convert a query</b>, <b>Check my coverage</b> and <b>Ask AI</b>.</li>
+    <li><b>Your setup</b> shows the platform queries are written for, your live connections, the AI assistant
+      (and whether it can see your SIEM and EDR) and when the Intel feed was last updated.</li>
+    <li>Clear <b>Open Artemis on this page</b> to open on Techniques instead.</li>
+  </ul>
+  <h3 id="doc-layout">The window at a glance</h3>
+  <figure><img src="docs/sections.jpg" alt="The header with the five sections and the Intel section's tabs and tab description">
+    <figcaption>Five sections in the header; under them, the open section's tabs and what the open tab is for.</figcaption></figure>
+  <ul>
+    <li><b>Sections:</b> <b>Home | Hunt | Detect | Intel | Investigate</b>. Each section keeps a few tabs:
+      <ul>
+        <li><b>Hunt</b>: <b>Techniques</b>, <b>Hunt plan</b>, <b>IOCs</b>, <b>Campaigns</b>.</li>
+        <li><b>Detect</b>: <b>Rules</b>, <b>Rule library</b>, <b>Convert</b>, <b>Coverage</b>.</li>
+        <li><b>Intel</b>: <b>Intel feed</b>, <b>News</b>, <b>Threat actors</b>.</li>
+        <li><b>Investigate</b>: <b>Cases</b>.</li>
+      </ul>
+      A section reopens the tab you last used in it. The <kbd>g</kbd> shortcuts still open any tab directly (see
+      <a href="#doc-keys">Keyboard shortcuts</a>); <kbd>g</kbd> <kbd>o</kbd> opens Home.</li>
+    <li><b>Find</b> (<kbd>Ctrl</kbd>+<kbd>K</kbd>): type what you want to do (convert, backtest, Group-IB, theme…)
+      and press <kbd>Enter</kbd>. It lists every tab, every Settings item and features inside the tabs, with where
+      they are.</li>
+    <li>The rest of the header: the <b>Platform</b> menu, the platform's status
       (<span class="doc-pill doc-verified">verified</span>, <span class="doc-pill doc-docs">docs-only</span> or
-      <span class="doc-pill doc-env">your SIEM</span>), the <b>Settings</b> (gear) menu and <b>About</b>.</li>
-    <li><b>Small windows:</b> when the header no longer fits on one line, the tabs move to a second row across the
-      full width, so the title, the Platform menu and the buttons are never cut off. Below about 1100 px the
+      <span class="doc-pill doc-env">your SIEM</span>), <b>Ask AI</b>, the <b>Settings</b> (gear) menu, <b>Docs and
+      help</b> (<b>?</b>, opens these Docs) and <b>About</b>.</li>
+    <li><b>Small windows:</b> when the header no longer fits on one line, the sections move to a second row across
+      the full width, so the title, the Platform menu and the buttons are never cut off. Below about 1100 px the
       technique list becomes a drawer (the menu button on the left).</li>
-    <li><b>Tab description:</b> under the tabs, one line, centred in the window, says what the open tab is for:
+    <li><b>Tab description:</b> next to the section's tabs, one line says what the open tab is for:
       <ul>
         <li><b>Techniques</b>: pick an ATT&amp;CK technique to get ready-to-copy hunt queries, YARA and Sigma rules for your platform.</li>
-        <li><b>Rules</b>: browse, search and export every YARA and Sigma rule in Artemis, your own included.</li>
-        <li><b>Coverage</b>: see which ATT&amp;CK techniques each platform can hunt, compare platforms and find detection gaps.</li>
-        <li><b>Campaigns</b>: group techniques into a hunt campaign and track what you hunted and when.</li>
-        <li><b>Threat actors</b>: look up well-known threat actors and their TTPs, then build a hunt plan against one.</li>
         <li><b>Hunt plan</b>: turn a hypothesis or a threat actor into a plan: data sources to check and queries in order.</li>
-        <li><b>Cases</b>: keep an investigation's evidence, verdicts, notes and timeline, then export the hunt report.</li>
         <li><b>IOCs</b>: paste hashes, IPs, domains or URLs and get hunt queries for them on your platform.</li>
-        <li><b>Convert</b>: paste a query for one platform and get it for every other platform.</li>
+        <li><b>Campaigns</b>: group techniques into a hunt campaign and track what you hunted and when.</li>
+        <li><b>Rules</b>: browse, search and export every YARA and Sigma rule in Artemis, your own included.</li>
         <li><b>Rule library</b>: your saved queries for each platform next to the built-in ones.</li>
+        <li><b>Convert</b>: paste a query for one platform and get it for every other platform.</li>
+        <li><b>Coverage</b>: see which ATT&amp;CK techniques each platform can hunt, compare platforms and find detection gaps.</li>
+        <li><b>Intel feed</b>: new CVEs, exploited vulnerabilities, campaigns and news, ranked for your environment, each one a hunt plan away.</li>
+        <li><b>News</b>: read security news and research, then build the hunt plan for what an article describes.</li>
+        <li><b>Threat actors</b>: look up well-known threat actors and their TTPs, then build a hunt plan against one.</li>
+        <li><b>Cases</b>: keep an investigation's evidence, verdicts, notes and timeline, then export the hunt report.</li>
         <li><b>Docs</b>: how every feature works, with screenshots and keyboard shortcuts.</li>
       </ul></li>
     <li><b>Technique list:</b> grouped by tactic, with a search box (<kbd>/</kbd>), filter chips and a count of
       techniques that have queries on the current platform.</li>
     <li><b>Detail:</b> the technique's queries, then its YARA and Sigma sections.</li>
   </ul>
-  <figure><img src="docs/tab-descriptions.jpg" alt="The line under the tab bar that describes the open tab, for six of the tabs">
-    <figcaption>The tab description line, shown here for six tabs: centred under the tab bar.</figcaption></figure>
+  <figure><img src="docs/find.jpg" alt="The Find a feature window listing matches for a typed word">
+    <figcaption><b>Find a feature</b> (<kbd>Ctrl</kbd>+<kbd>K</kbd>).</figcaption></figure>
   <h3 id="doc-first-hunt">Your first hunt in four steps</h3>
   <ol>
     <li>Open the <b>Platform</b> menu and choose your product and version (for example <i>KATA 7.1</i>,
@@ -151,6 +180,32 @@
     positives, ready for a hunting ticket or a report.</p>
 </section>
 
+<section id="doc-linux-cloud">
+  <h2>Linux, macOS and cloud hunts</h2>
+  <figure><img src="docs/linux-cloud.jpg" alt="A cloud technique with hunt queries for AWS CloudTrail and Entra ID sign-in logs">
+    <figcaption>Cloud hunts: AWS CloudTrail, Entra ID (Azure AD) sign-in and audit logs and Okta System Log, written
+      for each platform that holds those logs.</figcaption></figure>
+  <ul>
+    <li>Besides Windows, Artemis has hunts for <b>Linux</b> and <b>macOS</b> endpoints (cron and systemd persistence,
+      reverse shells, SUID and capability abuse, launch agents and daemons, Keychain access, Gatekeeper bypass…) and
+      for the cloud: <b>AWS CloudTrail</b> (CloudTrail switched off, root sign-in, new access keys, snapshots shared
+      out), <b>Entra ID</b> (legacy-protocol sign-ins, consent to risky apps, new federation trust) and <b>Okta</b>
+      (MFA push fatigue, password spraying).</li>
+    <li>Search the technique list for Linux, macOS, AWS, Entra ID or Okta. A card says <b>Linux hunt</b> or
+      <b>macOS hunt</b> under its title.</li>
+    <li>Each platform writes them only when it holds that data: Splunk, Elastic, Microsoft Sentinel and QRadar for
+      the cloud logs; CrowdStrike, Cortex XDR, SentinelOne, Defender XDR and Elastic for Linux and macOS endpoints.
+      Elsewhere the card says <b>not collected</b> and why (for example <i>KATA 7.1 does not hold AWS CloudTrail
+      logs</i>).</li>
+    <li>Splunk Linux hunts expect Sysmon for Linux (<code>sourcetype=sysmon:linux</code>); QRadar cloud hunts use the
+      custom properties of the AWS, Microsoft and Okta DSMs. Check the names in your deployment, as the caveat on the
+      card says.</li>
+    <li><b>Convert</b> reads these queries back too: pick <b>Endpoint OS</b> (Windows, Linux or macOS) when a pasted
+      query is for a Linux or macOS endpoint. Linux and macOS Sigma rules (process, file and network) now import
+      as well.</li>
+  </ul>
+</section>
+
 <section id="doc-live">
   <h2>Run and export hunts</h2>
   <p class="doc-lead">Run a hunt on your own SIEM or EDR and see the hits inside Artemis, or turn it into a saved
@@ -196,7 +251,7 @@
       Kibana, so it can be exported but not run; Kaspersky, CrowdStrike, Cortex XDR and SentinelOne are copy-only.</li>
   </ul>
   <h3 id="doc-live-export">Export as a saved search, alert or detection rule</h3>
-  <figure><img src="docs/live-export.jpg" alt="The export review listing exactly what will be created in Elastic">
+  <figure><img src="docs/live-export.jpg" alt="The export review listing exactly what will be created in Splunk: a disabled alert">
     <figcaption>Nothing is created until you review the summary (and, if you like, the exact request) and press
       <b>Create</b>.</figcaption></figure>
   <ul>
@@ -208,6 +263,53 @@
       Log Activity, with a button to copy the AQL.</li>
     <li>Exports are created <b>disabled</b> unless you tick <i>Enable it right away</i>, so you can review them in
       your SIEM first. Each review can be confirmed once; a second export needs a new review.</li>
+  </ul>
+</section>
+
+<section id="doc-rule-quality">
+  <h2>Rule quality, backtest and rule health</h2>
+  <h3 id="doc-quality">Rule quality score</h3>
+  <figure><img src="docs/rule-quality.jpg" alt="The rule quality window: a score, its grade and every check">
+    <figcaption><b>Quality</b> on a Rule library card: the score, the grade and every check.</figcaption></figure>
+  <ul>
+    <li>A score from 0 to 100 and a grade (<b>Good</b>, <b>Fair</b>, <b>Weak</b>) from fixed checks, not from
+      AI: the same rule always gets the same score. Each failed check comes with a <b>suggested fix</b>.</li>
+    <li>For a <b>Sigma rule</b>: title, id, description, ATT&amp;CK technique and tactic tags, level, status,
+      false positives, references, a log source, how selective the detection is (very short values, wildcard-only
+      values, regular expressions, a single broad field), and whether it has a filter for known good activity.</li>
+    <li>For a <b>platform query</b> (Rule library, AI drafts): an event filter, at least two conditions, no very
+      short values, no <i>contains</i> on a process image, exclusions, not too many OR branches, and no
+      <code>index=*</code>.</li>
+    <li>Find it as <b>Quality</b> on every Rule library card and in every AI draft.</li>
+  </ul>
+  <h3 id="doc-backtest">Backtest before you export</h3>
+  <figure><img src="docs/backtest.jpg" alt="A 30-day backtest in the export window: hits per day and exclusions to review">
+    <figcaption><b>Backtest first (30 days)</b> in the export window: how often the rule would have fired, and
+      exclusions to review.</figcaption></figure>
+  <ul>
+    <li><b>Backtest first (30 days)</b> in the <b>Export</b> window, <b>Backtest (30 days)</b> on Rule library
+      cards and <b>Backtest the query</b> in AI drafts run the query read-only over the last 30 days on your
+      connected platform (Splunk, QRadar, Elastic, Defender XDR or Sentinel; up to 1,000 rows).</li>
+    <li>You see the number of hits, hits per day, a verdict (quiet, workable, too noisy, or one value makes most
+      of the hits), the noisiest values by column, and <b>Exclusions to review</b> as ready-to-paste clauses for
+      the platform, each with <b>Copy</b>. Add one only if the value is known good.</li>
+    <li>Connect the platform first in <b>Settings › SIEM and EDR connections › Run and export hunts on live
+      platforms</b> (see <a href="#doc-live">Run and export hunts</a>).</li>
+  </ul>
+  <h3 id="doc-rule-health">Monitor deployed rules</h3>
+  <figure><img src="docs/rule-health.jpg" alt="Monitor deployed rules: each rule's alert volume, false-positive rate and suggested exclusions">
+    <figcaption><b>Settings › SIEM and EDR connections › Monitor deployed rules</b>.</figcaption></figure>
+  <ul>
+    <li>How often each deployed rule fired over the last 7, 30 or 90 days, how many of its closed alerts were
+      false or benign positives (when the platform records a verdict), and the host, user or process behind most
+      of its alerts.</li>
+    <li>Each rule gets a status: <b>Noisy</b> (more than 20 alerts a day), <b>Many false positives</b> (half or
+      more of its closed alerts), <b>Tune</b>, <b>Healthy</b> or <b>Silent</b> (did not fire: check the data it
+      reads is still collected), with suggested exclusions.</li>
+    <li><b>Read alerts from</b> a connected platform reads Splunk fired alerts and enabled searches, Elastic
+      Security alerts, QRadar offenses and their closing reasons, Defender XDR alerts or Sentinel's SecurityAlert
+      table, read-only. Or <b>Import an alert export (CSV)</b>: one row per alert with the rule name, and
+      optionally time, verdict, host and user.</li>
   </ul>
 </section>
 
@@ -227,6 +329,18 @@
     <li>The chips under the summary show how many queries every other platform gets; click one to switch.</li>
     <li>Each card keeps <b>Copy</b>, and <b>Copy all</b> copies them together. On a connected platform you can also
       <b>Run</b> or <b>Export…</b> them.</li>
+  </ul>
+  <h3 id="doc-enrich">Enrich IOCs with VirusTotal, AbuseIPDB and Shodan (optional)</h3>
+  <figure><img src="docs/enrich.jpg" alt="Enrichment results: each indicator with its verdict and what each service says">
+    <figcaption><b>Enrich</b>: what VirusTotal, AbuseIPDB and Shodan say about each indicator.</figcaption></figure>
+  <ul>
+    <li>Optional. Add a key in <b>Settings › Team, Git and customer reports › IOC enrichment keys</b>, or set
+      <code>ARTEMIS_VT_API_KEY</code>, <code>ARTEMIS_ABUSEIPDB_API_KEY</code> or <code>ARTEMIS_SHODAN_API_KEY</code>.
+      Keys typed in the window stay in memory until you close Artemis.</li>
+    <li><b>Enrich</b> above the queries looks up up to 25 indicators a run (VirusTotal: hashes, IPs, domains and
+      URLs; AbuseIPDB and Shodan: IPs), most dangerous first. Private, internal and reserved IP addresses are
+      <b>never sent</b>. Answers are cached for 24 hours; the free VirusTotal API allows 4 lookups a minute.</li>
+    <li><b>Open</b> shows the indicator on the service's site; <b>Copy results</b> copies a tab-separated list.</li>
   </ul>
 </section>
 
@@ -353,6 +467,285 @@
   </ul>
 </section>
 
+<section id="doc-intel">
+  <h2>Intel feed: new CVEs, campaigns and news</h2>
+  <figure><img src="docs/intel-feed.jpg" alt="The Intel feed tab with the ranked feed on the left and a CISA KEV vulnerability open on the right">
+    <figcaption>The <b>Intel feed</b> tab (in the <b>Intel</b> section): new CVEs, campaigns and news ranked by priority. The open CVE is in CISA KEV,
+      with the techniques an attacker would use after the exploit and how many can be hunted on this platform.</figcaption></figure>
+  <ul>
+    <li>Open <b>Intel › Intel feed</b> (<kbd>g</kbd> <kbd>f</kbd>). Artemis keeps itself up to date every day from these
+      sources, each one on or off in <b>Settings › Threat intel feeds</b>:
+      <ul>
+        <li><b>CISA KEV</b>: vulnerabilities exploited in the wild, with CISA's due date and a ransomware flag.</li>
+        <li><b>FIRST EPSS</b>: the chance each CVE is exploited in the next 30 days.</li>
+        <li><b>CVE List</b>: every new CVE, from the CVE Program's daily release on GitHub. <b>NVD</b> adds CVSS
+          scores; it works without a key, and a free NVD API key raises its rate limit.</li>
+        <li><b>MITRE ATT&amp;CK</b>: campaigns, and the latest techniques of each threat group (the
+          <a href="#doc-actors">Threat actors</a> tab uses them too).</li>
+        <li><b>News feeds (RSS)</b>: advisories and research from CERTs and vendor threat intel teams. Add any RSS
+          or Atom feed of your own.</li>
+        <li><b>AlienVault OTX</b>, <b>MISP</b> and <b>Group-IB TI</b>: campaigns with ATT&amp;CK ids and IOCs, when
+          you enter a key.</li>
+      </ul></li>
+    <li><b>Refresh now</b> pulls from every source that is on. Artemis also refreshes on start when the last
+      refresh is more than 20 hours old. To refresh without opening the window, schedule
+      <code>py -m artemis --intel-refresh</code> once a day (Task Scheduler or cron).</li>
+    <li>Filter by <b>Kind</b> (CVEs, Campaigns, News), <b>Period</b>, <b>Relevant to me</b>, <b>Exploited (KEV)</b>
+      and <b>Unread</b>, or search by CVE, product, actor or words. Sort by <b>Priority</b> or <b>Newest</b>.</li>
+    <li><b>Priority</b> (0–100) says why each item matters: in CISA KEV, EPSS, CVSS, a product from
+      <b>My environment</b>, an actor you watch, a Sigma rule for the CVE, and how many of its techniques you can
+      hunt on the current platform.</li>
+    <li><b>My environment</b> (<b>Settings › Threat intel feeds</b>): list the products you run (or import a CSV)
+      and the actors you watch. Items that match are marked relevant and ranked first.</li>
+    <li><b>Your industry and region</b>: in <b>My environment</b>, tick your industries (finance, government,
+      healthcare, energy and others), your regions and your countries. Artemis reads which industries and countries
+      each article or campaign is about (and the targets of the threat actors it names; a phrase such as
+      <i>Russian state hackers</i> is the attacker's origin, not a target). Matching items rank higher, carry a
+      badge with the industry or country, and the <b>My industry</b> and <b>My region</b> filters show only them,
+      in the Intel and News tabs.</li>
+    <li>Every item lists its <b>Techniques</b> and how each was found: <i>named in the text</i>, <i>listed by
+      the source</i>, a <i>keyword in the text</i>, from a named <i>threat actor</i>, <i>inferred from the
+      weakness and product</i> of a CVE (its CWE and the kind of product), and the <i>usual next step after
+      this exploit</i>. Click one to open its queries in the Techniques tab.</li>
+    <li><b>Sigma rules for this CVE</b>: Sigma rules tagged with the CVE are shown with their converted query.
+      <b>Add SigmaHQ emerging-threat rules…</b> adds SigmaHQ's exploit rules as a Sigma repository.</li>
+  </ul>
+  <figure><img src="docs/intel-industry.jpg" alt="The Intel feed tab filtered to My industry, with industry badges on each item">
+    <figcaption><b>My industry</b> on: only items about the industries you chose, each with its badge, and
+      <b>Write a briefing with AI</b> when an AI provider is set.</figcaption></figure>
+  <figure><img src="docs/intel-environment.jpg" alt="My environment with products, watched actors, industries and regions">
+    <figcaption><b>My environment</b>: products, watched actors, <b>Your industry</b>, <b>Your regions</b> and
+      <b>Your countries</b>.</figcaption></figure>
+  <h3 id="doc-intel-plan">From an item to a hunt plan</h3>
+  <figure><img src="docs/intel-plan.jpg" alt="A hunt plan built from a CISA KEV vulnerability in the Intel feed tab">
+    <figcaption><b>Build hunt plan</b> on a CVE: the hypothesis, the time window from when it was published, where
+      to look for the product, the data you need and the queries in order.</figcaption></figure>
+  <ul>
+    <li><b>Build hunt plan</b> is on every item, CVE, campaign or news article, that has something to hunt. It
+      opens the <a href="#doc-plans">Hunt plan</a> tab with a hypothesis written for the item, the time window
+      since it was published, IOC sweeps first when the item has indicators, Sigma rules for the CVE, then the
+      queries for each technique in kill-chain order. Every query keeps <b>Copy</b>.</li>
+    <li>When an item has nothing to hunt (no technique, CVE or IOC was found), the button is greyed out and the
+      reason is shown under it.</li>
+    <li><b>Track as campaign</b>, <b>Save to case</b> and <b>Hunt the IOCs</b> take the item to the
+      <a href="#doc-campaigns">Campaigns</a>, <a href="#doc-cases">Cases</a> and <a href="#doc-iocs">IOCs</a> tabs.
+      <b>View source</b> opens the original advisory, CVE record or article in your browser.</li>
+    <li><b>Draft rule with AI</b> appears when you have set an AI provider: see
+      <a href="#doc-ai">AI assistant</a>.</li>
+  </ul>
+</section>
+
+<section id="doc-news">
+  <h2>News: read security news and research</h2>
+  <figure><img src="docs/news.jpg" alt="The News tab reading an article, with Build hunt plan, View source and what was found in the article">
+    <figcaption>The <b>News</b> tab: the article in a reader, its source link, <b>Build hunt plan</b>,
+      <b>View source</b>, and the techniques, actors, CVEs and IOCs found in it.</figcaption></figure>
+  <ul>
+    <li>Open the <b>News</b> tab (<kbd>g</kbd> <kbd>n</kbd>) to read the articles from the news feeds inside
+      Artemis. Pick one feed or all of them, a period, <b>Unread</b>, or <b>Huntable</b> for only the articles
+      Artemis can build a hunt plan for (they carry a <b>Hunt plan</b> badge).</li>
+    <li>The reader shows the article as plain text (no scripts, images or trackers) with its <b>Source</b> link.
+      Many feeds carry only a summary: <b>Fetch the full article</b> downloads the page once and keeps the text.
+      When a site refuses apps, a warning says why (for example <i>blocks automated readers (403)</i>) and
+      offers <b>View source</b> to read the article in your browser, or <b>Try again</b>; the feed's summary stays.</li>
+    <li><b>Found in this article</b> lists the ATT&amp;CK techniques, threat actors, CVEs and IOCs Artemis found
+      in the text, and why the article matters to you.</li>
+    <li>Each article has <b>Build hunt plan</b> (when something was found), <b>Track as campaign</b>,
+      <b>Save to case</b>, <b>Hunt the IOCs</b>, <b>Open in Intel feed</b> and <b>View source</b>, which opens
+      the original article in your browser.</li>
+  </ul>
+</section>
+
+<section id="doc-intel-settings">
+  <h2>Threat intel feeds: sources, keys and offline use</h2>
+  <figure><img src="docs/intel-sources.jpg" alt="The Threat intel feeds window with sources, an optional NVD API key and Refresh now">
+    <figcaption><b>Settings › Threat intel feeds › Choose sources, news feeds and API keys</b>.</figcaption></figure>
+  <figure><img src="docs/intel-menu.jpg" alt="The Threat intel feeds group of the Settings menu">
+    <figcaption>The <b>Threat intel feeds</b> group of the Settings menu.</figcaption></figure>
+  <ul>
+    <li><b>Choose sources, news feeds and API keys…</b>: turn each source on or off, see when it was last pulled
+      and any error, turn news feeds on or off and add your own (https only). Under <b>Updates and storage</b>:
+      refresh on start, how many days to keep CVEs, news and campaigns, and how far the first refresh looks back.</li>
+    <li><b>API keys</b> (NVD, OTX, MISP, Group-IB) are kept for this session only and are never saved; each key is
+      sent only to its own service. To keep them across restarts, set <code>ARTEMIS_NVD_API_KEY</code>,
+      <code>ARTEMIS_OTX_API_KEY</code>, <code>ARTEMIS_MISP_URL</code> and <code>ARTEMIS_MISP_KEY</code>, or
+      <code>ARTEMIS_GIB_USER</code> and <code>ARTEMIS_GIB_API_KEY</code>.</li>
+    <li><b>My environment: products and actors to watch…</b>: see <a href="#doc-intel">Intel feed</a>.</li>
+    <li><b>Import saved feed files (offline)…</b>: for networks without internet access, read files saved
+      elsewhere: the CISA KEV JSON, an EPSS CSV, CVE records or the CVE List zip, NVD answers, ATT&amp;CK STIX, RSS
+      or Atom files, OTX or MISP exports.</li>
+    <li><b>Export the feed for an offline Artemis</b>: one <code>.artemis-intel.gz</code> file with every CVE,
+      campaign and article (no keys and nothing about what you read), to import on an air-gapped Artemis.</li>
+    <li><b>Save the intel digest as PDF</b> or <b>as Markdown</b>: the 40 highest-priority items with why each
+      matters, for a morning briefing. From the command line:
+      <code>py -m artemis --intel-digest digest.md --intel-platform splunk_spl</code>.</li>
+    <li>Everything is kept in the <code>intel</code> folder of the data folder.</li>
+  </ul>
+  <h3 id="doc-intel-gib">Group-IB in the Intel feed and News</h3>
+  <figure><img src="docs/intel-gib.jpg" alt="A Group-IB open threat in the News tab with its IOCs, View source and Build hunt plan">
+    <figcaption>A Group-IB open threat in the <b>News</b> tab.</figcaption></figure>
+  <ul>
+    <li>Turn on <b>Group-IB TI</b> in <b>Choose sources, news feeds and API keys</b> and enter the portal user
+      name and API key (or set <code>ARTEMIS_GIB_USER</code> and <code>ARTEMIS_GIB_API_KEY</code>). It uses the
+      same connection as <a href="#doc-gib">Group-IB Threat Intelligence</a> on the Threat actors tab.</li>
+    <li><b>Threat reports</b> (nation-state and cybercrime, <code>apt/threat</code> and <code>hi/threat</code>)
+      become campaigns in the Intel feed, with their ATT&amp;CK techniques, actors, CVEs and IOCs.
+      <b>View source</b> opens the report in the Group-IB portal.</li>
+    <li><b>Open threats</b> (<code>hi/open_threats</code>): public research and news Group-IB collected appear in
+      the <b>News</b> tab with the full text, the actors, malware, CVEs and IOCs Group-IB tagged, and <b>Build
+      hunt plan</b>.</li>
+    <li><b>Vulnerabilities</b> (<code>osi/vulnerability</code>): new CVEs with CVSS, affected products and
+      whether a public exploit exists or it is <i>exploited in the wild</i>, which raises its priority.</li>
+    <li>Each collection is read from where the last refresh stopped. A collection your licence does not include
+      is skipped and named under the source (“Not in this licence: …”); the others still update.</li>
+  </ul>
+</section>
+
+<section id="doc-ai">
+  <h2>AI assistant (optional): drafts, briefings, explanations and more</h2>
+  <p>AI is optional. Every other feature of Artemis works without it, and nothing is sent to an AI provider until
+    you pick one and ask for a draft or a briefing.</p>
+  <figure><img src="docs/ai-settings.jpg" alt="The AI assistant window with Claude chosen, a key kept for this session and the model">
+    <figcaption><b>Settings › AI assistant (optional) › Choose an AI provider and key</b>.</figcaption></figure>
+  <ul>
+    <li><b>Providers</b>: <b>Claude</b> (Anthropic), <b>ChatGPT</b> (OpenAI), <b>Gemini</b> (Google), <b>Grok</b>
+      (xAI), or a <b>local model</b> behind an OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM; http
+      only on this computer). Pick <b>Off (no AI)</b> to turn it off again.</li>
+    <li><b>API keys</b> are kept in memory for this session only (<b>Use for this session</b>, <b>Forget the
+      key</b>) and are never saved, logged or shown again. To keep a key across restarts, set
+      <code>ARTEMIS_ANTHROPIC_API_KEY</code>, <code>ARTEMIS_OPENAI_API_KEY</code>, <code>ARTEMIS_GEMINI_API_KEY</code>
+      or <code>ARTEMIS_XAI_API_KEY</code>. Only the provider, the model names and the local server address are
+      saved, in <code>ai.json</code> in the data folder.</li>
+    <li><b>Model</b>: Claude starts on <code>claude-opus-5-5</code>. For the others, <b>Check key and list
+      models</b> checks the key and lists the models your account can use; pick one or type its name.</li>
+  </ul>
+  <h3 id="doc-ai-draft">Draft a rule with AI</h3>
+  <figure><img src="docs/ai-draft-preview.jpg" alt="The AI rule draft window showing exactly what will be sent before sending">
+    <figcaption>Before anything is sent: <b>What will be sent</b>, and the provider and model it goes to.</figcaption></figure>
+  <figure><img src="docs/ai-draft.jpg" alt="An AI-drafted Sigma rule with its quality score, the converted query and Copy buttons">
+    <figcaption>The draft: its rule quality score and fixes, the Sigma rule and the query for the current platform,
+      each with <b>Copy</b>.</figcaption></figure>
+  <ul>
+    <li><b>Draft rule with AI</b> is on every Intel item and News article, in the <b>IOCs</b> tab (from the
+      indicators you pasted), and in <b>Settings › AI assistant › Draft a rule with AI from a description</b>.</li>
+    <li>The window first shows <b>What will be sent</b>: the item's title, summary, techniques, actors, IOCs and
+      article text, and the platform name. Nothing else (no hunts, cases, environments or keys) is sent.</li>
+    <li>The answer is a draft. Artemis lints the Sigma rule, scores it (see <a href="#doc-rule-quality">Rule
+      quality</a>), converts it for the current platform and shows the model's notes. <b>Open in the Sigma
+      editor</b> lets you edit, test and save it; <b>Backtest the query (30 days)</b> runs it on your connected
+      platform. Nothing is saved until you save it.</li>
+  </ul>
+  <h3 id="doc-ai-briefing">Threat briefing with AI</h3>
+  <figure><img src="docs/ai-briefing.jpg" alt="An AI threat briefing written from the top of the Intel feed">
+    <figcaption><b>Write a briefing with AI</b>: a short briefing from the highest-priority items.</figcaption></figure>
+  <ul>
+    <li><b>Write a briefing with AI</b> (Intel tab, or <b>Settings › AI assistant</b>) sends the 25
+      highest-priority items under the tab's filters, with why each matters, plus your products and watched actors,
+      and shows the briefing: what to act on today, what to watch and which hunts to run.</li>
+    <li><b>Copy</b> it, or <b>Save as Markdown</b>. Check facts against the sources: the model only sees the
+      feed items.</li>
+  </ul>
+  <h3 id="doc-ai-env">Let AI see my environment (the safeguard)</h3>
+  <figure><img src="docs/ai-env.jpg" alt="The AI assistant window with the Let AI see my environment switch turned off">
+    <figcaption>The safeguard in <b>Settings › AI assistant (optional) › Choose an AI provider and key</b>. It is
+      off until you turn it on.</figcaption></figure>
+  <ul>
+    <li><b>Let AI see my environment (SIEM and EDR logs, hits, live connections, deployed detections)</b> is
+      <b>off by default</b>. While it is off, Artemis never sends log rows, live-run hits, backtest values, case
+      evidence, the names of your live connections, SIEM profiles or deployed detections to the AI provider. This
+      is checked in the app itself, not only in the window.</li>
+    <li>While it is off, AI still helps with everything else in Artemis: explaining and fixing queries, hunt plans,
+      threat reports, rule drafts, briefings, case notes, your coverage and the Intel feed.</li>
+    <li>Two features need it, and say so when it is off: <b>Triage hits with AI</b> and <b>Suggest tuning with
+      AI</b>. Turn it on only if your organisation allows log data to go to the provider you chose.</li>
+  </ul>
+  <h3 id="doc-ai-more">More with AI: explain, plan, triage, report, read, fix, tune and ask</h3>
+  <figure><img src="docs/ai-hunt-question.jpg" alt="A hunt plan built from a question typed in the Or ask AI box">
+    <figcaption><b>Plan it with AI</b> on the Hunt plan tab: a question becomes ATT&amp;CK techniques and a full
+      hunt plan.</figcaption></figure>
+  <figure><img src="docs/ai-chat.jpg" alt="The Ask AI window answering a question about hunt coverage">
+    <figcaption><b>Ask AI about your coverage, cases and intel</b>.</figcaption></figure>
+  <figure><img src="docs/ai-report.jpg" alt="A threat report read by AI into techniques, IOCs and hunt ideas">
+    <figcaption><b>Read a threat report with AI</b>: techniques, IOCs and hunt ideas, then <b>Build hunt
+      plan</b> or <b>Hunt the IOCs</b>.</figcaption></figure>
+  <ul>
+    <li><b>Explain</b> (next to <b>Copy</b> on every query): what the query looks for, how it works and what a
+      hit means, in plain language. Only the query is sent.</li>
+    <li><b>Plan it with AI</b> (Hunt plan tab, under <b>Or ask AI</b>): type a question such as “Is anyone
+      dumping LSASS after a phishing e-mail?”. Only the question is sent. Artemis keeps the ATT&amp;CK techniques
+      it knows, lists the ones it left out and builds the plan with the AI's hypothesis.</li>
+    <li><b>Triage hits with AI</b> (in the Run window, under the hits): each row is marked likely malicious,
+      likely benign or unclear, with a reason and next steps. It sends up to 60 rows, so it needs
+      <b>Let AI see my environment</b>.</li>
+    <li><b>Draft report with AI</b> (on a case): a summary, timeline, findings and next steps from the case notes
+      and queries; evidence rows are added only when the safeguard is on. <b>Use the summary as the case
+      summary</b> copies it into the case.</li>
+    <li><b>Read a threat report with AI (PDF, link or text)</b> (<b>Settings › AI assistant</b>): pulls out
+      actors, techniques, IOCs and hunt ideas. IOCs are kept only when they appear in the report itself. PDF files
+      work with Claude, ChatGPT and Gemini.</li>
+    <li><b>Fix with AI</b>: on a query <b>Convert</b> cannot read, and on a Sigma rule with lint errors. Artemis
+      checks the fixed query or rule again before you press <b>Use the fixed version</b>.</li>
+    <li><b>Suggest tuning with AI</b> (under a backtest): exclusions and changes for a noisy rule, from the
+      backtest's noisy values. It needs <b>Let AI see my environment</b>.</li>
+    <li><b>Ask AI about your coverage, cases and intel</b> (<b>Settings › AI assistant</b>): a chat that knows
+      your query coverage, case names and summaries and the top of the Intel feed. Deployed detections, live
+      connection names and case evidence are added only when the safeguard is on.</li>
+    <li>Every window shows <b>What will be sent</b> before anything goes, and every answer names the provider
+      and model that wrote it. Answers are drafts: check them before you act.</li>
+  </ul>
+</section>
+
+<section id="doc-schedule">
+  <h2>Scheduled hunts and the morning summary</h2>
+  <figure><img src="docs/schedule.jpg" alt="The Scheduled tab: the morning summary with new hits and the list of scheduled hunts">
+    <figcaption>The <b>Scheduled</b> tab (Hunt section, <kbd>g</kbd> <kbd>s</kbd>): what is new since you last
+      looked, and your scheduled hunts.</figcaption></figure>
+  <ul>
+    <li>Press <b>Schedule</b> next to <b>Copy</b> on any query card, or <b>Schedule a hunt</b> on the tab to paste
+      your own. Pick the time (your clock), the days and how far back each run searches (last hour to last 30
+      days).</li>
+    <li>Runs are read-only, the same single search with a row cap as <b>Run</b>. A row the hunt has not returned
+      before counts as <b>new</b>, so each morning you see only new hits, hunts with new hits first.</li>
+    <li>While Artemis is open, due hunts run on their own in the background (a hunt that was due while Artemis was
+      closed runs when you open it). The platform must be connected (see <a href="#doc-live">Run and export
+      hunts</a>); otherwise the hunt waits and says <b>not connected</b>.</li>
+    <li><b>Run them when Artemis is closed</b> shows a Windows Task Scheduler command and a cron line for
+      <code>python -m artemis --run-scheduled</code>. That run connects with environment variables such as
+      <code>ARTEMIS_SPLUNK_URL</code> and <code>ARTEMIS_SPLUNK_TOKEN</code>; <code>--all</code> runs every
+      schedule now.</li>
+    <li><b>Open</b> on a line shows the rows of that run (only the new ones, or all) and <b>Save new rows to a new
+      case</b> turns them into case evidence. <b>Mark as read</b> starts the next summary from now;
+      <b>Summary (PDF)</b> and <b>Summary (Markdown)</b> save it for the team.</li>
+    <li>Each schedule has <b>Run now</b>, <b>Edit</b>, <b>Pause</b>, <b>Copy query</b> and <b>Delete</b>. Runs are
+      kept for 90 days in <code>schedule-runs</code> in the data folder.</li>
+  </ul>
+  <figure><img src="docs/schedule-run.jpg" alt="One run of a scheduled hunt with its new rows and Save new rows to a new case">
+    <figcaption>A run's new rows, ready to save to a case.</figcaption></figure>
+</section>
+
+<section id="doc-simulate">
+  <h2>Attack simulation: prove a hunt catches the technique</h2>
+  <figure><img src="docs/simulate.jpg" alt="The Attack simulation tab with the Atomic Red Team tests for T1003.001 and the checks so far">
+    <figcaption>The <b>Attack simulation</b> tab (Detect section, <kbd>g</kbd> <kbd>x</kbd>): Atomic Red Team tests
+      for a technique, the hunts Artemis has for it on your platform, and every check so far.</figcaption></figure>
+  <ol>
+    <li>Type a technique ID, or press <b>Simulate</b> next to <b>Copy</b> on a query card. Artemis lists the
+      <b>Atomic Red Team</b> tests for it (Red Canary, MIT licence), with the <code>Invoke-AtomicTest</code>
+      commands (prerequisites, run, cleanup) and what each test runs.</li>
+    <li>Run the test on a <b>lab machine</b> your platform collects from. Artemis never runs a test itself.</li>
+    <li>Press <b>Check my hunt</b>, pick the hunt and when the test ran. <b>Run the hunt now and record the
+      result</b> runs it read-only over the time since the test: rows found means <b>caught</b>, none means
+      <b>missed</b>. With no connection, <b>record the result yourself</b> (caught, partly caught or missed).</li>
+  </ol>
+  <ul>
+    <li>Techniques whose latest check caught them count as <b>proven</b> in <a href="#doc-coverage">Coverage over
+      time</a>, in the customer POC report, and in detection-as-code files (the <code>validation</code> list).</li>
+    <li>The test index ships with Artemis; <b>Update the test index from GitHub</b> downloads the current one.</li>
+  </ul>
+  <figure><img src="docs/simulate-check.jpg" alt="Check my hunt: the hunt ran over the time since the test and caught it">
+    <figcaption><b>Check my hunt</b>: the hunt ran since the test and caught it.</figcaption></figure>
+</section>
+
 <section id="doc-plans">
   <h2>Hunt plan (hypothesis builder)</h2>
   <figure><img src="docs/hunt-plan.jpg" alt="A hunt plan with the hypothesis, the data you need and the queries in order">
@@ -435,6 +828,17 @@
   <figure><img src="docs/coverage-compare.jpg" alt="Coverage compared across every platform">
     <figcaption><b>Compare platforms</b>: one row per platform with its coverage per tactic. Click a platform to
       switch to it.</figcaption></figure>
+  <h3 id="doc-coverage-time">Coverage over time (the management report)</h3>
+  <figure><img src="docs/coverage-history.jpg" alt="Coverage over time: a heatmap of coverage per tactic, month by month">
+    <figcaption><b>Over time</b>: coverage per tactic, month by month, with what attack simulation proved.</figcaption></figure>
+  <ul>
+    <li>Artemis keeps one coverage snapshot a month (taken when you open Coverage, the latest of the month wins);
+      <b>Take today's snapshot</b> takes one now.</li>
+    <li>The heatmap shows each tactic's share of techniques you can hunt, per month, then the totals: techniques,
+      <b>Proven (caught)</b> by attack simulation, and queries in your rule library.</li>
+    <li><b>Report (PDF)</b> and <b>Report (Markdown)</b> save a short report for management (progress, the heatmap,
+      new techniques); <b>Numbers (CSV)</b> saves the figures for a spreadsheet.</li>
+  </ul>
 </section>
 
 <section id="doc-gaps">
@@ -457,6 +861,50 @@
       ATT&amp;CK id are listed so you can map them.</li>
     <li><b>Gap report</b> saves the result as Markdown, gaps first, for the detection engineering backlog. From a
       gap, <b>Export…</b> on the technique's query turns the hunt into a detection.</li>
+  </ul>
+</section>
+
+<section id="doc-team">
+  <h2>Team sharing, detection-as-code and customer POC reports</h2>
+  <p>These are in <b>Settings › Team, Git and customer reports</b>.</p>
+  <h3 id="doc-team-share">Team sharing (shared folder or Git)</h3>
+  <figure><img src="docs/team.jpg" alt="Team sharing: what will be published and pulled, and the change history">
+    <figcaption><b>Team sharing</b>: what Sync will publish and pull, conflicts to decide, and the change history.</figcaption></figure>
+  <ul>
+    <li>Pick a folder every analyst can reach (a network share, a synced drive or a Git working copy), enter your
+      name and what to share: cases, my hunts, my Sigma and YARA rules, the rule library and campaigns.</li>
+    <li><b>Sync now</b> publishes what you changed and pulls what teammates changed. When both of you changed the
+      same item, it waits until you choose <b>Keep mine</b> or <b>Take theirs</b>; nothing is overwritten
+      silently.</li>
+    <li>Every change goes into <code>HISTORY.jsonl</code> in the shared folder (who, when, what), shown as the
+      <b>Change history</b>. In Git mode Sync also pulls and commits; <b>Push to the remote</b> pushes only when
+      you press it, and the Git commits are listed too.</li>
+  </ul>
+  <h3 id="doc-dac">Detection-as-code: export to Git</h3>
+  <figure><img src="docs/dac.jpg" alt="Detection-as-code export: detections written to a repository and every check passing">
+    <figcaption><b>Detection-as-code</b>: rules written as files, checked, ready to commit.</figcaption></figure>
+  <ul>
+    <li>Writes one YAML file per detection (<code>detections/&lt;platform&gt;/</code>, schema
+      <code>artemis-detection/1</code>) from your rule library and your own hunts, your Sigma rules in
+      <code>sigma/</code>, a checker <code>tests/check_detections.py</code> and CI pipelines for GitHub Actions and
+      GitLab CI, so every change is checked before it is deployed.</li>
+    <li><b>Export and check</b> runs the same checks the pipeline runs (schema, unique ids, ATT&amp;CK ids, query
+      sanity). Files from an earlier export that no longer match a rule are listed, never deleted.</li>
+    <li>In a Git working copy, <b>Commit</b> commits the files and <b>Push</b> pushes them after you confirm.
+      Detections proven by attack simulation carry the Atomic tests they caught.</li>
+  </ul>
+  <h3 id="doc-poc">Customer POC report</h3>
+  <figure><img src="docs/poc.jpg" alt="Customer POC report: customer, platform, sector and country, and the preview">
+    <figcaption><b>Customer POC report</b>: one click from a customer's platform, sector and country to a tailored
+      demo report.</figcaption></figure>
+  <ul>
+    <li>Enter the customer's name, their platform (a mapped SIEM environment from <a href="#doc-siem">Connect
+      SIEM</a> counts only what their SIEM collects), their sector and country.</li>
+    <li>The report gives what they can hunt today, the detection gaps of a mapped environment, coverage by tactic,
+      the threat actors that target their sector or country, the hunts to run first with their queries, what attack
+      simulation proved, and next steps.</li>
+    <li><b>Neutral wording</b> keeps their platform off the cover. <b>Preview</b>, then <b>Save report (PDF)</b> or
+      <b>Save report (Markdown)</b>.</li>
   </ul>
 </section>
 
@@ -683,10 +1131,10 @@
 
 <section id="doc-settings">
   <h2>Settings, data and sharing</h2>
-  <p>The gear menu groups related features under three headings. Pick a heading to see its options, each named
+  <p>The gear menu groups related features under five headings. Pick a heading to see its options, each named
     for what it does with a line on how; <b>Back</b> (or <kbd>←</kbd>) returns to the headings and <kbd>→</kbd> opens one.</p>
-  <figure><img src="docs/settings-menu.jpg" alt="The Settings menu with its three groups, Open data folder and Zoom">
-    <figcaption>The Settings (gear) menu: three groups, then <b>Open data folder</b> and <b>Zoom</b>.</figcaption></figure>
+  <figure><img src="docs/settings-menu.jpg" alt="The Settings menu with its five groups, Open data folder and Zoom">
+    <figcaption>The Settings (gear) menu: five groups, then <b>Open data folder</b> and <b>Zoom</b>.</figcaption></figure>
   <figure><img src="docs/settings-menu-share.jpg" alt="The Import, export and share hunts group of the Settings menu">
     <figcaption><b>Import, export and share hunts</b>: export, import, bulk import and hunt packs.</figcaption></figure>
   <figure><img src="docs/settings-menu-rules.jpg" alt="The Sigma and YARA rules group of the Settings menu">
@@ -702,6 +1150,7 @@
       <ul>
         <li><b>Map SIEM fields and log sources…</b>: see <a href="#doc-siem">Connect SIEM</a>.</li>
         <li><b>Run and export hunts on live platforms…</b> (Live connections): see <a href="#doc-live">Run and export hunts</a>.</li>
+        <li><b>Monitor deployed rules…</b>: see <a href="#doc-rule-health">Monitor deployed rules</a>.</li>
       </ul></li>
     <li><b>Sigma and YARA rules</b>
       <ul>
@@ -710,8 +1159,12 @@
         <li><b>Update YARA rules from YARA Forge…</b>: see <a href="#doc-yara-sync">Sync YARA Forge rules</a>.</li>
         <li><b>Preview a Sigma folder (this session only)</b>: converts a folder of rules until you close Artemis.</li>
       </ul></li>
+    <li><b>Threat intel feeds</b>: refresh now, sources and API keys, My environment, offline import and export,
+      and the intel digest. See <a href="#doc-intel-settings">Threat intel feeds</a>.</li>
+    <li><b>AI assistant (optional)</b>: choose an AI provider and key, write a threat briefing, draft a rule from
+      a description. See <a href="#doc-ai">AI assistant</a>.</li>
     <li><b>Open data folder</b>: your hunts (<code>my-hunts</code>), YARA (<code>my-yara</code>), Sigma
-      (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), cases (<code>my-cases</code>), threat actors pulled from Group-IB (<code>threat-actors</code>), Sigma
+      (<code>my-sigma</code>), environments (<code>siem-profiles</code>), campaigns (<code>my-campaigns</code>), cases (<code>my-cases</code>), threat actors pulled from Group-IB (<code>threat-actors</code>), the Intel feed (<code>intel</code>), Sigma
       sync state (<code>sigma-sync</code>, <code>yara-sync</code>) and window settings. Tokens are never stored there. The folder is
       <code>%LOCALAPPDATA%\ArtemisThreatHunter</code>; set <code>ARTEMIS_DATA_DIR</code> to use another one.</li>
     <li><b>Appearance</b>: the colour theme, remembered for next time (in <code>settings.json</code>; the exported
@@ -720,12 +1173,13 @@
       <kbd>Ctrl</kbd> <kbd>0</kbd> and <kbd>Ctrl</kbd> + mouse wheel. The window remembers its size and place.</li>
   </ul>
   <h3 id="doc-themes">Themes</h3>
-  <figure><img src="docs/themes.jpg" alt="The Threat actors tab in the five themes, and the Appearance menu">
-    <figcaption>The five themes, and <b>Settings › Appearance</b>.</figcaption></figure>
+  <figure><img src="docs/themes.jpg" alt="The Threat actors tab in the six themes, and the Appearance menu">
+    <figcaption>The six themes, and <b>Settings › Appearance</b>.</figcaption></figure>
   <ul>
     <li><b>Artemis dark</b>: the default deep blue console.</li>
     <li><b>Light</b>: white panels and dark text, for bright rooms, screen sharing and printing screenshots.</li>
     <li><b>Terminal green</b>: black and green with monospace headings.</li>
+    <li><b>Black and red</b>: black panels with red highlights.</li>
     <li><b>SOC navy</b>: navy and cyan, calm on a large wall display.</li>
     <li><b>High contrast</b>: pure black, white text, yellow highlights and a strong focus outline.</li>
   </ul>
@@ -747,7 +1201,8 @@
     <tbody>
       <tr><td><kbd>/</kbd></td><td>Search techniques (or rules in the Rules tab)</td></tr>
       <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next technique</td></tr>
-      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>d</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Docs</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>t</kbd>, <kbd>g</kbd> <kbd>r</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>c</kbd>, <kbd>g</kbd> <kbd>a</kbd>, <kbd>g</kbd> <kbd>h</kbd>, <kbd>g</kbd> <kbd>k</kbd>, <kbd>g</kbd> <kbd>i</kbd>, <kbd>g</kbd> <kbd>v</kbd>, <kbd>g</kbd> <kbd>l</kbd>, <kbd>g</kbd> <kbd>f</kbd>, <kbd>g</kbd> <kbd>n</kbd>, <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>o</kbd>, <kbd>g</kbd> <kbd>s</kbd>, <kbd>g</kbd> <kbd>x</kbd></td><td>Techniques, Rules, Coverage (matrix), Campaigns, Threat actors, Hunt plan, Cases, IOCs, Convert, Rule library, Intel feed, News, Docs, Home, Scheduled, Attack simulation</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Find a feature by name</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in, out, reset</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close a menu, window or the technique drawer</td></tr>
     </tbody>
@@ -791,6 +1246,9 @@ event_types:
     <li>QRadar exports are guided steps: its API cannot create a saved search from AQL.</li>
     <li>Testing <code>.evtx</code> files needs Windows (<code>wevtutil</code>); elsewhere, export the events as XML
       or JSON first.</li>
+    <li>The Intel feed maps CVEs and news to ATT&amp;CK techniques from their text, weakness and product: a
+      mapping is a lead to hunt, not proof of what an attacker did. Some news sites block <b>Fetch the full
+      article</b>; the feed's summary is kept then.</li>
     <li>Connect SIEM reads a sample: an event type with no events in the time window shows as "Not in sample"
       and uses its channel's source.</li>
   </ul>

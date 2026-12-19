@@ -12,6 +12,10 @@ unsupported_message: null
 query_template: >-
   {event_filter} | where {conditions}
 event_filters:
+  cloud_api: 'AWSCloudTrail'
+  signin: 'SigninLogs'
+  directory_audit: 'AuditLogs'
+  okta: 'Okta_CL'
   process_start: '_Im_ProcessCreate'
   file_change: '_Im_FileEvent | where EventType in~ ("FileCreated", "FileModified", "FileRenamed")'
   registry: '_Im_RegistryEvent'
@@ -26,6 +30,30 @@ event_filters:
   script_scan: null
 event_types: {}
 fields:
+  cloud.event_name: EventName
+  cloud.event_source: EventSource
+  cloud.user: UserIdentityArn
+  cloud.user_type: UserIdentityType
+  cloud.src_ip: SourceIpAddress
+  cloud.region: AWSRegion
+  cloud.error_code: ErrorCode
+  cloud.user_agent: UserAgent
+  signin.user: UserPrincipalName
+  signin.app: AppDisplayName
+  signin.src_ip: IPAddress
+  signin.result: ResultType
+  signin.client_app: ClientAppUsed
+  signin.country: Location
+  audit.operation: OperationName
+  audit.initiator: tostring(InitiatedBy.user.userPrincipalName)
+  audit.category: Category
+  audit.result: Result
+  okta.event_type: eventType_s
+  okta.actor: actor_alternateId_s
+  okta.src_ip: client_ipAddress_s
+  okta.outcome: outcome_result_s
+  okta.reason: outcome_reason_s
+  okta.user_agent: client_userAgent_rawUserAgent_s
   host.name: DvcHostname
   user.name: ActorUsername
   process.image: ActingProcessName
@@ -94,3 +122,7 @@ notes:
   - "CONFIRMED (ASIM process schema): TargetProcessName (full path), TargetProcessFilename, TargetProcessCommandLine, TargetUsername, ActingProcessName, ActingProcessCommandLine, DvcHostname."
   - "UNVERIFIED: SrcProcessName / SrcHostname / SrcUsername on every network session and DNS source (optional ASIM fields that some parsers leave empty)."
   - "Not mapped on purpose: pipe, process_access, injection, wmi, script_scan and console_input (no ASIM schema), process.name outside process creation (ActingProcessFilename is not in every schema), registry.path."
+# ASIM process and file events cover Linux and macOS devices too.
+os:
+  linux: {}
+  macos: {}

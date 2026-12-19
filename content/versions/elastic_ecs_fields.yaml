@@ -1,6 +1,30 @@
 # Shared ECS field map for the three Elastic targets (no `id`: base file only, used through `inherits`).
 group: siem
 fields:
+  cloud.event_name: event.action
+  cloud.event_source: event.provider
+  cloud.user: aws.cloudtrail.user_identity.arn
+  cloud.user_type: aws.cloudtrail.user_identity.type
+  cloud.src_ip: source.ip
+  cloud.region: cloud.region
+  cloud.error_code: aws.cloudtrail.error_code
+  cloud.user_agent: user_agent.original
+  signin.user: azure.signinlogs.properties.user_principal_name
+  signin.app: azure.signinlogs.properties.app_display_name
+  signin.src_ip: source.ip
+  signin.result: azure.signinlogs.properties.status.error_code
+  signin.client_app: azure.signinlogs.properties.client_app_used
+  signin.country: source.geo.country_iso_code
+  audit.operation: azure.auditlogs.operation_name
+  audit.initiator: azure.auditlogs.properties.initiated_by.user.userPrincipalName
+  audit.category: azure.auditlogs.category
+  audit.result: azure.auditlogs.properties.result
+  okta.event_type: okta.event_type
+  okta.actor: okta.actor.alternate_id
+  okta.src_ip: okta.client.ip
+  okta.outcome: okta.outcome.result
+  okta.reason: okta.outcome.reason
+  okta.user_agent: okta.client.user_agent.raw_user_agent
   host.name: host.name
   user.name: user.name
   process.name: process.name

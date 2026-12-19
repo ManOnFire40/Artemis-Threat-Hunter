@@ -1,0 +1,16 @@
+id: T1547.006
+name: Kernel Modules and Extensions
+tactic: Persistence
+detections:
+  - title: Kernel module loaded by hand on Linux
+    description: Hunts insmod and modprobe loading a module from a file path, as rootkits (Diamorphine, Reptile) are installed.
+    false_positives: Driver installs and DKMS builds.
+    event: process_start
+    os: linux
+    detection:
+      insmod:
+        process.image|endswith: '/insmod'
+      modprobe:
+        process.image|endswith: '/modprobe'
+        process.command_line|contains: '.ko'
+      condition: 'insmod or modprobe'

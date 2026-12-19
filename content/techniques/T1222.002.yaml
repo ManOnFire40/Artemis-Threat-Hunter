@@ -1,0 +1,18 @@
+id: T1222.002
+name: Linux and Mac File and Directory Permissions Modification
+tactic: Defense Evasion
+detections:
+  - title: Immutable attribute changed with chattr
+    description: 'Hunts chattr adding or removing the immutable flag: miners and rootkits lock their files, and remove the flag from files they want to change.'
+    false_positives: Administrators protecting configuration files.
+    event: process_start
+    os: linux
+    detection:
+      selection:
+        process.image|endswith: '/chattr'
+        process.command_line|contains:
+        - '+i'
+        - '-i'
+        - '+a'
+        - '-a'
+      condition: 'selection'

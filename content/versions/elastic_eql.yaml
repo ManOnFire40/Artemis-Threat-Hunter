@@ -9,6 +9,10 @@ supported: true
 unsupported_message: null
 query_template: "{event_filter} and {conditions}"
 event_filters:
+  cloud_api: 'any where event.dataset == "aws.cloudtrail"'
+  signin: 'any where event.dataset == "azure.signinlogs"'
+  directory_audit: 'any where event.dataset == "azure.auditlogs"'
+  okta: 'any where event.dataset == "okta.system"'
   process_start: 'process where event.type == "start"'
   file_change: 'file where event.type in ("creation", "change")'
   registry: 'registry where true'
@@ -33,3 +37,11 @@ notes:
   - "CONFIRMED: because ':' is case-insensitive, EQL needs no case widening (unlike KQL)."
   - "UNVERIFIED: 'registry where true' relies on the template ending '... and (conditions)', so the filter is written as a boolean literal that ANDs cleanly; string(destination.ip/port) uses EQL's string() function so ':' (strings only) can match numeric and ip fields; verify on your stack version."
   - "UNVERIFIED: event.type values for Sysmon file events ('creation','change') and network events ('start')."
+# ECS process and file events are the same on Linux and macOS (Elastic Defend, Auditbeat).
+os:
+  linux: {}
+  macos: {}
+field_overrides:
+  # The sign-in error code is a number in the Azure integration: it can't be compared as text here.
+  signin:
+    signin.result: null

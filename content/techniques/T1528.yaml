@@ -1,0 +1,15 @@
+id: T1528
+name: Steal Application Access Token
+tactic: Credential Access
+detections:
+  - title: User or admin consent to an Entra ID application
+    description: Hunts consent grants. Illicit consent phishing gets a user to approve a malicious app, which then reads mail and files with its own token.
+    false_positives: Users adopting known SaaS apps; check the app name and the permissions it was given.
+    event: directory_audit
+    detection:
+      selection:
+        audit.operation|contains:
+        - 'Consent to application'
+        - 'Add delegated permission grant'
+        - 'Add app role assignment to service principal'
+      condition: 'selection'

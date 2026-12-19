@@ -2,7 +2,11 @@
 `python -m artemis --export-html PATH [--with-sigma] [--with-sigmahq-text] [--with-yara-forge]` writes the
 standalone HTML file;
 `--docs-pdf PATH [--docs-author NAME]` prints the documentation (the Docs tab) as a dark PDF (needs Playwright);
-`--build-catalog`, `--build-sigma-bundle` and `--build-yara-bundle` build the bundled content at build time."""
+`--intel-refresh [--intel-only SOURCES]` pulls the Intel feed (for a daily cron job or scheduled task; API keys
+from ARTEMIS_NVD_API_KEY, ARTEMIS_OTX_API_KEY, ARTEMIS_MISP_URL / ARTEMIS_MISP_KEY, ARTEMIS_GIB_USER /
+ARTEMIS_GIB_API_KEY); `--intel-digest PATH [--intel-platform ID]` writes the top of the feed as .md or .pdf;
+`--run-scheduled [--all]` runs the scheduled hunts that are due (connections from ARTEMIS_<PLATFORM>_URL /
+ARTEMIS_<PLATFORM>_TOKEN); `--build-atomic-index`, `--build-catalog`, `--build-sigma-bundle` and `--build-yara-bundle` build the bundled content at build time."""
 import argparse
 import json
 import sys
@@ -99,6 +103,75 @@ def _build_yara_bundle(out: Path, yar_files: list[Path]) -> int:
     return 0
 
 
+def _intel_api():
+    from artemis.app import Api
+    from artemis.myhunts import data_dir
+    return Api(data_dir=data_dir(), dialog=lambda kind, name="": None)
+
+
+def _intel_refresh(only: str) -> int:
+    import time
+    from artemis import intel_store
+    api = _intel_api()
+    wanted = [s.strip() for s in only.split(",") if s.strip()]
+    bad = [s for s in wanted if s not in intel_store.SOURCES]
+    if bad:
+        print(f"unknown source(s): {', '.join(bad)}", file=sys.stderr)
+        return 2
+    res = api.intel_refresh(wanted or None)
+    if "error" in res:
+        print(f"error: {res['error']}", file=sys.stderr)
+        return 2
+    job = api._intel_job
+    job["thread"].join()
+    failed = 0
+    for sid, r in (job.get("results") or {}).items():
+        if r.get("ok"):
+            print(f"  {r['label']}: {r.get('added', 0)} new ({r['seconds']} s)")
+        else:
+            failed += 1
+            print(f"  {r['label']}: FAILED - {r.get('error')}")
+    print(f"Intel feed refreshed at {job.get('finished')}" + (f"; {failed} source(s) failed" if failed else ""))
+    return 1 if failed and failed == len(job.get("results") or {}) else 0
+
+
+def _intel_digest(path: Path, platform: str) -> int:
+    from artemis.app import Api
+    from artemis.myhunts import data_dir
+    fmt = "pdf" if path.suffix.lower() == ".pdf" else "md"
+    api = Api(data_dir=data_dir(), dialog=lambda kind, name="": str(path))
+    res = api.intel_digest(platform, fmt, {}, 40)
+    if "error" in res:
+        print(f"error: {res['error']}", file=sys.stderr)
+        return 2
+    print(f"Wrote {res['path']}")
+    return 0
+
+
+def _run_scheduled(run_all: bool) -> int:
+    """Run the scheduled hunts that are due (or all with --all), with connections from the environment."""
+    from datetime import datetime
+    from artemis import schedule
+    api = _intel_api()
+    base = api._data_dir
+    hunts = schedule.load(base)["hunts"]
+    todo = [h for h in hunts if h.get("enabled", True)] if run_all else schedule.due(hunts, datetime.now().astimezone())
+    if not todo:
+        print("No scheduled hunt is due.")
+        return 0
+    failed = 0
+    for h in todo:
+        rec = schedule.run_one(base, h["id"], api._run_query)
+        if rec["status"] == "ok":
+            print(f"  {h['title']}: {rec['count']} row(s), {rec['new']} new")
+        else:
+            failed += 1
+            print(f"  {h['title']}: {rec['status'].upper()} - {rec['error']}")
+    s = schedule.summary(base)
+    print(f"{len(todo)} scheduled hunt(s) run; {s['new_hits']} new hit(s) since the summary was last read")
+    return 1 if failed == len(todo) else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="artemis", description="Artemis Threat Hunter")
     parser.add_argument("--export-html", metavar="PATH", type=Path,
@@ -119,6 +192,20 @@ def main(argv: list[str] | None = None) -> int:
                         help="write the documentation (the Docs tab, with screenshots) as a PDF and exit; needs Playwright")
     parser.add_argument("--docs-author", metavar="NAME", default="",
                         help="with --docs-pdf: the name on the cover and in the footer")
+    parser.add_argument("--intel-refresh", action="store_true",
+                        help="pull the Intel feed (CVEs, CISA KEV, EPSS, ATT&CK, news, OTX/MISP/Group-IB with keys) and exit")
+    parser.add_argument("--intel-only", metavar="SOURCES", default="",
+                        help="with --intel-refresh: only these sources, comma separated (kev,epss,cvelist,nvd,attack,rss,otx,misp,gib)")
+    parser.add_argument("--intel-digest", metavar="PATH", type=Path,
+                        help="write the highest-priority Intel feed items as Markdown (.md) or PDF (.pdf) and exit")
+    parser.add_argument("--intel-platform", metavar="ID", default="splunk_spl",
+                        help="with --intel-digest: the platform whose query coverage counts (default splunk_spl)")
+    parser.add_argument("--run-scheduled", action="store_true",
+                        help="run the scheduled hunts that are due (for Windows Task Scheduler or cron); connections "
+                             "from ARTEMIS_<PLATFORM>_URL / ARTEMIS_<PLATFORM>_TOKEN")
+    parser.add_argument("--all", action="store_true", help="with --run-scheduled: run every enabled schedule now")
+    parser.add_argument("--build-atomic-index", nargs=2, metavar=("INDEX_YAML", "OUT_JSON"), type=Path,
+                        help="build content/atomic_tests.json from Atomic Red Team's atomics/Indexes/index.yaml")
     parser.add_argument("--check-yara-curated", action="store_true",
                         help="compile every curated YARA rule with yara-python (warns only) and exit")
     args = parser.parse_args(argv)
@@ -126,6 +213,18 @@ def main(argv: list[str] | None = None) -> int:
         args.with_sigma = True
     if args.check_yara_curated:
         return _check_yara_curated()
+    if args.run_scheduled:
+        return _run_scheduled(args.all)
+    if args.build_atomic_index:
+        from artemis import atomic
+        doc = atomic.build_index(args.build_atomic_index[0].read_text(encoding="utf-8"))
+        args.build_atomic_index[1].write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"Wrote {args.build_atomic_index[1]} ({len(doc['techniques'])} techniques)")
+        return 0
+    if args.intel_refresh:
+        return _intel_refresh(args.intel_only)
+    if args.intel_digest is not None:
+        return _intel_digest(args.intel_digest, args.intel_platform)
     if args.docs_pdf is not None:
         from artemis.docs_pdf import render_pdf
         try:

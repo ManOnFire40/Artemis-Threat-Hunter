@@ -54,3 +54,39 @@ detections:
       filter_pspolicy:
         file.name|startswith: '__PSScriptPolicyTest_'
       condition: path and ext and not filter_pspolicy
+  - title: Script downloaded and piped straight into a shell (Linux)
+    description: Hunts curl or wget output piped into sh or bash, the usual way droppers and miners are installed on Linux servers.
+    false_positives: Vendor install one-liners (curl ... | sh); check the URL.
+    event: process_start
+    os: linux
+    detection:
+      dl:
+        process.command_line|contains:
+        - 'curl '
+        - 'wget '
+      pipe:
+        process.command_line|contains:
+        - '| sh'
+        - '| bash'
+        - '|sh'
+        - '|bash'
+        - '| sudo sh'
+        - '| sudo bash'
+      condition: 'dl and pipe'
+  - title: Script downloaded and piped straight into a shell (macOS)
+    description: Hunts curl output piped into sh, bash or zsh on macOS.
+    false_positives: Homebrew and vendor install one-liners; check the URL.
+    event: process_start
+    os: macos
+    detection:
+      dl:
+        process.command_line|contains: 'curl '
+      pipe:
+        process.command_line|contains:
+        - '| sh'
+        - '| bash'
+        - '| zsh'
+        - '|sh'
+        - '|bash'
+        - '|zsh'
+      condition: 'dl and pipe'

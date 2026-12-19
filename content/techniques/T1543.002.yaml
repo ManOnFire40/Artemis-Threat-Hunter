@@ -1,0 +1,33 @@
+id: T1543.002
+name: Systemd Service
+tactic: Persistence
+detections:
+  - title: Systemd unit files written
+    description: Hunts .service and .timer files written under the systemd unit directories.
+    false_positives: Package installs and updates write unit files; look for unknown names and writers that are not the package manager.
+    event: file_change
+    os: linux
+    detection:
+      dir:
+        file.path|startswith:
+        - '/etc/systemd/system/'
+        - '/lib/systemd/system/'
+        - '/usr/lib/systemd/system/'
+        - '/run/systemd/system/'
+      ext:
+        file.path|endswith:
+        - '.service'
+        - '.timer'
+      condition: 'dir and ext'
+  - title: New service enabled with systemctl
+    description: Hunts systemctl enable and daemon-reload followed by a start, from a shell rather than the package manager.
+    false_positives: Administrators installing software by hand.
+    event: process_start
+    os: linux
+    detection:
+      selection:
+        process.image|endswith: '/systemctl'
+        process.command_line|contains:
+        - 'enable'
+        - 'link'
+      condition: 'selection'

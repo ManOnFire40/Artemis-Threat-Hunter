@@ -1,0 +1,26 @@
+id: T1484.002
+name: Trust Modification
+tactic: Defense Evasion
+detections:
+  - title: Entra ID domain federation changed
+    description: 'Hunts changes to domain authentication and federation settings: an attacker adding their own identity provider can sign in as anyone (Golden SAML).'
+    false_positives: Planned identity-provider migrations.
+    event: directory_audit
+    level: high
+    detection:
+      selection:
+        audit.operation|contains:
+        - 'Set domain authentication'
+        - 'Set federation settings on domain'
+        - 'Add unverified domain'
+        - 'Verify domain'
+      condition: 'selection'
+  - title: Okta identity provider added or changed
+    description: Hunts a new or changed identity provider in Okta, which can let outside accounts sign in.
+    false_positives: Planned SSO integrations with partners.
+    event: okta
+    level: high
+    detection:
+      selection:
+        okta.event_type|startswith: 'system.idp.lifecycle.'
+      condition: 'selection'

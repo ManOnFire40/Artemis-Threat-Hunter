@@ -36,6 +36,78 @@ An 11-minute narrated video shows every feature used and tested in the app, in 1
 
 ## What's new
 
+- **Scheduled hunts and a morning summary.** **Schedule** next to Copy runs a
+  query every night on a connected platform (read-only). The **Scheduled** tab
+  (Hunt, `g s`) lists only the hits that are new since you last looked; save
+  them to a case, or export the summary. `python -m artemis --run-scheduled`
+  runs them from Task Scheduler or cron with `ARTEMIS_<PLATFORM>_URL/_TOKEN`.
+- **Attack simulation.** The **Attack simulation** tab (Detect, `g x`) or
+  **Simulate** on a card lists the Atomic Red Team tests for a technique. Run
+  one in a lab, then **Check my hunt**: Artemis runs the hunt over the time
+  since the test and records caught or missed. Proven techniques show in
+  Coverage, reports and detection-as-code files.
+- **Linux, macOS and cloud hunts.** 24 new techniques and more detections for
+  Linux and macOS endpoints, AWS CloudTrail, Entra ID sign-in and audit logs and
+  Okta, written for each platform that holds that data. Convert reads them back
+  (pick **Endpoint OS**).
+- **Coverage over time.** Coverage > **Over time**: a heatmap per tactic, month
+  by month, and a management report (PDF, Markdown or CSV).
+- **Team sharing.** Share cases, hunts, rules and campaigns through a shared
+  folder or a Git working copy, with conflicts to decide and a change history
+  (`HISTORY.jsonl`).
+- **Detection-as-code.** Export rules to a Git repository: one YAML file per
+  detection, a checker and GitHub Actions / GitLab CI pipelines.
+- **IOC enrichment (optional).** **Enrich** on the IOCs tab asks VirusTotal,
+  AbuseIPDB and Shodan (your keys); private addresses are never sent.
+- **Customer POC report.** One click from a customer's platform (or mapped SIEM
+  fields), sector and country to a tailored readiness report, with a neutral
+  wording option.
+
+- **A simpler layout.** Artemis opens on **Home** ("What do you want to do?")
+  with a card for each common task and your setup at a glance. The 13 tabs are
+  grouped into five sections (**Home, Hunt, Detect, Intel, Investigate**), and
+  each section shows only its own tabs. **Find** (Ctrl+K) finds any feature by
+  name, **Ask AI** has its own button, and Docs open from the **?** button. All
+  `g` shortcuts still work.
+- **More optional AI help, with an environment safeguard.** **Explain** any
+  query, **Plan it with AI** from a hunt question, **Draft report with AI** on a
+  case, **Read a threat report with AI** (PDF, link or text), **Fix with AI** when
+  Convert or Sigma lint reports an error, and **Ask AI about your coverage, cases
+  and intel**. **Let AI see my environment** is off by default: while it is off,
+  no SIEM or EDR logs, hits, case evidence or connection details are ever sent.
+  **Triage hits with AI** and **Suggest tuning with AI** need it turned on.
+- **Group-IB in the Intel feed and News.** With a Group-IB TI licence, threat
+  reports become campaigns, open threats (`hi/open_threats`) appear in the News
+  tab with their IOCs, and new vulnerabilities (`osi/vulnerability`) add CVEs
+  with exploit status.
+- **Optional AI assistant.** Pick Claude, ChatGPT, Gemini, Grok or a local
+  model (Ollama, LM Studio) in **Settings > AI assistant (optional)** to draft a
+  Sigma rule from a CVE, a news article or IOCs (**Draft rule with AI**), and to
+  write a threat briefing from the Intel feed. You see what will be sent first;
+  keys stay in memory for the session (or come from `ARTEMIS_*_API_KEY`
+  environment variables) and are never saved. Everything else works without AI.
+- **Rule quality, backtest and rule health.** A 0-100 quality score from fixed
+  checks with suggested fixes; **Backtest first (30 days)** before you export a
+  rule, with hits per day and exclusions to review; and **Monitor deployed
+  rules** shows how often each rule fires, its false-positive rate and
+  exclusions, from a live connection or a CSV of alerts.
+- **My industry and My region** filters in the Intel and News tabs, from the
+  industries, regions and countries you set in My environment.
+- **Black and red theme** in **Settings > Appearance**, and more space between
+  the title and the buttons in the Intel tab.
+- **Daily threat intel: Intel and News tabs.** Artemis keeps itself up to date
+  with new CVEs (CVE List, NVD), exploited vulnerabilities (CISA KEV with EPSS),
+  MITRE ATT&CK campaigns, and security news from RSS feeds (plus OTX, MISP and
+  Group-IB with a key). The **Intel** tab (`g f`) ranks every item for your
+  environment (the products you run and the actors you watch) and maps it to
+  ATT&CK techniques; **Build hunt plan** turns a CVE, campaign or article into a
+  hunt plan with queries, each with **Copy**. The **News** tab (`g n`) is a
+  reader for the articles, with **Build hunt plan** and **View source** on each.
+  Refresh on start, from **Settings > Threat intel feeds**, or daily with
+  `python -m artemis --intel-refresh`; offline import and an
+  `.artemis-intel.gz` pack cover air-gapped networks, and the intel digest
+  saves the top items as PDF or Markdown. API keys stay in memory for the
+  session (or come from `ARTEMIS_*` environment variables) and are never saved.
 - **Convert between platforms.** The **Convert** tab (`g v`) takes a query
   written for any of the 17 platforms (every KATA version, KEDR, the SIEMs and
   the EDRs) and writes it for every other one, each with **Copy**. Artemis reads
@@ -281,8 +353,9 @@ SIEMs and EDR/XDR). A dot says whether the rule converts to a query there; hover
 reason when it does not.
 
 **Empty states.** A technique without a Sigma rule says why: `Sigma doesn't
-apply: <reason>` (for example Reconnaissance), `No Windows Sigma rule — Linux,
-macOS and cloud rules come with later phases`, or `No Sigma rules yet`.
+apply: <reason>` (for example Reconnaissance), `No Sigma rule yet for this
+technique's platforms (Linux, macOS or cloud)`, or `No Sigma rules yet`. Linux and
+macOS Sigma rules (process, file and network) convert like Windows ones.
 
 **Add / Edit Sigma.** `Add Sigma` on a technique (or in the Rules tab) opens an
 editor: paste the rule, pick the techniques, and a live preview shows parse

@@ -1,0 +1,29 @@
+id: T1053.003
+name: Cron
+tactic: Persistence
+detections:
+  - title: Cron files written on Linux
+    description: Hunts files written under the cron directories and per-user crontabs, a simple and common persistence method on Linux servers.
+    false_positives: Package installs and configuration management (Ansible, Puppet) write cron files.
+    event: file_change
+    os: linux
+    detection:
+      selection:
+        file.path|startswith:
+        - '/etc/cron'
+        - '/var/spool/cron/'
+        - '/etc/anacrontab'
+      condition: 'selection'
+  - title: crontab installed from a file or standard input
+    description: Hunts crontab replacing a user's whole crontab from a file or pipe, as droppers do.
+    false_positives: Deployment scripts that manage crontabs.
+    event: process_start
+    os: linux
+    detection:
+      selection:
+        process.image|endswith: '/crontab'
+      filter:
+        process.command_line|contains:
+        - '-l'
+        - '-e'
+      condition: 'selection and not filter'

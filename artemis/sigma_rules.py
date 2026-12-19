@@ -398,6 +398,11 @@ def generate_sigma(detection, technique, tax) -> tuple[str | None, str | None]:
     for c in _conds(detection.ast):
         if c.field not in fmap:
             return None, f"No Sigma equivalent for {c.field}"
+    os_name = getattr(detection, "os", None)
+    if os_name:
+        if logsource.get("category") not in ("process_creation", "file_event", "network_connection"):
+            return None, f"No Sigma logsource for {os_name} event {detection.event}"
+        logsource = {**logsource, "product": os_name}
     if detection.event == "registry" and any(c.field == "registry.value" for c in _conds(detection.ast)):
         logsource = {**logsource, "category": "registry_set"}
     writer = _Writer(fmap, tax)

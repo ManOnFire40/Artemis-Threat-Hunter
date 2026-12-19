@@ -24,7 +24,7 @@ KINDS = ("yara", "sigma")
 SORTS = ("name", "technique", "source", "level", "modified")
 MAX_LIMIT = 1000
 MINE_SIGMA_NOTE = 'From your Sigma rule "{}"'
-NO_WINDOWS_SIGMA = "No Windows Sigma rule — Linux, macOS and cloud rules come with later phases"
+NO_WINDOWS_SIGMA = "No Sigma rule yet for this technique's platforms (Linux, macOS or cloud)"
 NO_SIGMA = "No Sigma rules yet"
 NO_CONVERSION = "no query conversion"
 

@@ -82,6 +82,21 @@ def load_groups(content_dir: Path) -> list[dict]:
         return []
 
 
+_KIND_PLATFORM = {"cloud_api": "IaaS", "signin": "Identity Provider", "directory_audit": "Identity Provider",
+                  "okta": "Identity Provider"}
+_OS_PLATFORM = {"linux": "Linux", "macos": "macOS"}
+
+
+def _platforms(t: Technique) -> list[str]:
+    """ATT&CK platforms of a curated technique without the catalog: from its detections (Windows by default)."""
+    found = []
+    for d in t.detections or []:
+        p = _KIND_PLATFORM.get(d.event) or _OS_PLATFORM.get(getattr(d, "os", None) or "") or "Windows"
+        if p not in found:
+            found.append(p)
+    return found or ["Windows"]
+
+
 def load_catalog(content_dir: Path, curated: list[Technique], auto: list[Technique]) -> tuple[list[dict], str]:
     path = Path(content_dir) / "attack_catalog.json"
     if path.is_file():
@@ -94,7 +109,7 @@ def load_catalog(content_dir: Path, curated: list[Technique], auto: list[Techniq
     for t in auto:
         entries[t.id] = (t.id, "Imported", [])
     for t in curated:
-        entries[t.id] = (t.name, t.tactic, ["Windows"])
+        entries[t.id] = (t.name, t.tactic, _platforms(t))
     out = []
     for tid in sorted(entries):
         name, tactic, platforms = entries[tid]

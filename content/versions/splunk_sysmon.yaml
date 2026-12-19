@@ -9,6 +9,10 @@ unsupported_message: null
 query_template: >-
   index=* {event_filter} {conditions} | table _time host User Image CommandLine ParentImage TargetFilename TargetObject DestinationIp QueryName
 event_filters:
+  cloud_api: 'sourcetype="aws:cloudtrail"'
+  signin: 'sourcetype="azure:aad:signin"'
+  directory_audit: 'sourcetype="azure:aad:audit"'
+  okta: 'sourcetype="OktaIM2:log"'
   process_start: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1'
   file_change: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=11'
   registry: 'sourcetype="XmlWinEventLog" source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" (EventCode=12 OR EventCode=13 OR EventCode=14)'
@@ -23,6 +27,30 @@ event_filters:
   console_input: null
 event_types: {}
 fields:
+  cloud.event_name: eventName
+  cloud.event_source: eventSource
+  cloud.user: userIdentity.arn
+  cloud.user_type: userIdentity.type
+  cloud.src_ip: sourceIPAddress
+  cloud.region: awsRegion
+  cloud.error_code: errorCode
+  cloud.user_agent: userAgent
+  signin.user: userPrincipalName
+  signin.app: appDisplayName
+  signin.src_ip: ipAddress
+  signin.result: status.errorCode
+  signin.client_app: clientAppUsed
+  signin.country: location.countryOrRegion
+  audit.operation: activityDisplayName
+  audit.initiator: initiatedBy.user.userPrincipalName
+  audit.category: category
+  audit.result: result
+  okta.event_type: eventType
+  okta.actor: actor.alternateId
+  okta.src_ip: client.ipAddress
+  okta.outcome: outcome.result
+  okta.reason: outcome.reason
+  okta.user_agent: client.userAgent.rawUserAgent
   host.name: host
   user.name: User
   process.image: Image
@@ -81,3 +109,17 @@ notes:
   - "Unmapped on purpose: process.name, file.name, registry.value_name, access.target_command_line (outside process_access/injection), injection.dll_name, wmi.consumer_text, net.url, console.input, script path fields. Detections that need them show 'not collected'."
   - "winlog filter assumes the Splunk Add-on for Microsoft Windows XML format (source=XmlWinEventLog:*); with classic WinEventLog format change the source in a content/versions override."
   - "Sysmon EventCodes used: 1 process create, 3 network, 8 CreateRemoteThread, 10 ProcessAccess, 11 FileCreate, 12/13/14 registry, 17/18 pipe, 19/20/21 WMI, 22 DNS. PowerShell 4104 script block."
+# Cloud and identity logs have their own columns.
+query_templates:
+  cloud_api: 'index=* {event_filter} {conditions} | table _time eventName eventSource userIdentity.arn userIdentity.type sourceIPAddress awsRegion errorCode userAgent'
+  signin: 'index=* {event_filter} {conditions} | table _time userPrincipalName appDisplayName ipAddress status.errorCode clientAppUsed location.countryOrRegion'
+  directory_audit: 'index=* {event_filter} {conditions} | table _time activityDisplayName category result initiatedBy.user.userPrincipalName'
+  okta: 'index=* {event_filter} {conditions} | table _time eventType actor.alternateId client.ipAddress outcome.result outcome.reason'
+# Linux hunts read Sysmon for Linux (same field names as Windows Sysmon). macOS has no Sysmon: not mapped.
+os:
+  linux:
+    event_filters:
+      process_start: 'sourcetype="sysmon:linux" EventID=1'
+      file_change: 'sourcetype="sysmon:linux" EventID=11'
+    caveats:
+      - "UNVERIFIED: Linux hunts assume Sysmon for Linux events with sourcetype sysmon:linux (Splunk Add-on for Sysmon for Linux) and the Sysmon field names Image, CommandLine and TargetFilename; check the sourcetype and the EventID field in your deployment."

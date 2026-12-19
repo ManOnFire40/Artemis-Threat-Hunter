@@ -3,7 +3,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from tests.ui_harness import open_app  # noqa: E402
+from tests.ui_harness import open_app, open_view  # noqa: E402
 
 SPL = 'index=* EventCode=1 CommandLine="*-enc*" NOT ParentImage="*\\\\explorer.exe"'
 
@@ -36,7 +36,7 @@ def test_convert_view_converts_and_refuses(tmp_path):
 
 def test_convert_detects_the_platform(tmp_path):
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
-        pg.click("#view-convert")
+        open_view(pg, "convert")
         pg.select_option("#convert-from", "auto")
         pg.fill("#convert-input", 'DeviceProcessEvents | where ProcessCommandLine contains "-enc"')
         pg.locator("#convert-view .convert-facts", has_text="Microsoft Defender XDR").wait_for()
@@ -46,7 +46,7 @@ def test_convert_detects_the_platform(tmp_path):
 
 def test_rule_library_add_convert_delete(tmp_path):
     with open_app(sync_api, tmp_path) as (pg, api, data, errors):
-        pg.click("#view-vendor")
+        open_view(pg, "vendor")
         pg.locator("#vendor-view .vendor-platform", has_text="Splunk SIEM (SPL)").click()
         pg.locator("#vendor-view .card").first.wait_for()          # built-in queries are listed
         pg.get_by_role("button", name="Add rule").click()
@@ -65,7 +65,7 @@ def test_rule_library_add_convert_delete(tmp_path):
         assert api.vlib_list("kata_7_1", "", False)["rules"][0]["query"] == "StartupParameters == '*-enc*'"
         card.get_by_role("button", name="Convert", exact=True).click()
         pg.locator("#convert-view .card", has_text="KATA 7.1").wait_for()
-        pg.click("#view-vendor")
+        open_view(pg, "vendor")
         card = pg.locator("#vendor-view .card", has_text="Encoded PowerShell")
         card.get_by_role("button", name="Delete").click()
         card.get_by_role("button", name="Delete rule?").click()

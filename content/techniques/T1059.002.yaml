@@ -1,0 +1,19 @@
+id: T1059.002
+name: AppleScript
+tactic: Execution
+detections:
+  - title: osascript running shell commands or prompting for a password
+    description: Hunts osascript one-liners that run shell commands or show a fake password dialog, both common in macOS stealers.
+    false_positives: Automation scripts used by IT.
+    event: process_start
+    os: macos
+    detection:
+      selection:
+        process.image|endswith: '/osascript'
+      bad:
+        process.command_line|contains:
+        - 'do shell script'
+        - 'display dialog'
+        - 'with hidden answer'
+        - 'password'
+      condition: 'selection and bad'

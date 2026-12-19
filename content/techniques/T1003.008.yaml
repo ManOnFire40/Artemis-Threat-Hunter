@@ -1,0 +1,22 @@
+id: T1003.008
+name: /etc/passwd and /etc/shadow
+tactic: Credential Access
+detections:
+  - title: Password hashes read from /etc/shadow
+    description: Hunts commands that read, copy or combine /etc/shadow (cat, cp, unshadow) to crack the hashes offline.
+    false_positives: Backup jobs and configuration management reading the file.
+    event: process_start
+    os: linux
+    detection:
+      selection:
+        process.command_line|contains: '/etc/shadow'
+      tools:
+        process.command_line|contains:
+        - 'cat '
+        - 'cp '
+        - 'unshadow'
+        - 'tar '
+        - 'base64'
+        - 'scp '
+        - 'curl '
+      condition: 'selection and tools'

@@ -8,6 +8,8 @@ import yaml
 
 from artemis.detection_ast import And, Cond, Not, Or
 
+OS_NAMES = ("linux", "macos")
+
 LEVELS = ("informational", "low", "medium", "high", "critical")
 SERVICES = ("security", "system")
 MODIFIERS = {"contains": "contains", "startswith": "startswith", "endswith": "endswith"}
@@ -31,6 +33,7 @@ class Detection:
     modified: str | None = None
     rule_id: str | None = None
     service: str | None = None  # winlog only: the Windows log (security / system); None means security
+    os: str | None = None  # "linux" or "macos" for a hunt on those endpoints; None means Windows
 
 
 @dataclass
@@ -191,6 +194,8 @@ def _parse_technique(path: Path, vocabulary, event_kinds) -> Technique:
             if d["service"] not in SERVICES:
                 raise ValueError(f"detection {i}: service must be one of {', '.join(SERVICES)}, "
                                  f"got {d['service']!r}")
+        if d.get("os") is not None and d["os"] not in OS_NAMES:
+            raise ValueError(f"detection {i}: os must be one of {', '.join(OS_NAMES)}, got {d['os']!r}")
         if not isinstance(d.get("detection"), dict):
             raise ValueError(f"detection {i}: missing detection block")
         ast = parse_detection_block(d["detection"])
@@ -201,7 +206,7 @@ def _parse_technique(path: Path, vocabulary, event_kinds) -> Technique:
             title=d["title"], description=d.get("description", ""),
             false_positives=d["false_positives"], event=d["event"], ast=ast,
             source=d.get("source", "curated"), sigma_id=d.get("sigma_id"), level=d.get("level"),
-            service=d.get("service")))
+            service=d.get("service"), os=d.get("os")))
     return Technique(id=data["id"], name=data["name"], tactic=data["tactic"], detections=detections)
 
 

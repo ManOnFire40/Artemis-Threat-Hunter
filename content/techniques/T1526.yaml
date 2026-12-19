@@ -1,0 +1,26 @@
+id: T1526
+name: Cloud Service Discovery
+tactic: Discovery
+detections:
+  - title: AWS API calls from cloud attack and audit tools
+    description: Hunts CloudTrail records whose user agent names a cloud attack or audit framework (Pacu, ScoutSuite, Prowler, CloudSploit, CloudFox).
+    false_positives: Your own security team running these tools for an assessment.
+    event: cloud_api
+    detection:
+      selection:
+        cloud.user_agent|contains:
+        - 'Pacu'
+        - 'ScoutSuite'
+        - 'prowler'
+        - 'cloudsploit'
+        - 'CloudFox'
+        - 'weirdAAL'
+      condition: 'selection'
+  - title: Full IAM configuration download
+    description: 'Hunts GetAccountAuthorizationDetails, which returns every user, role, group and policy in one call: a favourite first step for attackers mapping an account.'
+    false_positives: Security posture tools and auditors.
+    event: cloud_api
+    detection:
+      selection:
+        cloud.event_name: 'GetAccountAuthorizationDetails'
+      condition: 'selection'

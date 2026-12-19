@@ -1,0 +1,20 @@
+id: T1553.001
+name: Gatekeeper Bypass
+tactic: Defense Evasion
+detections:
+  - title: Quarantine attribute removed or Gatekeeper turned off
+    description: Hunts xattr removing com.apple.quarantine and spctl turning Gatekeeper off, so an unsigned download runs without a warning.
+    false_positives: Developers testing their own unsigned builds.
+    event: process_start
+    os: macos
+    detection:
+      xattr:
+        process.image|endswith: '/xattr'
+        process.command_line|contains: 'com.apple.quarantine'
+      spctl:
+        process.image|endswith: '/spctl'
+        process.command_line|contains:
+        - '--master-disable'
+        - '--global-disable'
+        - '--add'
+      condition: 'xattr or spctl'

@@ -23,29 +23,12 @@
     <span class="wordmark">Artemis <span class="wordmark-accent">Threat Hunter</span></span>
   </div>
   <div class="topbar-tools">
-    <div id="view-switch" class="view-switch" role="tablist" aria-label="View">
-      <button id="view-techniques" class="view-tab" type="button" role="tab" data-view="techniques" aria-selected="true"
-              aria-controls="techniques-view" title="Techniques (g t)">Techniques</button>
-      <button id="view-rules" class="view-tab" type="button" role="tab" data-view="rules" aria-selected="false"
-              aria-controls="rules-view" tabindex="-1" title="All YARA and Sigma rules (g r)">Rules</button>
-      <button id="view-coverage" class="view-tab" type="button" role="tab" data-view="coverage" aria-selected="false"
-              aria-controls="coverage-view" tabindex="-1" title="ATT&amp;CK coverage heatmap per platform (g m)">Coverage</button>
-      <button id="view-campaigns" class="view-tab" type="button" role="tab" data-view="campaigns" aria-selected="false"
-              aria-controls="campaigns-view" tabindex="-1" title="Hunt campaigns: packs of techniques with run tracking (g c)">Campaigns</button>
-      <button id="view-actors" class="view-tab" type="button" role="tab" data-view="actors" aria-selected="false"
-              aria-controls="actors-view" tabindex="-1" title="Threat actor profiles, their TTPs and a hunt plan for each (g a)">Threat actors</button>
-      <button id="view-plans" class="view-tab" type="button" role="tab" data-view="plans" aria-selected="false"
-              aria-controls="plans-view" tabindex="-1" title="Hunt plan: hypothesis, data sources and ordered queries (g h)">Hunt plan</button>
-      <button id="view-cases" class="view-tab" type="button" role="tab" data-view="cases" aria-selected="false"
-              aria-controls="cases-view" tabindex="-1" title="Cases: evidence, notes, timeline and the hunt report (g k)">Cases</button>
-      <button id="view-iocs" class="view-tab" type="button" role="tab" data-view="iocs" aria-selected="false"
-              aria-controls="iocs-view" tabindex="-1" title="Hunt for pasted hashes, IPs, domains and URLs (g i)">IOCs</button>
-      <button id="view-convert" class="view-tab" type="button" role="tab" data-view="convert" aria-selected="false"
-              aria-controls="convert-view" tabindex="-1" title="Convert a query from one platform to every other platform (g v)">Convert</button>
-      <button id="view-vendor" class="view-tab" type="button" role="tab" data-view="vendor" aria-selected="false"
-              aria-controls="vendor-view" tabindex="-1" title="Rule library for each platform: your saved queries and the built-in ones (g l)">Rule library</button>
-      <button id="view-docs" class="view-tab" type="button" role="tab" data-view="docs" aria-selected="false"
-              aria-controls="docs-view" tabindex="-1" title="Documentation for every feature (g d)">Docs</button>
+    <div id="section-switch" class="section-switch" role="tablist" aria-label="Section">
+      <button class="section-tab" type="button" role="tab" data-section="home" id="section-home" title="Home: what do you want to do? (g o)">Home</button>
+      <button class="section-tab" type="button" role="tab" data-section="hunt" id="section-hunt" title="Hunt: techniques, hunt plans, IOCs and campaigns">Hunt</button>
+      <button class="section-tab" type="button" role="tab" data-section="detect" id="section-detect" title="Detect: rules, the rule library, query conversion and ATT&amp;CK coverage">Detect</button>
+      <button class="section-tab" type="button" role="tab" data-section="intel" id="section-intel" title="Intel: the daily intel feed, security news and threat actors">Intel</button>
+      <button class="section-tab" type="button" role="tab" data-section="investigate" id="section-investigate" title="Investigate: cases, evidence and hunt reports">Investigate</button>
     </div>
     <div class="platform" id="platform">
       <span class="platform-label" id="platform-label">Platform</span>
@@ -59,6 +42,15 @@
       <div id="platform-menu" class="platform-menu" role="listbox" tabindex="-1" aria-labelledby="platform-label" hidden></div>
     </div>
     <span id="status" class="pill" hidden></span>
+    <button id="find-button" class="button button-ghost find-button" type="button" title="Find any feature by name (Ctrl+K)">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span>Find</span><kbd class="find-kbd">Ctrl K</kbd>
+    </button>
+    <button id="ask-ai-button" class="button button-ghost ask-ai-button" type="button" hidden
+            title="Ask AI: help with anything in Artemis (optional; your SIEM and EDR only if you allow it)">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+      <span>Ask AI</span>
+    </button>
     <div class="settings" id="settings">
       <button id="settings-button" class="icon-button about-button" type="button" aria-label="Settings" title="Settings"
               aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
@@ -66,12 +58,49 @@
       </button>
       <div id="settings-menu" class="settings-menu" role="menu" aria-labelledby="settings-button" hidden></div>
     </div>
+    <button id="help-button" class="icon-button about-button" type="button" aria-label="Docs and help" title="Docs and help (g d)">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".85" fill="currentColor"/></svg>
+    </button>
     <button id="about-button" class="icon-button about-button" type="button" aria-label="About Artemis Threat Hunter" title="About">
       <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".9" fill="currentColor"/></svg>
     </button>
   </div>
 </header>
-<div id="view-intro" class="view-intro" role="note" aria-live="polite"></div>
+<div id="subbar" class="subbar">
+    <div id="view-switch" class="view-switch" role="tablist" aria-label="View">
+      <button id="view-techniques" class="view-tab" type="button" role="tab" data-view="techniques" aria-selected="true"
+              aria-controls="techniques-view" title="Techniques (g t)">Techniques</button>
+      <button id="view-plans" class="view-tab" type="button" role="tab" data-view="plans" aria-selected="false"
+              aria-controls="plans-view" tabindex="-1" title="Hunt plan: hypothesis, data sources and ordered queries (g h)">Hunt plan</button>
+      <button id="view-iocs" class="view-tab" type="button" role="tab" data-view="iocs" aria-selected="false"
+              aria-controls="iocs-view" tabindex="-1" title="Hunt for pasted hashes, IPs, domains and URLs (g i)">IOCs</button>
+      <button id="view-campaigns" class="view-tab" type="button" role="tab" data-view="campaigns" aria-selected="false"
+              aria-controls="campaigns-view" tabindex="-1" title="Hunt campaigns: packs of techniques with run tracking (g c)">Campaigns</button>
+      <button id="view-schedule" class="view-tab" type="button" role="tab" data-view="schedule" aria-selected="false"
+              aria-controls="schedule-view" tabindex="-1" title="Scheduled hunts: nightly runs and the morning summary of new hits (g s)">Scheduled</button>
+      <button id="view-rules" class="view-tab" type="button" role="tab" data-view="rules" aria-selected="false"
+              aria-controls="rules-view" tabindex="-1" title="All YARA and Sigma rules (g r)">Rules</button>
+      <button id="view-vendor" class="view-tab" type="button" role="tab" data-view="vendor" aria-selected="false"
+              aria-controls="vendor-view" tabindex="-1" title="Rule library for each platform: your saved queries and the built-in ones (g l)">Rule library</button>
+      <button id="view-convert" class="view-tab" type="button" role="tab" data-view="convert" aria-selected="false"
+              aria-controls="convert-view" tabindex="-1" title="Convert a query from one platform to every other platform (g v)">Convert</button>
+      <button id="view-coverage" class="view-tab" type="button" role="tab" data-view="coverage" aria-selected="false"
+              aria-controls="coverage-view" tabindex="-1" title="ATT&amp;CK coverage heatmap per platform (g m)">Coverage</button>
+      <button id="view-simulate" class="view-tab" type="button" role="tab" data-view="simulate" aria-selected="false"
+              aria-controls="simulate-view" tabindex="-1" title="Attack simulation: prove hunts catch their technique with Atomic Red Team tests (g x)">Attack simulation</button>
+      <button id="view-intel" class="view-tab" type="button" role="tab" data-view="intel" aria-selected="false"
+              aria-controls="intel-view" tabindex="-1" title="Intel feed: new CVEs, exploited vulnerabilities, campaigns and news, ranked for you (g f)">Intel feed</button>
+      <button id="view-news" class="view-tab" type="button" role="tab" data-view="news" aria-selected="false"
+              aria-controls="news-view" tabindex="-1" title="Read security news and build a hunt plan from an article (g n)">News</button>
+      <button id="view-actors" class="view-tab" type="button" role="tab" data-view="actors" aria-selected="false"
+              aria-controls="actors-view" tabindex="-1" title="Threat actor profiles, their TTPs and a hunt plan for each (g a)">Threat actors</button>
+      <button id="view-cases" class="view-tab" type="button" role="tab" data-view="cases" aria-selected="false"
+              aria-controls="cases-view" tabindex="-1" title="Cases: evidence, notes, timeline and the hunt report (g k)">Cases</button>
+      <button id="view-docs" class="view-tab" type="button" role="tab" data-view="docs" aria-selected="false"
+              aria-controls="docs-view" tabindex="-1" title="Documentation for every feature (g d)">Docs</button>
+    </div>
+  <div id="view-intro" class="view-intro" role="note" aria-live="polite"></div>
+</div>
 <div id="banner" class="banners"></div>
 <main class="layout" id="techniques-view">
   <nav class="sidebar" id="techniques-pane" aria-label="Techniques">
@@ -97,9 +126,14 @@
 <main class="tool-layout" id="actors-view" aria-label="Threat actors" hidden></main>
 <main class="tool-layout" id="plans-view" aria-label="Hunt plan" hidden></main>
 <main class="tool-layout" id="cases-view" aria-label="Cases" hidden></main>
+<main class="home-layout" id="home-view" aria-label="Home" hidden></main>
 <main class="tool-layout" id="iocs-view" aria-label="IOC hunt" hidden></main>
 <main class="tool-layout" id="convert-view" aria-label="Convert between platforms" hidden></main>
 <main class="tool-layout" id="vendor-view" aria-label="Rule library for each platform" hidden></main>
+<main class="tool-layout" id="schedule-view" aria-label="Scheduled hunts" hidden></main>
+<main class="tool-layout" id="simulate-view" aria-label="Attack simulation" hidden></main>
+<main class="tool-layout" id="intel-view" aria-label="Intel feed" hidden></main>
+<main class="tool-layout news-layout" id="news-view" aria-label="News" hidden></main>
 <main class="docs-layout" id="docs-view" aria-label="Documentation" hidden></main>
 <template id="docs-source"><!--__ARTEMIS_DOCS__--></template>
 <dialog id="docs-zoom" class="docs-zoom" aria-label="Screenshot"></dialog>
@@ -112,9 +146,11 @@
 <dialog id="sync-window" class="modal sync-window" aria-labelledby="sync-title" aria-modal="true"></dialog>
 <dialog id="live-window" class="modal live-window" aria-labelledby="live-title" aria-modal="true"></dialog>
 <dialog id="pack-window" class="modal pack-window" aria-labelledby="pack-title" aria-modal="true"></dialog>
+<dialog id="tool-window" class="modal sync-window tool-window" aria-labelledby="tool-win-title" aria-modal="true"></dialog>
 <dialog id="gib-window" class="modal live-window" aria-labelledby="gib-title" aria-modal="true"></dialog>
 <dialog id="yara-sync-window" class="modal sync-window" aria-labelledby="yara-sync-title" aria-modal="true"></dialog>
 <dialog id="siem-window" class="modal siem-window" aria-labelledby="siem-title" aria-modal="true"></dialog>
+<dialog id="intel-window" class="modal sync-window intel-window" aria-labelledby="intel-win-title" aria-modal="true"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script>
 window.__ARTEMIS_PAYLOAD__ = /*__ARTEMIS_PAYLOAD__*/null;

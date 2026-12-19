@@ -226,7 +226,8 @@ def test_registry_details_plain_value_ok(tmp_path):
     assert one(tmp_path, "Details", "Enabled", "registry_set").converted == 1
 
 
-@pytest.mark.parametrize("product,ok", [("windows", True), ("Windows", True), (None, True), ("linux", False), ("macos", False)])
+@pytest.mark.parametrize("product,ok", [("windows", True), ("Windows", True), (None, True), ("linux", True), ("macos", True),
+                                         ("aws", False), ("okta", False)])
 def test_logsource_product(tmp_path, product, ok):
     ls = {"category": "process_creation"}
     if product:
@@ -238,6 +239,14 @@ def test_logsource_product(tmp_path, product, ok):
     assert (rep.converted == 1) is ok
     if not ok:
         assert rep.skipped[0][1] == f"non-Windows rule (product: {product})"
+
+
+def test_linux_rule_outside_process_file_network_is_skipped(tmp_path):
+    (tmp_path / "r.yml").write_text(yaml.safe_dump({
+        "title": "T", "id": "x", "tags": ["attack.t1055"], "logsource": {"product": "linux", "category": "dns_query"},
+        "detection": {"s": {"QueryName": "a"}, "condition": "s"}}))
+    rep = run(tmp_path)
+    assert rep.converted == 0 and rep.skipped[0][1] == "non-Windows rule (product: linux)"
 
 
 def test_image_on_file_event_maps_actor(tmp_path):

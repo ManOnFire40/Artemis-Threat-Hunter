@@ -1,0 +1,30 @@
+id: T1136.003
+name: Cloud Account
+tactic: Persistence
+detections:
+  - title: New AWS IAM user
+    description: Hunts IAM users created outside your normal provisioning.
+    false_positives: Provisioning pipelines and administrators onboarding staff.
+    event: cloud_api
+    detection:
+      selection:
+        cloud.event_name: 'CreateUser'
+      condition: 'selection'
+  - title: New Entra ID user or guest invitation
+    description: Hunts users added to the directory and guests invited from outside the organisation.
+    false_positives: HR-driven provisioning and approved guest access for partners.
+    event: directory_audit
+    detection:
+      selection:
+        audit.operation:
+        - 'Add user'
+        - 'Invite external user'
+      condition: 'selection'
+  - title: New Okta user
+    description: Hunts Okta users created by an administrator or an API token.
+    false_positives: HR-driven provisioning (Workday, AD import) creates users in bulk; look for one-off creations.
+    event: okta
+    detection:
+      selection:
+        okta.event_type: 'user.lifecycle.create'
+      condition: 'selection'

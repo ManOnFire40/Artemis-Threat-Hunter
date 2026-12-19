@@ -1,0 +1,26 @@
+id: T1556.006
+name: Multi-Factor Authentication
+tactic: Credential Access
+detections:
+  - title: Okta MFA factor reset or removed
+    description: Hunts administrators or users removing MFA factors, which lets an attacker enrol their own device.
+    false_positives: Help-desk resets after a lost phone; confirm with the user through another channel.
+    event: okta
+    detection:
+      selection:
+        okta.event_type:
+        - 'user.mfa.factor.deactivate'
+        - 'user.mfa.factor.reset_all'
+      condition: 'selection'
+  - title: Entra ID security info changed or MFA disabled
+    description: Hunts changes to a user's authentication methods and per-user MFA being turned off.
+    false_positives: Users registering a new phone; help-desk resets.
+    event: directory_audit
+    detection:
+      selection:
+        audit.operation|contains:
+        - 'Disable Strong Authentication'
+        - 'User deleted security info'
+        - 'Admin deleted security info'
+        - 'User registered security info'
+      condition: 'selection'

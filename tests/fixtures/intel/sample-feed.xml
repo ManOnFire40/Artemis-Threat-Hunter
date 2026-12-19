@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+  <title>Example Threat Research (sample feed)</title>
+  <link>https://research.example.org/</link>
+  <description>A made-up feed that ships with the Artemis tests and documentation. None of these articles describe real events.</description>
+  <item>
+    <title>Sample: intrusion chain from a phishing attachment to LSASS dumping</title>
+    <link>https://research.example.org/2026/12/sample-intrusion-chain/</link>
+    <guid>https://research.example.org/?p=101</guid>
+    <pubDate>Wed, 16 Dec 2026 09:30:00 +0000</pubDate>
+    <dc:creator>Example Research Team</dc:creator>
+    <category>Threat intelligence</category>
+    <description><![CDATA[<p>A sample write-up: a spearphishing attachment led to encoded PowerShell, a scheduled task for persistence and Mimikatz against LSASS.</p>]]></description>
+    <content:encoded><![CDATA[
+      <p><strong>This is a sample article that ships with Artemis for its tests and documentation. It does not describe a real intrusion.</strong></p>
+      <h2>Initial access</h2>
+      <p>The intrusion in this example starts with a spearphishing attachment: a macro document that runs PowerShell with an encoded command. The loader writes a DLL next to a signed binary (DLL side-loading) and reaches out to its command server.</p>
+      <h2>Persistence and credential access</h2>
+      <p>The operators in the example create a scheduled task named <code>UpdateCheck</code> with schtasks, then run Mimikatz against LSASS to collect credentials. They move laterally with PsExec and RDP.</p>
+      <ul><li>Execution: T1059.001 PowerShell</li><li>Persistence: T1053.005 Scheduled Task</li><li>Credential access: T1003.001 LSASS Memory</li></ul>
+      <h2>Indicators (sample, defanged)</h2>
+      <pre>update-check[.]example[.]com
+hxxps://cdn.example[.]net/agent.bin
+44d88612fea8a8f36de82e1278abb02f</pre>
+      <p>The example group behaves like APT29 in public reporting; read the <a href="https://research.example.org/2026/12/sample-appendix/">appendix</a>.</p>
+      <script>alert("never runs")</script>
+    ]]></content:encoded>
+  </item>
+  <item>
+    <title>Sample advisory: exploitation of CVE-2024-3400 against VPN gateways</title>
+    <link>https://research.example.org/2026/12/sample-advisory/</link>
+    <guid>https://research.example.org/?p=102</guid>
+    <pubDate>Tue, 15 Dec 2026 14:00:00 +0000</pubDate>
+    <description><![CDATA[<p>Sample advisory text: attackers exploit CVE-2024-3400 in a VPN gateway, drop a web shell and create a local account.</p>]]></description>
+  </item>
+  <item>
+    <title>Sample: a weekly roundup with nothing to hunt for</title>
+    <link>https://research.example.org/2026/12/sample-roundup/</link>
+    <guid>https://research.example.org/?p=103</guid>
+    <pubDate>Mon, 14 Dec 2026 08:00:00 +0000</pubDate>
+    <description><![CDATA[<p>Conference season, new podcast episodes and a hiring update.</p>]]></description>
+  </item>
+</channel>
+</rss>

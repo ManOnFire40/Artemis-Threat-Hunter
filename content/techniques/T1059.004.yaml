@@ -1,0 +1,40 @@
+id: T1059.004
+name: Unix Shell
+tactic: Execution
+detections:
+  - title: Reverse shell command lines on Linux
+    description: 'Hunts the classic one-line reverse shells: bash or sh redirected to /dev/tcp, netcat with -e, and named-pipe (mkfifo) shells.'
+    false_positives: Rare in production; some admin scripts test ports with /dev/tcp.
+    event: process_start
+    os: linux
+    level: high
+    detection:
+      selection:
+        process.command_line|contains:
+        - '/dev/tcp/'
+        - '/dev/udp/'
+        - 'nc -e /bin/'
+        - 'ncat -e /bin/'
+        - 'mkfifo /tmp/'
+        - 'socat exec:'
+        - '0<&196'
+      condition: 'selection'
+  - title: Interpreter one-liners opening a socket on Linux
+    description: Hunts Python, Perl and PHP one-liners that import socket libraries and spawn a shell.
+    false_positives: Developers testing network code on their own machine.
+    event: process_start
+    os: linux
+    detection:
+      socket:
+        process.command_line|contains:
+        - 'import socket'
+        - 'fsockopen'
+        - 'IO::Socket'
+        - 'use Socket'
+      shell:
+        process.command_line|contains:
+        - '/bin/sh'
+        - '/bin/bash'
+        - 'pty.spawn'
+        - 'subprocess'
+      condition: 'socket and shell'
